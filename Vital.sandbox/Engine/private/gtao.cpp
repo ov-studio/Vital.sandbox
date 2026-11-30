@@ -168,6 +168,16 @@ layout(r8, set = 0, binding = 1) uniform restrict writeonly image2D out_ao;
 layout(r8, set = 0, binding = 2) uniform restrict writeonly image2D out_edges;
 layout(set = 0, binding = 3) uniform sampler2D src_normals;   // Godot normal_roughness (view space)
 
+// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
+// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
+ivec2 ao_to_depth_pixel(ivec2 t) {
+    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
+}
+
+float ao_depth(ivec2 t) {
+    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
+}
+
 vec3 view_position(vec2 screen_pos, float view_z) {
     return vec3((p.ndc_to_view_mul * screen_pos + p.ndc_to_view_add) * view_z, view_z);
 }
@@ -230,13 +240,13 @@ void main() {
     int base_mip = (p.full_size.x != p.viewport_size.x || p.full_size.y != p.viewport_size.y) ? 1 : 0;
     ivec2 mx = p.viewport_size - 1;
     vec2 ps = p.pixel_size;
-    vec2 uv = (vec2(pix) + 0.5) * ps;
+    vec2 uv = (vec2(ao_to_depth_pixel(pix)) + 0.5) / vec2(p.full_size);
 
-    float view_z = texelFetch(depth_mips, pix, base_mip).r;
-    float pix_lz = texelFetch(depth_mips, clamp(pix + ivec2(-1, 0), ivec2(0), mx), base_mip).r;
-    float pix_rz = texelFetch(depth_mips, clamp(pix + ivec2(1, 0), ivec2(0), mx), base_mip).r;
-    float pix_tz = texelFetch(depth_mips, clamp(pix + ivec2(0, -1), ivec2(0), mx), base_mip).r;
-    float pix_bz = texelFetch(depth_mips, clamp(pix + ivec2(0, 1), ivec2(0), mx), base_mip).r;
+    float view_z = ao_depth(pix);
+    float pix_lz = ao_depth(clamp(pix + ivec2(-1, 0), ivec2(0), mx));
+    float pix_rz = ao_depth(clamp(pix + ivec2(1, 0), ivec2(0), mx));
+    float pix_tz = ao_depth(clamp(pix + ivec2(0, -1), ivec2(0), mx));
+    float pix_bz = ao_depth(clamp(pix + ivec2(0, 1), ivec2(0), mx));
 
     vec4 edges = calc_edges(view_z, pix_lz, pix_rz, pix_tz, pix_bz);
     imageStore(out_edges, pix, vec4(pack_edges(edges)));
@@ -248,7 +258,7 @@ void main() {
     }
 
     // Smooth shading normal from Godot (view space, camera looks down -Z) -> XeGTAO convention (+Z forward)
-    ivec2 normal_pix = clamp(ivec2((vec2(pix) + 0.5) * vec2(p.full_size) / vec2(p.viewport_size)), ivec2(0), p.full_size - 1);
+    ivec2 normal_pix = ao_to_depth_pixel(pix);
     vec3 n = normalize(texelFetch(src_normals, normal_pix, 0).xyz * 2.0 - 1.0);
     vec3 view_normal = vec3(n.x, n.y, -n.z);
 
@@ -471,43 +481,71 @@ void main() {
 layout(set = 0, binding = 1) uniform sampler2D depth_mips;
 layout(rgba16f, set = 0, binding = 2) uniform restrict image2D color_image;
 
-// Depth-aware upsample of the half resolution AO, applied straight onto the scene color
+// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
+// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
+ivec2 ao_to_depth_pixel(ivec2 t) {
+    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
+}
+
+float ao_depth(ivec2 t) {
+    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
+}
+
+// Depth-aware upsample of the AO, applied straight onto the scene color
 void main() {
     ivec2 f = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(f, p.full_size))) return;
 
-    float depth_full = texelFetch(depth_mips, f, 0).r;
-    if (depth_full >= p.far_cut) return;
-
-    // Depth tolerance follows the local depth slope, otherwise grazing surfaces (floors) reject nearly every neighbour
-    ivec2 fm = p.full_size - 1;
-    float dl = texelFetch(depth_mips, clamp(f + ivec2(-1, 0), ivec2(0), fm), 0).r;
-    float dr = texelFetch(depth_mips, clamp(f + ivec2(1, 0), ivec2(0), fm), 0).r;
-    float dt = texelFetch(depth_mips, clamp(f + ivec2(0, -1), ivec2(0), fm), 0).r;
-    float db = texelFetch(depth_mips, clamp(f + ivec2(0, 1), ivec2(0), fm), 0).r;
-    float tolerance = 0.01 * depth_full + 1.5 * max(abs(dr - dl), abs(db - dt)) + 1e-4;
-
+    // The four AO texels around this pixel
     ivec2 ao_size = p.viewport_size;
-    int ao_mip = (ao_size.x != p.full_size.x || ao_size.y != p.full_size.y) ? 1 : 0;
     vec2 pos = (vec2(f) + 0.5) * vec2(ao_size) / vec2(p.full_size) - 0.5;
     ivec2 i0 = ivec2(floor(pos));
     vec2 fr = pos - vec2(i0);
+    ivec2 texel[4];
+    float ao[4];
+    float bilinear[4];
+    float ao_min = 1.0;
+    for (int k = 0; k < 4; k++) {
+        ivec2 o = ivec2(k & 1, k >> 1);
+        texel[k] = clamp(i0 + o, ivec2(0), ao_size - 1);
+        bilinear[k] = ((o.x == 0) ? 1.0 - fr.x : fr.x) * ((o.y == 0) ? 1.0 - fr.y : fr.y);
+        ao[k] = texelFetch(src_ao, texel[k], 0).r;
+        ao_min = min(ao_min, ao[k]);
+    }
+
+    // Nothing is occluded around this pixel, skip the depth reads and the color read/write
+    if (ao_min * OCCLUSION_TERM_SCALE >= 0.999) return;
+
+    float depth_full = texelFetch(depth_mips, f, 0).r;
+    if (depth_full >= p.far_cut) return;
+
+    // Depth tolerance follows the local depth slope (grazing surfaces such as floors), capped so silhouettes stay sharp
+    ivec2 fm = p.full_size - 1;
+    float dr = texelFetch(depth_mips, min(f + ivec2(1, 0), fm), 0).r;
+    float db = texelFetch(depth_mips, min(f + ivec2(0, 1), fm), 0).r;
+    float slope = max(abs(dr - depth_full), abs(db - depth_full));
+    float tolerance = 0.01 * depth_full + min(3.0 * slope, 0.05 * depth_full) + 1e-4;
 
     float sum = 0.0;
     float sum_weight = 0.0;
-    for (int j = 0; j < 2; j++) {
-        for (int i = 0; i < 2; i++) {
-            ivec2 t = clamp(i0 + ivec2(i, j), ivec2(0), ao_size - 1);
-            float bilinear = ((i == 0) ? 1.0 - fr.x : fr.x) * ((j == 0) ? 1.0 - fr.y : fr.y);
-            float depth_half = texelFetch(depth_mips, t, ao_mip).r;
-            float depth_weight = clamp(1.0 - abs(depth_half - depth_full) / tolerance, 0.0, 1.0);
-            float w = bilinear * (depth_weight + 1e-3);
-            sum += w * texelFetch(src_ao, t, 0).r;
-            sum_weight += w;
+    float best_ao = ao[0];
+    float best_diff = 1e30;
+    for (int k = 0; k < 4; k++) {
+        float diff = abs(ao_depth(texel[k]) - depth_full);
+        float w = bilinear[k] * clamp(1.0 - diff / tolerance, 0.0, 1.0);
+        sum += w * ao[k];
+        sum_weight += w;
+        if (diff < best_diff) {
+            best_diff = diff;
+            best_ao = ao[k];
         }
     }
 
-    float visibility = clamp((sum / sum_weight) * OCCLUSION_TERM_SCALE, 0.0, 1.0);
+    // When no neighbour matches the depth (thin silhouettes), fall back to the closest one instead of averaging
+    float confidence = clamp(sum_weight / 0.2, 0.0, 1.0);
+    float ao_final = mix(best_ao, sum / max(sum_weight, 1e-4), confidence);
+
+    float visibility = clamp(ao_final * OCCLUSION_TERM_SCALE, 0.0, 1.0);
     float factor = mix(1.0, visibility, p.intensity);
     if (factor < 0.999) {
         vec4 color = imageLoad(color_image, f);
@@ -519,6 +557,16 @@ void main() {
     constexpr const char* shader_blur = R"GLSL(layout(set = 0, binding = 0) uniform sampler2D src_ao;
 layout(set = 0, binding = 1) uniform sampler2D depth_mips;
 layout(r8, set = 0, binding = 2) uniform restrict writeonly image2D out_ao;
+
+// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
+// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
+ivec2 ao_to_depth_pixel(ivec2 t) {
+    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
+}
+
+float ao_depth(ivec2 t) {
+    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
+}
 
 // Separable, depth-aware (bilateral) blur. Depth is compared against the plane predicted from the local slope,
 // so sloped surfaces blur fully while depth discontinuities stay sharp.
@@ -533,17 +581,16 @@ void main() {
     const ivec2 dir = ivec2(1, 0);
     #endif
 
-    int base_mip = (size.x != p.full_size.x || size.y != p.full_size.y) ? 1 : 0;
     float ao_center = texelFetch(src_ao, pix, 0).r;
-    float depth_center = texelFetch(depth_mips, pix, base_mip).r;
+    float depth_center = ao_depth(pix);
     if (depth_center >= p.far_cut) {
         imageStore(out_ao, pix, vec4(ao_center));
         return;
     }
 
     ivec2 mx = size - 1;
-    float depth_pos = texelFetch(depth_mips, clamp(pix + dir, ivec2(0), mx), base_mip).r;
-    float depth_neg = texelFetch(depth_mips, clamp(pix - dir, ivec2(0), mx), base_mip).r;
+    float depth_pos = ao_depth(clamp(pix + dir, ivec2(0), mx));
+    float depth_neg = ao_depth(clamp(pix - dir, ivec2(0), mx));
     // one-sided slope towards the closer neighbour (robust at depth edges)
     float slope = (abs(depth_pos - depth_center) < abs(depth_neg - depth_center)) ? (depth_pos - depth_center) : (depth_center - depth_neg);
     float tolerance = 0.01 * depth_center + 0.75 * abs(slope) + 1e-4;
@@ -557,7 +604,7 @@ void main() {
         for (int s = -1; s <= 1; s += 2) {
             ivec2 t = pix + dir * (k * s);
             if (any(lessThan(t, ivec2(0))) || any(greaterThan(t, mx))) continue;
-            float depth_sample = texelFetch(depth_mips, t, base_mip).r;
+            float depth_sample = ao_depth(t);
             float predicted = depth_center + slope * float(k * s);
             float w = spatial * clamp(1.0 - abs(depth_sample - predicted) / tolerance, 0.0, 1.0);
             sum += w * texelFetch(src_ao, t, 0).r;
