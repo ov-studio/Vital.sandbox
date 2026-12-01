@@ -32,7 +32,6 @@ layout(push_constant, std430) uniform Params {
     ivec2 viewport_size;
     vec2 pixel_size;
     vec2 depth_unpack;
-    vec2 tan_half_fov;
     vec2 ndc_to_view_mul;
     vec2 ndc_to_view_add;
     vec2 ndc_to_view_mul_x_pixel_size;
@@ -49,6 +48,7 @@ layout(push_constant, std430) uniform Params {
     float intensity;
     int blur_radius;
     ivec2 full_size;
+    ivec2 padding;
 } p;
 
 #define PI 3.1415926535897932384626433832795
@@ -67,6 +67,14 @@ vec4 unpack_edges(float v) {
     e.w = float((pv >> 0) & 3u) / 3.0;
     return clamp(e, 0.0, 1.0);
 }
+
+// AO resolution -> depth pixel. With half resolution AO this is the top-left pixel of each 2x2 block, read at its exact
+// depth: the MIP 1 value is biased towards the far depth and leaves bright halos on silhouettes
+ivec2 ao_to_depth_pixel(ivec2 t) {
+    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
+}
+
+#define AO_DEPTH(t) texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r
 )GLSL";
     constexpr const char* shader_prefilter = R"GLSL(layout(set = 0, binding = 0) uniform sampler2D src_depth;
 layout(r32f, set = 0, binding = 1) uniform restrict writeonly image2D out_depth0;
@@ -168,16 +176,6 @@ layout(r8, set = 0, binding = 1) uniform restrict writeonly image2D out_ao;
 layout(r8, set = 0, binding = 2) uniform restrict writeonly image2D out_edges;
 layout(set = 0, binding = 3) uniform sampler2D src_normals;   // Godot normal_roughness (view space)
 
-// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
-// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
-ivec2 ao_to_depth_pixel(ivec2 t) {
-    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
-}
-
-float ao_depth(ivec2 t) {
-    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
-}
-
 vec3 view_position(vec2 screen_pos, float view_z) {
     return vec3((p.ndc_to_view_mul * screen_pos + p.ndc_to_view_add) * view_z, view_z);
 }
@@ -242,11 +240,11 @@ void main() {
     vec2 ps = p.pixel_size;
     vec2 uv = (vec2(ao_to_depth_pixel(pix)) + 0.5) / vec2(p.full_size);
 
-    float view_z = ao_depth(pix);
-    float pix_lz = ao_depth(clamp(pix + ivec2(-1, 0), ivec2(0), mx));
-    float pix_rz = ao_depth(clamp(pix + ivec2(1, 0), ivec2(0), mx));
-    float pix_tz = ao_depth(clamp(pix + ivec2(0, -1), ivec2(0), mx));
-    float pix_bz = ao_depth(clamp(pix + ivec2(0, 1), ivec2(0), mx));
+    float view_z = AO_DEPTH(pix);
+    float pix_lz = AO_DEPTH(clamp(pix + ivec2(-1, 0), ivec2(0), mx));
+    float pix_rz = AO_DEPTH(clamp(pix + ivec2(1, 0), ivec2(0), mx));
+    float pix_tz = AO_DEPTH(clamp(pix + ivec2(0, -1), ivec2(0), mx));
+    float pix_bz = AO_DEPTH(clamp(pix + ivec2(0, 1), ivec2(0), mx));
 
     vec4 edges = calc_edges(view_z, pix_lz, pix_rz, pix_tz, pix_bz);
     imageStore(out_edges, pix, vec4(pack_edges(edges)));
@@ -481,16 +479,6 @@ void main() {
 layout(set = 0, binding = 1) uniform sampler2D depth_mips;
 layout(rgba16f, set = 0, binding = 2) uniform restrict image2D color_image;
 
-// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
-// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
-ivec2 ao_to_depth_pixel(ivec2 t) {
-    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
-}
-
-float ao_depth(ivec2 t) {
-    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
-}
-
 // Depth-aware upsample of the AO, applied straight onto the scene color
 void main() {
     ivec2 f = ivec2(gl_GlobalInvocationID.xy);
@@ -531,7 +519,7 @@ void main() {
     float best_ao = ao[0];
     float best_diff = 1e30;
     for (int k = 0; k < 4; k++) {
-        float diff = abs(ao_depth(texel[k]) - depth_full);
+        float diff = abs(AO_DEPTH(texel[k]) - depth_full);
         float w = bilinear[k] * clamp(1.0 - diff / tolerance, 0.0, 1.0);
         sum += w * ao[k];
         sum_weight += w;
@@ -558,16 +546,6 @@ void main() {
 layout(set = 0, binding = 1) uniform sampler2D depth_mips;
 layout(r8, set = 0, binding = 2) uniform restrict writeonly image2D out_ao;
 
-// Depth at AO resolution: with half resolution AO this is the exact full resolution depth of the top-left pixel of
-// every 2x2 block. The MIP 1 value is biased towards the far depth, which leaves bright halos on silhouettes
-ivec2 ao_to_depth_pixel(ivec2 t) {
-    return min(t * (p.full_size.x / p.viewport_size.x), p.full_size - 1);
-}
-
-float ao_depth(ivec2 t) {
-    return texelFetch(depth_mips, ao_to_depth_pixel(t), 0).r;
-}
-
 // Separable, depth-aware (bilateral) blur. Depth is compared against the plane predicted from the local slope,
 // so sloped surfaces blur fully while depth discontinuities stay sharp.
 void main() {
@@ -582,15 +560,15 @@ void main() {
     #endif
 
     float ao_center = texelFetch(src_ao, pix, 0).r;
-    float depth_center = ao_depth(pix);
+    float depth_center = AO_DEPTH(pix);
     if (depth_center >= p.far_cut) {
         imageStore(out_ao, pix, vec4(ao_center));
         return;
     }
 
     ivec2 mx = size - 1;
-    float depth_pos = ao_depth(clamp(pix + dir, ivec2(0), mx));
-    float depth_neg = ao_depth(clamp(pix - dir, ivec2(0), mx));
+    float depth_pos = AO_DEPTH(clamp(pix + dir, ivec2(0), mx));
+    float depth_neg = AO_DEPTH(clamp(pix - dir, ivec2(0), mx));
     // one-sided slope towards the closer neighbour (robust at depth edges)
     float slope = (abs(depth_pos - depth_center) < abs(depth_neg - depth_center)) ? (depth_pos - depth_center) : (depth_center - depth_neg);
     float tolerance = 0.01 * depth_center + 0.75 * abs(slope) + 1e-4;
@@ -604,7 +582,7 @@ void main() {
         for (int s = -1; s <= 1; s += 2) {
             ivec2 t = pix + dir * (k * s);
             if (any(lessThan(t, ivec2(0))) || any(greaterThan(t, mx))) continue;
-            float depth_sample = ao_depth(t);
+            float depth_sample = AO_DEPTH(t);
             float predicted = depth_center + slope * float(k * s);
             float w = spatial * clamp(1.0 - abs(depth_sample - predicted) / tolerance, 0.0, 1.0);
             sum += w * texelFetch(src_ao, t, 0).r;
@@ -783,8 +761,6 @@ namespace Vital::Engine {
         c.pixel_size[1] = 1.0f / ao_size.y;
         c.depth_unpack[0] = mul;
         c.depth_unpack[1] = add;
-        c.tan_half_fov[0] = tan_x;
-        c.tan_half_fov[1] = tan_y;
         c.ndc_to_view_mul[0] = tan_x * 2.0f;
         c.ndc_to_view_mul[1] = tan_y * -2.0f;
         c.ndc_to_view_add[0] = -tan_x;
@@ -853,48 +829,32 @@ namespace Vital::Engine {
         }, aw8, ah8);
 
         godot::RID current = ao_a, other = ao_b;
-        if (half || smooth) {
-            // 3. Denoise at AO resolution
-            for (int i = 0; i < passes; i++) {
-                dispatch("denoise", denoise_pipeline, denoise_shader, {
-                    sampled(0, current),
-                    sampled(1, edges),
-                    image(2, other)
-                }, aw16, ah8);
+        auto denoise = [&](int count) {
+            for (int i = 0; i < count; i++) {
+                dispatch("denoise", denoise_pipeline, denoise_shader, { sampled(0, current), sampled(1, edges), image(2, other) }, aw16, ah8);
                 std::swap(current, other);
             }
+        };
+        auto blur = [&](godot::RID pipeline, godot::RID shader) {
+            dispatch("blur", pipeline, shader, { sampled(0, current), sampled(1, depth_tex), image(2, other) }, aw8, ah8);
+            std::swap(current, other);
+        };
 
-            // 4. Separable depth-aware blur: horizontal then vertical
+        if (half || smooth) {
+            // 3. Denoise at AO resolution, 4. separable depth-aware blur (horizontal, vertical)
+            denoise(passes);
             if (smooth) {
-                dispatch("blur_h", blur_h_pipeline, blur_h_shader, { sampled(0, current), sampled(1, depth_tex), image(2, other) }, aw8, ah8);
-                std::swap(current, other);
-                dispatch("blur_v", blur_v_pipeline, blur_v_shader, { sampled(0, current), sampled(1, depth_tex), image(2, other) }, aw8, ah8);
-                std::swap(current, other);
+                blur(blur_h_pipeline, blur_h_shader);
+                blur(blur_v_pipeline, blur_v_shader);
             }
 
             // 5. Upsample (half) / apply (full) onto the scene color
-            dispatch("upsample", upsample_pipeline, upsample_shader, {
-                sampled(0, current),
-                sampled(1, depth_tex),
-                image(2, color)
-            }, w8, h8);
+            dispatch("upsample", upsample_pipeline, upsample_shader, { sampled(0, current), sampled(1, depth_tex), image(2, color) }, w8, h8);
         }
         else {
-            for (int i = 0; i < passes - 1; i++) {
-                dispatch("denoise", denoise_pipeline, denoise_shader, {
-                    sampled(0, current),
-                    sampled(1, edges),
-                    image(2, other)
-                }, aw16, ah8);
-                std::swap(current, other);
-            }
-
-            // Last denoise pass applies the AO onto the scene color
-            dispatch("final", final_pipeline, final_shader, {
-                sampled(0, current),
-                sampled(1, edges),
-                image(2, color)
-            }, w16, h8);
+            // The last denoise pass applies the AO onto the scene color
+            denoise(passes - 1);
+            dispatch("final", final_pipeline, final_shader, { sampled(0, current), sampled(1, edges), image(2, color) }, w16, h8);
         }
         rd -> compute_list_end();
     }

@@ -57,7 +57,6 @@ namespace Vital::Engine {
                 int32_t viewport_size[2];                   // AO resolution
                 float pixel_size[2];
                 float depth_unpack[2];
-                float tan_half_fov[2];
                 float ndc_to_view_mul[2];
                 float ndc_to_view_add[2];
                 float ndc_to_view_mul_x_pixel_size[2];
@@ -74,6 +73,7 @@ namespace Vital::Engine {
                 float intensity;
                 int32_t blur_radius;
                 int32_t full_size[2];                       // scene resolution
+                int32_t padding[2];                         // keeps the block at 112 bytes
             };
             static_assert(sizeof(Constants) == 112, "GTAO push constant block must be 112 bytes");
 
