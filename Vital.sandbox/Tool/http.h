@@ -215,6 +215,11 @@ namespace Vital::Tool::HTTP {
             void add_mount(const std::string& prefix, const std::string& directory) {
                 if (!server) server = std::make_unique<httplib::Server>();
                 server -> set_mount_point(prefix, directory);
+                server -> set_file_request_handler([](const httplib::Request& req, httplib::Response& res) {
+                    if (req.path.rfind("/resources/", 0) != 0) return;
+                    res.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+                    res.set_header("Pragma", "no-cache");
+                });
             }
     
             bool start(bool random_port = false) {
