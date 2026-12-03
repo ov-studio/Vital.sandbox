@@ -76,6 +76,20 @@ namespace Vital::Engine {
             // Keyed by the same component path string used in find_mesh_node.
             std::unordered_map<std::string, godot::MeshInstance3D*> detached_components;
 
+            // Where each detached component lived before removal (parent + child index),
+            // so re-attaching puts it back under its original parent (e.g. the Skeleton3D)
+            // instead of the Model root. Parent is stored as an instance id so a freed parent is detected safely.
+            struct DetachedOrigin {
+                uint64_t parent_id = 0;
+                int index = -1;
+            };
+            std::unordered_map<std::string, DetachedOrigin> detached_origins;
+
+            // Detach `mesh` from its parent remembering the origin; returns false if it has no parent.
+            bool detach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh);
+            // Re-attach a previously detached `mesh` to its original parent/index (falls back to the Model root).
+            void reattach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh);
+
             // Persistent state for late-join replication.
             // component_hidden: components explicitly hidden via set_component_visible(false).
             //   Stored as a flat set — presence = hidden. Not set for components

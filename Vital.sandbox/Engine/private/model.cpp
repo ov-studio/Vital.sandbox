@@ -128,6 +128,37 @@ namespace Vital::Engine {
         return it != detached_components.end() ? it->second : nullptr;
     }
 
+    bool Model::detach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh) {
+        if (!mesh) return false;
+        godot::Node* parent = mesh->get_parent();
+        if (!parent) return false;
+        DetachedOrigin origin;
+        origin.parent_id = parent->get_instance_id();
+        origin.index = mesh->get_index();
+        mesh->set_physics_process(false);
+        mesh->set_process(false);
+        parent->remove_child(mesh);
+        detached_components[name] = mesh;
+        detached_origins[name] = origin;
+        return true;
+    }
+
+    void Model::reattach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh) {
+        godot::Node* parent = nullptr;
+        int index = -1;
+        auto it = detached_origins.find(name);
+        if (it != detached_origins.end()) {
+            parent = godot::Object::cast_to<godot::Node>(godot::UtilityFunctions::instance_from_id(it->second.parent_id));
+            index = it->second.index;
+            detached_origins.erase(it);
+        }
+        if (!parent || parent->is_queued_for_deletion()) { parent = this; index = -1; }
+        parent->add_child(mesh);
+        if (index >= 0) parent->move_child(mesh, std::min(index, parent->get_child_count() - 1));
+        mesh->set_physics_process(true);
+        mesh->set_process(true);
+    }
+
     int Model::find_material_index(godot::MeshInstance3D* mesh, const std::string& material) {
         godot::ArrayMesh* array_mesh = godot::Object::cast_to<godot::ArrayMesh>(mesh -> get_mesh().ptr());
         if (!array_mesh) return -1;
@@ -433,6 +464,7 @@ namespace Vital::Engine {
                 if (mesh) mesh->queue_free();
             }
             detached_components.clear();
+            detached_origins.clear();
 
             Tool::Event::emit("entity:unspawn", Tool::Stack({this}));
             Manager::Network::get_singleton()->unregister_syncable(this);
@@ -661,12 +693,7 @@ namespace Vital::Engine {
             if (detached_components.count(name)) continue;
             godot::MeshInstance3D* mesh = find_mesh_node(this, name);
             if (!mesh) continue;
-            godot::Node* parent = mesh->get_parent();
-            if (!parent) continue;
-            mesh->set_physics_process(false);
-            mesh->set_process(false);
-            parent->remove_child(mesh);
-            detached_components[name] = mesh;
+            detach_component_mesh(name, mesh);
         }
 
         for (const auto& [name, transform] : component_transforms) {
@@ -992,9 +1019,7 @@ namespace Vital::Engine {
                 detached_components.erase(it);
                 component_detached.erase(name);
                 if (needs_broadcast(fmt::format("rendered:{}", name), true, sync)) broadcast = true;
-                this->add_child(mesh);
-                mesh->set_physics_process(true);
-                mesh->set_process(true);
+                reattach_component_mesh(name, mesh);
                 return true;
             };
             if (Tool::contains_wildcard(component)) {
@@ -1016,12 +1041,7 @@ namespace Vital::Engine {
                 if (detached_components.count(name)) return true;
                 godot::MeshInstance3D* mesh = find_mesh_node(this, name);
                 if (!mesh) return false;
-                godot::Node* parent = mesh->get_parent();
-                if (!parent) return false;
-                mesh->set_physics_process(false);
-                mesh->set_process(false);
-                parent->remove_child(mesh);
-                detached_components[name] = mesh;
+                if (!detach_component_mesh(name, mesh)) return false;
                 component_detached.insert(name);
                 if (needs_broadcast(fmt::format("rendered:{}", name), true, sync)) broadcast = true;
                 return true;
@@ -1274,9 +1294,7 @@ namespace Vital::Engine {
                 godot::MeshInstance3D* mesh = it->second;
                 detached_components.erase(it);
                 component_detached.erase(name);
-                this->add_child(mesh);
-                mesh->set_physics_process(true);
-                mesh->set_process(true);
+                reattach_component_mesh(name, mesh);
                 return true;
             };
             if (Tool::contains_wildcard(component)) {
@@ -1294,12 +1312,7 @@ namespace Vital::Engine {
                 if (detached_components.count(name)) return true;
                 godot::MeshInstance3D* mesh = find_mesh_node(this, name);
                 if (!mesh) return false;
-                godot::Node* parent = mesh->get_parent();
-                if (!parent) return false;
-                mesh->set_physics_process(false);
-                mesh->set_process(false);
-                parent->remove_child(mesh);
-                detached_components[name] = mesh;
+                if (!detach_component_mesh(name, mesh)) return false;
                 component_detached.insert(name);
                 return true;
             };
