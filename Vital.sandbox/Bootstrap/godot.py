@@ -201,7 +201,7 @@ class Godot:
         shutil.rmtree(temp)
 
     def _extract_tpz(self, tpz_path, templates_dir):
-        log_info("Extracting templates ...")
+        log_info(f"Extracting templates ...")
         temp = tpz_path + "_temp"
         if os.path.exists(temp):
             shutil.rmtree(temp)
