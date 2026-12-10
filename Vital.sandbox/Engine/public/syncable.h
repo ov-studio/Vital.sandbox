@@ -175,8 +175,6 @@ namespace Vital::Engine {
             #if !defined(VSDK_Client)
             void force_transform_broadcast();
             void flush_pending_force_transform();
-            void set_syncer(int peer_id);
-            void set_parent(godot::Node3D* parent_node);
             #endif
 
 
@@ -200,6 +198,10 @@ namespace Vital::Engine {
 
 
             // Setters //
+            #if !defined(VSDK_Client)
+            void set_syncer(int peer_id);
+            void set_parent(godot::Node3D* parent_node);
+            #endif
             void set_sync_authority(int peer_id) { sync_authority = peer_id; reset_sync_state(); }
             void set_sync_parent_net_id(uint32_t id) { sync_parent_net_id = id; }
 
