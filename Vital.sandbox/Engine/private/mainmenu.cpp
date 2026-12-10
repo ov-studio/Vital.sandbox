@@ -39,7 +39,6 @@ namespace Vital::Engine {
     std::atomic<float> MainMenu::mouse_horizontal_senstivity { 1.0f };
     std::atomic<float> MainMenu::mouse_vertical_senstivity { 1.0f };
     std::string MainMenu::nickname;
-    std::mutex MainMenu::nickname_mutex;
     bool MainMenu::nickname_loaded = false;
 
     namespace {
@@ -738,7 +737,7 @@ namespace Vital::Engine {
     }
 
     std::string MainMenu::get_nickname() {
-        std::lock_guard lock(nickname_mutex);
+        std::lock_guard lock(mutex);
         return nickname.empty() ? Tool::get_username() : nickname;
     }
 
@@ -767,7 +766,7 @@ namespace Vital::Engine {
         const auto trimmed = first == std::string::npos ? std::string() : value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
         std::string old_name, new_name;
         {
-            std::lock_guard lock(nickname_mutex);
+            std::lock_guard lock(mutex);
             old_name = nickname.empty() ? Tool::get_username() : nickname;
             nickname = trimmed;
             new_name = nickname.empty() ? Tool::get_username() : nickname;
