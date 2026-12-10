@@ -23,15 +23,12 @@
 // TODO: Improve
 namespace Vital::Engine {
     // Helpers //
-    // A playback started: fires "audio:start"
     void Audio_Watcher::notify_start() {
         was_playing = true;
         if (start_handler) start_handler();
     }
 
-    // A playback reached its end: fires "audio:finish"
     void Audio_Watcher::notify_finish() {
-        // A sound shorter than a frame can finish before the next poll saw it start: report the start first
         if (!was_playing) notify_start();
         was_playing = false;
         if (finish_handler) finish_handler();
@@ -40,7 +37,6 @@ namespace Vital::Engine {
 
     // Hooks //
     void Audio_Watcher::_process(double) {
-        // Playback started by anything: play(), autoplay or the engine itself. Picked up on the rising edge
         const bool playing = playing_resolver && playing_resolver();
         if (playing && !was_playing) notify_start();
         was_playing = playing;
