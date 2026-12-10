@@ -18,7 +18,6 @@ class BuildConan(ConanFile):
         self.requires("fmt/12.1.0")
 
     def configure(self):
-        os_info = Fetch_OS()
         self.options["openssl"].shared = False
         self.options["cpp-httplib"].shared = False
         self.options["libmysqlclient"].shared = False
