@@ -84,21 +84,21 @@ namespace Vital::Engine {
             #endif
         private:
             struct Internal {
-                static constexpr uint16_t MASK_PX               = 1 << 0;  // position X changed
-                static constexpr uint16_t MASK_PY               = 1 << 1;  // position Y changed
-                static constexpr uint16_t MASK_PZ               = 1 << 2;  // position Z changed
-                static constexpr uint16_t MASK_RX               = 1 << 3;  // rotation X changed
-                static constexpr uint16_t MASK_RY               = 1 << 4;  // rotation Y changed
-                static constexpr uint16_t MASK_RZ               = 1 << 5;  // rotation Z changed
-                static constexpr uint16_t MASK_VX               = 1 << 6;  // velocity X changed
-                static constexpr uint16_t MASK_VY               = 1 << 7;  // velocity Y changed
-                static constexpr uint16_t MASK_VZ               = 1 << 8;  // velocity Z changed
-                static constexpr uint16_t MASK_SX               = 1 << 9;  // scale X changed
-                static constexpr uint16_t MASK_SY               = 1 << 10; // scale Y changed
-                static constexpr uint16_t MASK_SZ               = 1 << 11; // scale Z changed
-                static constexpr float    DELTA_SCALE_THRESHOLD = 0.001f; // units — minimum scale delta to include a component in the packet
+                static constexpr uint16_t MASK_PX               = 1 << 0;      // position X changed
+                static constexpr uint16_t MASK_PY               = 1 << 1;      // position Y changed
+                static constexpr uint16_t MASK_PZ               = 1 << 2;      // position Z changed
+                static constexpr uint16_t MASK_RX               = 1 << 3;      // rotation X changed
+                static constexpr uint16_t MASK_RY               = 1 << 4;      // rotation Y changed
+                static constexpr uint16_t MASK_RZ               = 1 << 5;      // rotation Z changed
+                static constexpr uint16_t MASK_VX               = 1 << 6;      // velocity X changed
+                static constexpr uint16_t MASK_VY               = 1 << 7;      // velocity Y changed
+                static constexpr uint16_t MASK_VZ               = 1 << 8;      // velocity Z changed
+                static constexpr uint16_t MASK_SX               = 1 << 9;      // scale X changed
+                static constexpr uint16_t MASK_SY               = 1 << 10;     // scale Y changed
+                static constexpr uint16_t MASK_SZ               = 1 << 11;     // scale Z changed
+                static constexpr float    DELTA_SCALE_THRESHOLD = 0.001f;      // units — minimum scale delta to include a component in the packet
                 #if !defined(VSDK_Client)
-                static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
+                static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' - magic prefix that marks a force-transform broadcast packet
                 #endif
 
                 
