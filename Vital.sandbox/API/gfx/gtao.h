@@ -134,7 +134,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_bool);
 
                 auto state = vm -> get_bool(1);
-                base_class::update_settings([&](auto& settings) { settings.half_res = state ? 1 : 0; });
+                base_class::update([&](auto& settings) { settings.half_res = state ? 1 : 0; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -144,7 +144,7 @@ namespace Vital::Sandbox::API {
                     .require_enum(1, quality_registry);
 
                 auto value = vm -> get_int(1);
-                base_class::update_settings([&](auto& settings) { settings.quality = value; });
+                base_class::update([&](auto& settings) { settings.quality = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -154,7 +154,7 @@ namespace Vital::Sandbox::API {
                     .require_enum(1, denoise_mode_registry);
 
                 auto value = vm -> get_int(1);
-                base_class::update_settings([&](auto& settings) { settings.denoise = value; });
+                base_class::update([&](auto& settings) { settings.denoise = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -164,7 +164,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.radius = value; });
+                base_class::update([&](auto& settings) { settings.radius = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -174,7 +174,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.intensity = value; });
+                base_class::update([&](auto& settings) { settings.intensity = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -184,7 +184,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.radius_multiplier = value; });
+                base_class::update([&](auto& settings) { settings.radius_multiplier = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -194,7 +194,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.falloff_range = value; });
+                base_class::update([&](auto& settings) { settings.falloff_range = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -204,7 +204,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.sample_distribution_power = value; });
+                base_class::update([&](auto& settings) { settings.sample_distribution_power = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -214,7 +214,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.thin_occluder_compensation = value; });
+                base_class::update([&](auto& settings) { settings.thin_occluder_compensation = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -224,7 +224,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.final_value_power = value; });
+                base_class::update([&](auto& settings) { settings.final_value_power = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -234,7 +234,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.depth_mip_sampling_offset = value; });
+                base_class::update([&](auto& settings) { settings.depth_mip_sampling_offset = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -244,7 +244,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_float(1);
-                base_class::update_settings([&](auto& settings) { settings.blur = value; });
+                base_class::update([&](auto& settings) { settings.blur = value; });
                 vm -> push_value(true);
                 return 1;
             });
@@ -254,7 +254,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_number);
 
                 auto value = vm -> get_int(1);
-                base_class::update_settings([&](auto& settings) { settings.smooth_radius = value; });
+                base_class::update([&](auto& settings) { settings.smooth_radius = value; });
                 vm -> push_value(true);
                 return 1;
             });
