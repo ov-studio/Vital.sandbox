@@ -39,8 +39,8 @@ namespace Vital::Engine {
                 std::optional<std::string> nickname;
             };
         private:
-            static Settings settings;                       // Defined in mainmenu.cpp
             inline static std::mutex mutex;
+            inline static Settings settings;
             Engine::Webview* webview = nullptr;
             std::atomic<bool> webview_ready { false };
             std::atomic<bool> scan_running { false };
