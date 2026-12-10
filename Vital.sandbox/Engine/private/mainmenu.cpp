@@ -396,14 +396,6 @@ namespace Vital::Engine {
 
 
     // Managers //
-    bool MainMenu::is_ready() {
-        return webview_ready.load();
-    }
-
-    bool MainMenu::is_visible() {
-        return webview -> is_visible();
-    }
-
     void MainMenu::ready() {
         webview_ready.store(true);
         if (webview) webview -> emit(settings_to_json(load_settings()));
@@ -432,87 +424,6 @@ namespace Vital::Engine {
         }
         send_connection();
         check_updates();
-    }
-
-    // Pushes { action: "connection", state, ip, port }: state is "idle" | "connecting" | "connected".
-    void MainMenu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
-        if (!webview || !webview_ready.load()) return;
-        auto* nm = Manager::Network::get_singleton();
-        const char* state = nm -> is_connected() ? "connected" : (nm -> is_connecting() ? "connecting" : "idle");
-        rapidjson::Document doc;
-        doc.SetObject();
-        auto& a = doc.GetAllocator();
-        doc.AddMember("action", "connection", a);
-        doc.AddMember("state", rapidjson::Value(state, a), a);
-        doc.AddMember("ip", rapidjson::Value((ip.empty() ? nm -> get_server_ip() : ip).c_str(), a), a);
-        doc.AddMember("port", port > 0 ? port : nm -> get_server_port(), a);
-        const std::string event_name = !event.empty() ? event : (failure.empty() ? std::string() : std::string("failed"));
-        if (!event_name.empty()) doc.AddMember("event", rapidjson::Value(event_name.c_str(), a), a);
-        if (!failure.empty()) doc.AddMember("reason", rapidjson::Value(failure.c_str(), a), a);
-        webview -> emit(doc);
-    }
-
-    void MainMenu::fetch_masterlist() {
-        if (!webview || masterlist_running.exchange(true)) return;
-        Tool::Thread::create([this](Tool::Thread*) {
-            rapidjson::Document body;
-            bool ok = false;
-            try {
-                body.Parse(Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("masterlist", "api"), {}, 8).c_str());
-                ok = !body.HasParseError() && body.IsArray();
-            }
-            catch (...) { /* offline / unavailable: the page keeps its last list and shows the error state */ }
-
-            rapidjson::Document out;
-            out.SetObject();
-            auto& a = out.GetAllocator();
-            out.AddMember("action", "masterlist", a);
-            out.AddMember("ok", ok, a);
-            if (ok) out.AddMember("servers", rapidjson::Value(body, a), a);
-            else out.AddMember("servers", rapidjson::Value(rapidjson::kArrayType), a);
-            if (webview) webview -> emit(out);
-            masterlist_running.store(false);
-        });
-    }
-
-    // Lists servers running on this machine: every registry entry is verified against its own /info,
-    // so any port works and servers that crashed (stale entries) never show up. Runs off the main thread.
-    void MainMenu::scan_local_servers() {
-        if (!webview || scan_running.exchange(true)) return;
-        Tool::Thread::create([this](Tool::Thread*) {
-            rapidjson::Document out;
-            out.SetObject();
-            auto& a = out.GetAllocator();
-            out.AddMember("action", "localservers", a);
-            rapidjson::Value servers(rapidjson::kArrayType);
-            for (const auto& entry : Tool::LocalServer::list()) {
-                try {
-                    rapidjson::Document info;
-                    info.Parse(Tool::HTTP::get(fmt::format("http://127.0.0.1:{}/info", entry.http_port), {}, 2).c_str());
-                    if (info.HasParseError() || !info.IsObject()) continue;
-                    // Registry entry and server must agree, else the file is stale and the port was reused by something else
-                    if (!info.HasMember("port") || !info.HasMember("http_port") || !info["port"].IsInt() || !info["http_port"].IsInt()) continue;
-                    if (info["port"].GetInt() != entry.port || info["http_port"].GetInt() != entry.http_port) continue;
-                    rapidjson::Value item(info, a);
-                    servers.PushBack(item, a);
-                }
-                catch (...) { /* not answering: stale or starting up */ }
-            }
-            out.AddMember("servers", servers, a);
-            if (webview) webview -> emit(out);
-            scan_running.store(false);
-        });
-    }
-
-    // Serializes the current update list, remembers it for UI reloads and pushes it to the menu.
-    void MainMenu::push_updates() {
-        std::string json;
-        {
-            std::lock_guard<std::mutex> lock(update_mutex);
-            json = update_to_json(update_entries);
-            update_json = json;
-        }
-        if (webview) webview -> emit(json);
     }
 
     // Throttled: runs at most once per cooldown, never concurrently, and never blocks the main thread.
@@ -580,6 +491,17 @@ namespace Vital::Engine {
             else update_next.store(now_ms() + update_retry_ms); // offline: retry sooner
             update_running.store(false);
         });
+    }
+
+    // Serializes the current update list, remembers it for UI reloads and pushes it to the menu.
+    void MainMenu::push_updates() {
+        std::string json;
+        {
+            std::lock_guard<std::mutex> lock(update_mutex);
+            json = update_to_json(update_entries);
+            update_json = json;
+        }
+        if (webview) webview -> emit(json);
     }
 
     // Downloads the release zip into <install>/updates with live progress. Nothing is installed yet.
@@ -693,12 +615,88 @@ namespace Vital::Engine {
         });
     }
 
+    // Lists servers running on this machine: every registry entry is verified against its own /info,
+    // so any port works and servers that crashed (stale entries) never show up. Runs off the main thread.
+    void MainMenu::scan_local_servers() {
+        if (!webview || scan_running.exchange(true)) return;
+        Tool::Thread::create([this](Tool::Thread*) {
+            rapidjson::Document out;
+            out.SetObject();
+            auto& a = out.GetAllocator();
+            out.AddMember("action", "localservers", a);
+            rapidjson::Value servers(rapidjson::kArrayType);
+            for (const auto& entry : Tool::LocalServer::list()) {
+                try {
+                    rapidjson::Document info;
+                    info.Parse(Tool::HTTP::get(fmt::format("http://127.0.0.1:{}/info", entry.http_port), {}, 2).c_str());
+                    if (info.HasParseError() || !info.IsObject()) continue;
+                    // Registry entry and server must agree, else the file is stale and the port was reused by something else
+                    if (!info.HasMember("port") || !info.HasMember("http_port") || !info["port"].IsInt() || !info["http_port"].IsInt()) continue;
+                    if (info["port"].GetInt() != entry.port || info["http_port"].GetInt() != entry.http_port) continue;
+                    rapidjson::Value item(info, a);
+                    servers.PushBack(item, a);
+                }
+                catch (...) { /* not answering: stale or starting up */ }
+            }
+            out.AddMember("servers", servers, a);
+            if (webview) webview -> emit(out);
+            scan_running.store(false);
+        });
+    }
+
+    void MainMenu::fetch_masterlist() {
+        if (!webview || masterlist_running.exchange(true)) return;
+        Tool::Thread::create([this](Tool::Thread*) {
+            rapidjson::Document body;
+            bool ok = false;
+            try {
+                body.Parse(Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("masterlist", "api"), {}, 8).c_str());
+                ok = !body.HasParseError() && body.IsArray();
+            }
+            catch (...) { /* offline / unavailable: the page keeps its last list and shows the error state */ }
+
+            rapidjson::Document out;
+            out.SetObject();
+            auto& a = out.GetAllocator();
+            out.AddMember("action", "masterlist", a);
+            out.AddMember("ok", ok, a);
+            if (ok) out.AddMember("servers", rapidjson::Value(body, a), a);
+            else out.AddMember("servers", rapidjson::Value(rapidjson::kArrayType), a);
+            if (webview) webview -> emit(out);
+            masterlist_running.store(false);
+        });
+    }
+
+    // Pushes { action: "connection", state, ip, port }: state is "idle" | "connecting" | "connected".
+    void MainMenu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
+        if (!webview || !webview_ready.load()) return;
+        auto* nm = Manager::Network::get_singleton();
+        const char* state = nm -> is_connected() ? "connected" : (nm -> is_connecting() ? "connecting" : "idle");
+        rapidjson::Document doc;
+        doc.SetObject();
+        auto& a = doc.GetAllocator();
+        doc.AddMember("action", "connection", a);
+        doc.AddMember("state", rapidjson::Value(state, a), a);
+        doc.AddMember("ip", rapidjson::Value((ip.empty() ? nm -> get_server_ip() : ip).c_str(), a), a);
+        doc.AddMember("port", port > 0 ? port : nm -> get_server_port(), a);
+        const std::string event_name = !event.empty() ? event : (failure.empty() ? std::string() : std::string("failed"));
+        if (!event_name.empty()) doc.AddMember("event", rapidjson::Value(event_name.c_str(), a), a);
+        if (!failure.empty()) doc.AddMember("reason", rapidjson::Value(failure.c_str(), a), a);
+        webview -> emit(doc);
+    }
+
     void MainMenu::show() {
         if (is_visible()) return;
         webview -> set_visible(true);
         webview -> set_focussed(true);
         Sandbox::API::Input::push_sandbox_ui_visible();
         check_updates();
+    }
+
+    void MainMenu::hide() {
+        if (!is_visible()) return;
+        webview -> set_visible(false);
+        Sandbox::API::Input::pop_sandbox_ui_visible();
     }
 
     // Esc in-game: shows the menu (it fades in on its own), or asks the UI to fade out and hide itself.
@@ -711,49 +709,57 @@ namespace Vital::Engine {
         else if (webview) webview -> emit("{\"action\":\"fadeout\"}");
     }
 
-    void MainMenu::hide() {
-        if (!is_visible()) return;
-        webview -> set_visible(false);
-        Sandbox::API::Input::pop_sandbox_ui_visible();
+
+    // Checkers //
+    bool MainMenu::is_ready() {
+        return webview_ready.load();
     }
 
+    bool MainMenu::is_visible() {
+        return webview -> is_visible();
+    }
+
+
+    // Getters //
     float MainMenu::get_draw_distance() {
         return draw_distance.load();
-    }
-
-    void MainMenu::set_draw_distance(float mult) {
-        mult = std::clamp(mult, 0.1f, 2.0f);
-        draw_distance.store(mult);
-        if (auto cam = Engine::Camera::get_active()) cam -> apply_draw_distance();
     }
 
     float MainMenu::get_particle_distance() {
         return particle_distance.load();
     }
 
-    void MainMenu::set_particle_distance(float mult) {
-        particle_distance.store(std::clamp(mult, 0.1f, 2.0f));
-    }
-
     float MainMenu::get_mouse_horizontal_senstivity() {
         return mouse_horizontal_senstivity.load();
-    }
-
-    void MainMenu::set_mouse_horizontal_senstivity(float mult) {
-        mouse_horizontal_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
     }
 
     float MainMenu::get_mouse_vertical_senstivity() {
         return mouse_vertical_senstivity.load();
     }
 
-    void MainMenu::set_mouse_vertical_senstivity(float mult) {
-        mouse_vertical_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
-    }
-
     std::string MainMenu::get_nickname() {
         std::lock_guard lock(nickname_mutex);
         return nickname.empty() ? Tool::get_username() : nickname;
+    }
+
+
+    // Setters //
+    void MainMenu::set_draw_distance(float mult) {
+        mult = std::clamp(mult, 0.1f, 2.0f);
+        draw_distance.store(mult);
+        if (auto cam = Engine::Camera::get_active()) cam -> apply_draw_distance();
+    }
+
+    void MainMenu::set_particle_distance(float mult) {
+        particle_distance.store(std::clamp(mult, 0.1f, 2.0f));
+    }
+
+    void MainMenu::set_mouse_horizontal_senstivity(float mult) {
+        mouse_horizontal_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
+    }
+
+    void MainMenu::set_mouse_vertical_senstivity(float mult) {
+        mouse_vertical_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
     }
 
     void MainMenu::set_nickname(const std::string& value) {
