@@ -46,11 +46,14 @@ namespace Vital::Manager {
             void halt();
         public:
             // Managers //
-            bool is_active() const;
             void start(const Config::Server& config);
             void stop();
             void teardown();
             void refresh();
+
+
+            // Checkers //
+            bool is_active() const;
     };
 }
 #endif
