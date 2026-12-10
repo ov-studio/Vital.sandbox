@@ -49,6 +49,9 @@ namespace Vital::Engine {
 
             // Managers //
             void ready();
+            void show();
+            void hide();
+            void toggle();
             void check_updates();
             void push_updates();
             void download_update(const std::string& name);
@@ -56,9 +59,6 @@ namespace Vital::Engine {
             void scan_local_servers();
             void fetch_masterlist();
             void send_connection(const std::string& failure = "", const std::string& ip = "", int port = 0, const std::string& event = "");
-            void show();
-            void hide();
-            void toggle();
 
 
             // Checkers //
