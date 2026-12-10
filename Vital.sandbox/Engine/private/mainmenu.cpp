@@ -34,13 +34,6 @@
 //////////////////////////////
 
 namespace Vital::Engine {
-    std::atomic<float> MainMenu::draw_distance { 1.0f };
-    std::atomic<float> MainMenu::particle_distance { 1.0f };
-    std::atomic<float> MainMenu::mouse_horizontal_senstivity { 1.0f };
-    std::atomic<float> MainMenu::mouse_vertical_senstivity { 1.0f };
-    std::string MainMenu::nickname;
-    bool MainMenu::nickname_loaded = false;
-
     namespace {
         // TODO: Move to internal namespace like resource
         constexpr const char* settings_file = "settings.json";
@@ -738,7 +731,7 @@ namespace Vital::Engine {
 
     std::string MainMenu::get_nickname() {
         std::lock_guard lock(mutex);
-        return nickname.empty() ? Tool::get_username() : nickname;
+        return (nickname && !nickname -> empty()) ? *nickname : Tool::get_username();
     }
 
 
@@ -767,13 +760,11 @@ namespace Vital::Engine {
         std::string old_name, new_name;
         {
             std::lock_guard lock(mutex);
-            old_name = nickname.empty() ? Tool::get_username() : nickname;
+            const bool loaded = nickname.has_value();
+            old_name = (loaded && !nickname -> empty()) ? *nickname : Tool::get_username();
             nickname = trimmed;
-            new_name = nickname.empty() ? Tool::get_username() : nickname;
-            if (!nickname_loaded) {
-                nickname_loaded = true;
-                return;
-            }
+            new_name = trimmed.empty() ? Tool::get_username() : trimmed;
+            if (!loaded) return;
         }
         if (old_name == new_name) return;
         Manager::Sandbox::get_singleton() -> signal("peer:nickname:change", Tool::StackValue(old_name), Tool::StackValue(new_name));

@@ -29,13 +29,12 @@ namespace Vital::Engine {
         private:
             Engine::Webview* webview = nullptr;
             std::atomic<bool> webview_ready { false };
-            inline static std::mutex mutex;
-            static std::atomic<float> draw_distance;
-            static std::atomic<float> particle_distance;
-            static std::atomic<float> mouse_horizontal_senstivity;
-            static std::atomic<float> mouse_vertical_senstivity;
-            static std::string nickname;
-            static bool nickname_loaded;
+            inline static std::mutex mutex;   // guards nickname
+            inline static std::atomic<float> draw_distance { 1.0f };
+            inline static std::atomic<float> particle_distance { 1.0f };
+            inline static std::atomic<float> mouse_horizontal_senstivity { 1.0f };
+            inline static std::atomic<float> mouse_vertical_senstivity { 1.0f };
+            inline static std::optional<std::string> nickname;   // nullopt until the first set_nickname (settings load)
             std::atomic<bool> scan_running { false };
             std::atomic<bool> masterlist_running { false };
 
