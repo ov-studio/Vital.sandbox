@@ -186,6 +186,7 @@
 // Godot: Environment & Sky //
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
+#include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/sky.hpp>
 #include <godot_cpp/classes/panorama_sky_material.hpp>
 #include <godot_cpp/classes/procedural_sky_material.hpp>
