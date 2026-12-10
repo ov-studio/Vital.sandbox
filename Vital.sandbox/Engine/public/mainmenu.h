@@ -27,6 +27,7 @@ namespace Vital::Engine {
         friend class Tool::Base<MainMenu>;
         public:
             struct Settings {
+                Settings() {}
                 static constexpr float distance_min = 0.1f;
                 static constexpr float distance_max = 2.0f;
                 static constexpr float sensitivity_min = 0.01f;
