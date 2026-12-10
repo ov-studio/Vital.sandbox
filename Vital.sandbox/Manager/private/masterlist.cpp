@@ -81,12 +81,24 @@ namespace Vital::Manager {
         catch (const std::exception& e) { log("warn", fmt::format("deregister failed — {}", e.what())); }
     }
 
-
-    // Managers //
-    bool Masterlist::is_active() const {
-        return state;
+    void Masterlist::halt() {
+        if (heartbeat_timer) {
+            heartbeat_timer -> stop();
+            heartbeat_timer = nullptr;
+        }
+        {
+            std::lock_guard<std::mutex> lock(debounce_mutex);
+            if (debounce_timer) {
+                debounce_timer -> stop();
+                debounce_timer = nullptr;
+            }
+        }
+        state = false;
+        server_config = nullptr;
     }
 
+
+    // Managers //
     void Masterlist::start(const Config::Server& config) {
         if (state) return;
         if (!config.get_masterlist_enabled()) return;
@@ -104,22 +116,6 @@ namespace Vital::Manager {
             Engine::Core::get_singleton() -> execute([this]() { send_heartbeat(); });
         }, interval, 0);
         log("sbox", fmt::format("reporting to masterlist every {}s", interval / 1000));
-    }
-
-    void Masterlist::halt() {
-        if (heartbeat_timer) {
-            heartbeat_timer -> stop();
-            heartbeat_timer = nullptr;
-        }
-        {
-            std::lock_guard<std::mutex> lock(debounce_mutex);
-            if (debounce_timer) {
-                debounce_timer -> stop();
-                debounce_timer = nullptr;
-            }
-        }
-        state = false;
-        server_config = nullptr;
     }
 
     void Masterlist::stop() {
@@ -158,6 +154,12 @@ namespace Vital::Manager {
                 debounce_timer = nullptr;
             });
         }, interval, 1);
+    }
+
+
+    // Checkers //
+    bool Masterlist::is_active() const {
+        return state;
     }
 }
 #endif
