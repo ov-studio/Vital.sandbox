@@ -487,16 +487,6 @@ namespace Vital::Engine {
 
 
     // Managers //
-    #if defined(VSDK_Client)
-    bool Console::is_ready() {
-        return webview_ready.load();
-    }
-
-    bool Console::is_visible() {
-        return webview -> is_visible();
-    }
-    #endif
-
     void Console::init() {
         #if !defined(VSDK_Client)
         ready();
@@ -785,6 +775,18 @@ namespace Vital::Engine {
             Sandbox::API::Input::push_sandbox_ui_visible();
         }
         else Sandbox::API::Input::pop_sandbox_ui_visible();
+    }
+    #endif
+
+
+    // Checkers //
+    #if defined(VSDK_Client)
+    bool Console::is_ready() {
+        return webview_ready.load();
+    }
+
+    bool Console::is_visible() {
+        return webview -> is_visible();
     }
     #endif
 
