@@ -85,13 +85,11 @@ namespace Vital::Engine {
 
 
             // Managers //
-            bool is_ready();
             #if defined(VSDK_Client)
-            bool is_sandbox_ui_ready();
-            bool is_input_blocked();
-            void set_window_frame(bool enabled);
             void reveal_window_frame();
             void update_window_frame();
+            static void free_environment();
+            static void reset_environment();
             #endif
             void execute(std::function<void()> exec);
             void enqueue(std::function<void()> exec);
@@ -105,7 +103,15 @@ namespace Vital::Engine {
             void shutdown();
 
 
-            // Misc //
+            // Checkers //
+            bool is_ready();
+            #if defined(VSDK_Client)
+            bool is_sandbox_ui_ready();
+            bool is_input_blocked();
+            #endif
+
+
+            // Getters //
             static godot::SceneTree* get_scene_tree();
             static godot::Window* get_scene_root();
             #if defined(VSDK_Client)
@@ -115,11 +121,15 @@ namespace Vital::Engine {
             static godot::Ref<godot::Environment> get_environment();
             static godot::Ref<godot::Sky> get_sky();
             static godot::Ref<godot::Compositor> get_compositor();
-            static void free_environment();
-            static void reset_environment();
             std::string get_http_url(const std::string& path = "") const;
             #else
             Config::Server& get_server_config();
+            #endif
+
+
+            // Setters //
+            #if defined(VSDK_Client)
+            void set_window_frame(bool enabled);
             #endif
     };
 }
