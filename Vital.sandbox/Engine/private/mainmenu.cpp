@@ -34,6 +34,8 @@
 //////////////////////////////
 
 namespace Vital::Engine {
+    MainMenu::Settings MainMenu::settings;
+
     namespace {
         // TODO: Move to internal namespace like resource
         constexpr const char* settings_file = "settings.json";
@@ -197,8 +199,7 @@ namespace Vital::Engine {
             }
 
             if (settings.HasMember("draw_distance") && settings["draw_distance"].IsNumber()) {
-                const float mult = std::clamp(static_cast<float>(settings["draw_distance"].GetDouble()), 0.1f, 2.0f);
-                MainMenu::set_draw_distance(mult);
+                MainMenu::set_draw_distance(static_cast<float>(settings["draw_distance"].GetDouble()));
             }
 
             if (settings.HasMember("particle_distance") && settings["particle_distance"].IsNumber()) {
@@ -714,44 +715,44 @@ namespace Vital::Engine {
 
     // Getters //
     float MainMenu::get_draw_distance() {
-        return draw_distance.load();
+        return settings.draw_distance.load();
     }
 
     float MainMenu::get_particle_distance() {
-        return particle_distance.load();
+        return settings.particle_distance.load();
     }
 
     float MainMenu::get_mouse_horizontal_senstivity() {
-        return mouse_horizontal_senstivity.load();
+        return settings.mouse_horizontal_senstivity.load();
     }
 
     float MainMenu::get_mouse_vertical_senstivity() {
-        return mouse_vertical_senstivity.load();
+        return settings.mouse_vertical_senstivity.load();
     }
 
     std::string MainMenu::get_nickname() {
         std::lock_guard lock(mutex);
-        return (nickname && !nickname -> empty()) ? *nickname : Tool::get_username();
+        return (settings.nickname && !settings.nickname -> empty()) ? *settings.nickname : Tool::get_username();
     }
 
 
     // Setters //
     void MainMenu::set_draw_distance(float mult) {
-        mult = std::clamp(mult, 0.1f, 2.0f);
-        draw_distance.store(mult);
+        mult = std::clamp(mult, Settings::distance_min, Settings::distance_max);
+        settings.draw_distance.store(mult);
         if (auto cam = Engine::Camera::get_active()) cam -> apply_draw_distance();
     }
 
     void MainMenu::set_particle_distance(float mult) {
-        particle_distance.store(std::clamp(mult, 0.1f, 2.0f));
+        settings.particle_distance.store(std::clamp(mult, Settings::distance_min, Settings::distance_max));
     }
 
     void MainMenu::set_mouse_horizontal_senstivity(float mult) {
-        mouse_horizontal_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
+        settings.mouse_horizontal_senstivity.store(std::clamp(mult, Settings::sensitivity_min, Settings::sensitivity_max));
     }
 
     void MainMenu::set_mouse_vertical_senstivity(float mult) {
-        mouse_vertical_senstivity.store(std::clamp(mult, 0.01f, 2.0f));
+        settings.mouse_vertical_senstivity.store(std::clamp(mult, Settings::sensitivity_min, Settings::sensitivity_max));
     }
 
     void MainMenu::set_nickname(const std::string& value) {
@@ -760,9 +761,9 @@ namespace Vital::Engine {
         std::string old_name, new_name;
         {
             std::lock_guard lock(mutex);
-            const bool loaded = nickname.has_value();
-            old_name = (loaded && !nickname -> empty()) ? *nickname : Tool::get_username();
-            nickname = trimmed;
+            const bool loaded = settings.nickname.has_value();
+            old_name = (loaded && !settings.nickname -> empty()) ? *settings.nickname : Tool::get_username();
+            settings.nickname = trimmed;
             new_name = trimmed.empty() ? Tool::get_username() : trimmed;
             if (!loaded) return;
         }
