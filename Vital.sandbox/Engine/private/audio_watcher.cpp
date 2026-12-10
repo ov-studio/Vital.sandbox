@@ -59,7 +59,7 @@ namespace Vital::Engine {
         return watcher;
     }
 
-    void Audio_Watcher::detach() {
+    void Audio_Watcher::destroy() {
         // No signal may fire once the audio is on its way out
         start_handler = nullptr;
         finish_handler = nullptr;
