@@ -37,19 +37,19 @@ namespace Vital::Engine {
         GDCLASS(GTAO, godot::CompositorEffect)
         public:
             struct Settings {
-                int quality = 2;                            // 0: low, 1: medium, 2: high, 3: ultra
-                int denoise = 3;                            // 0: off, 1: sharp, 2: medium, 3: soft
-                float radius = 2.0f;
-                float intensity = 1.0f;
-                float radius_multiplier = 1.457f;
-                float falloff_range = 0.615f;
-                float sample_distribution_power = 2.0f;
+                int quality                      = 2; // 0: low, 1: medium, 2: high, 3: ultra
+                int denoise                      = 3;                            // 0: off, 1: sharp, 2: medium, 3: soft
+                float radius                     = 2.0f;
+                float intensity                  = 1.0f;
+                float radius_multiplier          = 1.457f;
+                float falloff_range              = 0.615f;
+                float sample_distribution_power  = 2.0f;
                 float thin_occluder_compensation = 0.0f;
-                float final_value_power = 2.2f;
-                float depth_mip_sampling_offset = 3.30f;
-                float blur = 0.5f;                          // denoise center weight: lower = smoother
-                int smooth_radius = 6;                      // separable depth-aware blur radius at AO resolution (0 = off)
-                int half_res = 1;                           // AO computed at half resolution + depth-aware upsample
+                float final_value_power          = 2.2f;
+                float depth_mip_sampling_offset  = 3.30f;
+                float blur                       = 0.5f;                          // denoise center weight: lower = smoother
+                int smooth_radius                = 6;                      // separable depth-aware blur radius at AO resolution (0 = off)
+                int half_res                     = 1;                           // AO computed at half resolution + depth-aware upsample
             };
         private:
             // Mirrors the push constant block of the shaders (112 bytes)
