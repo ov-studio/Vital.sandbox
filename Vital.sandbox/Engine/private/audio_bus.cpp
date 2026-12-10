@@ -45,7 +45,7 @@ namespace Vital::Engine {
 
     void Audio_Bus::destroy_watcher() {
         if (!watcher) return;
-        watcher -> detach();
+        watcher -> destroy();
         watcher = nullptr;
     }
 
