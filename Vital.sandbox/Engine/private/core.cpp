@@ -134,35 +134,7 @@ namespace Vital::Engine {
 
 
     // Managers //
-    bool Core::is_ready() {
-        return Tool::is_runtime() && kit_ready.load();
-    }
-
     #if defined(VSDK_Client)
-    bool Core::is_sandbox_ui_ready() {
-        static const std::vector<std::function<bool()>> checks = {
-            [] { return Engine::Console::has_singleton()  && Engine::Console::get_singleton()  -> is_ready(); },
-            [] { return Engine::Splash::has_singleton()   && Engine::Splash::get_singleton()   -> is_ready(); },
-            [] { return Engine::MainMenu::has_singleton() && Engine::MainMenu::get_singleton() -> is_ready(); }
-        };
-        return std::any_of(checks.begin(), checks.end(), [](auto& check) { return check(); });
-    }
-
-    bool Core::is_input_blocked() {
-        static const std::vector<std::function<bool()>> checks = {
-            [] { return Engine::Console::has_singleton()     && Engine::Console::get_singleton()  -> is_visible(); },
-            [] { return Engine::Splash::has_singleton()      && Engine::Splash::get_singleton()   -> is_visible(); },
-            [] { return Engine::MainMenu::has_singleton()    && Engine::MainMenu::get_singleton() -> is_visible(); },
-            [] { return Engine::Webview::has_input_blocked();                                                      }
-        };
-        return std::any_of(checks.begin(), checks.end(), [](auto& check) { return check(); });
-    }
-    
-    void Core::set_window_frame(bool enabled) {
-        window_frame_enabled = enabled;
-        update_window_frame();
-    }
-
     void Core::reveal_window_frame() {
         window_frame_revealed = true;
         update_window_frame();
@@ -197,6 +169,18 @@ namespace Vital::Engine {
             window_frame -> set_visible(visible);
         });
     }
+
+    void Core::free_environment() {
+        if (!environment) return;
+        environment -> queue_free();
+        environment = nullptr;
+        Tool::Event::emit("environment:free");
+    }
+
+    void Core::reset_environment() {
+        free_environment();
+        get_environment();
+    }
     #endif
 
     void Core::execute(std::function<void()> exec) {
@@ -227,7 +211,7 @@ namespace Vital::Engine {
             if (core) core -> execute_when_ready(__node, __target, exec);
         });
     }
-    
+
     #if defined(VSDK_Benchmark)
     void Core::emit_native(const std::string& name, const Tool::Stack& payload) {
         execute([this, name, payload]() {
@@ -298,7 +282,34 @@ namespace Vital::Engine {
     }
 
 
-    // Misc //
+    // Checkers //
+    bool Core::is_ready() {
+        return Tool::is_runtime() && kit_ready.load();
+    }
+
+    #if defined(VSDK_Client)
+    bool Core::is_sandbox_ui_ready() {
+        static const std::vector<std::function<bool()>> checks = {
+            [] { return Engine::Console::has_singleton()  && Engine::Console::get_singleton()  -> is_ready(); },
+            [] { return Engine::Splash::has_singleton()   && Engine::Splash::get_singleton()   -> is_ready(); },
+            [] { return Engine::MainMenu::has_singleton() && Engine::MainMenu::get_singleton() -> is_ready(); }
+        };
+        return std::any_of(checks.begin(), checks.end(), [](auto& check) { return check(); });
+    }
+
+    bool Core::is_input_blocked() {
+        static const std::vector<std::function<bool()>> checks = {
+            [] { return Engine::Console::has_singleton()     && Engine::Console::get_singleton()  -> is_visible(); },
+            [] { return Engine::Splash::has_singleton()      && Engine::Splash::get_singleton()   -> is_visible(); },
+            [] { return Engine::MainMenu::has_singleton()    && Engine::MainMenu::get_singleton() -> is_visible(); },
+            [] { return Engine::Webview::has_input_blocked();                                                      }
+        };
+        return std::any_of(checks.begin(), checks.end(), [](auto& check) { return check(); });
+    }
+    #endif
+
+
+    // Getters //
     godot::SceneTree* Core::get_scene_tree() {
         return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
     }
@@ -355,18 +366,6 @@ namespace Vital::Engine {
         return compositor;
     }
 
-    void Core::free_environment() {
-        if (!environment) return;
-        environment -> queue_free();
-        environment = nullptr;
-        Tool::Event::emit("environment:free");
-    }
-
-    void Core::reset_environment() {
-        free_environment();
-        get_environment();
-    }
-
     std::string Core::get_http_url(const std::string& path) const {
         return http_server.get_url(path);
     }
@@ -374,6 +373,15 @@ namespace Vital::Engine {
     Config::Server& Core::get_server_config() {
         if (!server_config) server_config = std::make_unique<Config::Server>();
         return *server_config;
+    }
+    #endif
+
+
+    // Setters //
+    #if defined(VSDK_Client)
+    void Core::set_window_frame(bool enabled) {
+        window_frame_enabled = enabled;
+        update_window_frame();
     }
     #endif
 }
