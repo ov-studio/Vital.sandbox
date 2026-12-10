@@ -52,8 +52,6 @@ namespace Vital::Engine {
         auto watcher = memnew(Audio_Watcher);
         watcher -> playing_resolver = std::move(playing_resolver);
         watcher -> set_process(true);
-
-        // Godot's own "finished" signal: only emitted when a playback reaches its end, never by stop() or when looping
         player -> connect("finished", godot::Callable(watcher, "_on_finished"));
         player -> add_child(watcher);
         return watcher;
