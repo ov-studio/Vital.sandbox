@@ -47,20 +47,6 @@ namespace Vital::Engine {
     }
 
 
-    // Events //
-    void Audio_Watcher::on_finished() {
-        notify_finish();
-    }
-
-    void Audio_Watcher::set_start_handler(std::function<void()> handler) {
-        start_handler = std::move(handler);
-    }
-
-    void Audio_Watcher::set_finish_handler(std::function<void()> handler) {
-        finish_handler = std::move(handler);
-    }
-
-
     // Managers //
     Audio_Watcher* Audio_Watcher::create(godot::Node* player, std::function<bool()> playing_resolver) {
         auto watcher = memnew(Audio_Watcher);
@@ -78,6 +64,22 @@ namespace Vital::Engine {
         start_handler = nullptr;
         finish_handler = nullptr;
         playing_resolver = nullptr;
+    }
+
+
+    // Setters //
+    void Audio_Watcher::set_start_handler(std::function<void()> handler) {
+        start_handler = std::move(handler);
+    }
+
+    void Audio_Watcher::set_finish_handler(std::function<void()> handler) {
+        finish_handler = std::move(handler);
+    }
+
+
+    // Events //
+    void Audio_Watcher::on_finished() {
+        notify_finish();
     }
 }
 #endif
