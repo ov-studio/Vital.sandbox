@@ -426,7 +426,31 @@ namespace Vital::Engine {
         check_updates();
     }
 
-    // Throttled: runs at most once per cooldown, never concurrently, and never blocks the main thread.
+    void MainMenu::show() {
+        if (is_visible()) return;
+        webview -> set_visible(true);
+        webview -> set_focussed(true);
+        Sandbox::API::Input::push_sandbox_ui_visible();
+        check_updates();
+    }
+
+    void MainMenu::hide() {
+        if (!is_visible()) return;
+        webview -> set_visible(false);
+        Sandbox::API::Input::pop_sandbox_ui_visible();
+    }
+
+    // Esc in-game: shows the menu (it fades in on its own), or asks the UI to fade out and hide itself.
+    // Only meaningful while connected: otherwise there is no game behind the menu to reveal.
+    void MainMenu::toggle() {
+        if (!is_ready() || !Manager::Network::get_singleton() -> is_connected()) return;
+        const bool state = !is_visible();
+        if (Engine::Splash::has_singleton() && Engine::Splash::get_singleton() -> is_visible() && state) return;
+        if (state) show();
+        else if (webview) webview -> emit("{\"action\":\"fadeout\"}");
+    }
+
+        // Throttled: runs at most once per cooldown, never concurrently, and never blocks the main thread.
     void MainMenu::check_updates() {
         if (Manager::Update::is_dev_build()) return; // dev builds: no update info (sandbox or kit)
         const int64_t now = now_ms();
@@ -683,30 +707,6 @@ namespace Vital::Engine {
         if (!event_name.empty()) doc.AddMember("event", rapidjson::Value(event_name.c_str(), a), a);
         if (!failure.empty()) doc.AddMember("reason", rapidjson::Value(failure.c_str(), a), a);
         webview -> emit(doc);
-    }
-
-    void MainMenu::show() {
-        if (is_visible()) return;
-        webview -> set_visible(true);
-        webview -> set_focussed(true);
-        Sandbox::API::Input::push_sandbox_ui_visible();
-        check_updates();
-    }
-
-    void MainMenu::hide() {
-        if (!is_visible()) return;
-        webview -> set_visible(false);
-        Sandbox::API::Input::pop_sandbox_ui_visible();
-    }
-
-    // Esc in-game: shows the menu (it fades in on its own), or asks the UI to fade out and hide itself.
-    // Only meaningful while connected: otherwise there is no game behind the menu to reveal.
-    void MainMenu::toggle() {
-        if (!is_ready() || !Manager::Network::get_singleton() -> is_connected()) return;
-        const bool state = !is_visible();
-        if (Engine::Splash::has_singleton() && Engine::Splash::get_singleton() -> is_visible() && state) return;
-        if (state) show();
-        else if (webview) webview -> emit("{\"action\":\"fadeout\"}");
     }
 
 
