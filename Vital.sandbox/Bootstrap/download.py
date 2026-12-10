@@ -9,7 +9,7 @@ def Download(url, destination):
                 if not chunk:
                     break
                 f.write(chunk)
-    except (urllib.error.URLError, socket.timeout, TimeoutError, Exception) as e:
+    except Exception as e:
         if os.path.exists(destination):
             os.remove(destination)
         Throw_Error(f"Download failed: {e}")
