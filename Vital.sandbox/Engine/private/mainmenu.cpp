@@ -34,8 +34,6 @@
 //////////////////////////////
 
 namespace Vital::Engine {
-    MainMenu::Settings MainMenu::settings;
-
     namespace {
         // TODO: Move to internal namespace like resource
         constexpr const char* settings_file = "settings.json";
