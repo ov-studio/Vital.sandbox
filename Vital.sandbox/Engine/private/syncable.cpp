@@ -144,116 +144,7 @@ namespace Vital::Engine {
 }
 
 namespace Vital::Engine {
-    // Misc //
-    int ISyncable::encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
-    }
-
-    int ISyncable::decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        return Internal::decode_delta(buffer, offset, buf_size, out_id, out_pos, out_rot, out_vel, out_scale, last_pos, last_rot, last_vel, last_scale);
-    }
-
-    int ISyncable::parse_sync_packet_at(const godot::PackedByteArray& buffer, int offset, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
-        return Internal::decode_delta(buffer, offset, (int)buffer.size(), out_id, out_pos, out_rot, out_vel, out_scale, delta_last_pos, delta_last_rot, delta_last_vel, delta_last_scale);
-    }
-
-    void ISyncable::reset_sync_state() {
-        snap_head = 0;
-        snap_count = 0;
-        snap_clock = 0.0f;
-        interp_ready = false;
-        jitter_last_arrival = -1.0f;
-        real_arrival_time = -1.0;
-        jitter_idx = 0;
-        jitter_count = 0;
-        adaptive_delay = BUFFER_DELAY;
-        for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
-    }
-
-    #if !defined(VSDK_Client)
-    void ISyncable::flush_pending_force_transform() {
-        if (!pending_force_transform.has_value()) return;
-        if (sync_authority <= 1) { 
-            pending_force_transform.reset(); 
-            return;
-        }
-        
-        Manager::Network::rpc(false, "_force_transform", (int)net_id, pending_force_transform -> pos, pending_force_transform -> rot, pending_force_transform -> scale);
-        pending_force_transform.reset();
-    }
-
-    // Hands the entity over to `peer_id` (engine id, 1 is the server) and tells clients
-    void ISyncable::set_syncer(int peer_id) {
-        if (net_id == 0) return;
-        sync_authority = peer_id;
-        sync_sleeping = false;
-        reset_sync_state();
-        if (!sync_registered) return;
-
-        Manager::Network::rpc(true, "_set_authority", (int)net_id, sync_authority);
-    }
-
-    void ISyncable::force_transform_broadcast() {
-        godot::Vector3 cur_pos = get_sync_position();
-        godot::Vector3 cur_rot = get_sync_rotation();
-        godot::Vector3 cur_scale = get_sync_scale();
-        if (net_id == 0) {
-            pending_force_transform = PendingForceTransform{ cur_pos, cur_rot, cur_scale };
-            return;
-        }
-
-        godot::Vector3 cur_vel = godot::Vector3();
-        godot::PackedByteArray buf;
-        sync_last_pos = cur_pos;
-        sync_last_rot = cur_rot;
-        sync_last_vel = cur_vel;
-        sync_last_scale = cur_scale;
-        delta_last_pos = cur_pos;
-        delta_last_rot = cur_rot;
-        delta_last_vel = godot::Vector3();
-        delta_last_scale = cur_scale;
-        sync_sleeping = false;
-        sync_accum = 0.0f;
-        buf.resize(8 + SYNC_PACKET_MAX);
-        godot::Vector3 enc_pos{}, enc_rot{}, enc_vel{}, enc_scale{};
-        int written = encode_delta(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale, enc_pos, enc_rot, enc_vel, enc_scale);
-        if (written <= 0) return;
-        
-        buf.resize(8 + written);
-        auto wu32 = [&](int off, uint32_t v) {
-            buf[off]   =  v        & 0xFF;
-            buf[off+1] = (v >>  8) & 0xFF;
-            buf[off+2] = (v >> 16) & 0xFF;
-            buf[off+3] = (v >> 24) & 0xFF;
-        };
-        wu32(0, Internal::FORCE_SYNC_MAGIC);
-        wu32(4, (uint32_t)written);
-
-        Manager::Network::get_singleton() -> broadcast_sync(buf);
-        if (sync_authority > 1) {
-            Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
-        }
-    }
-    #endif
-
-    void ISyncable::sync_dimension(int dimension) {
-        if (!is_replicated()) return;
-        #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_sync_dimension", (int)net_id, dimension);
-        #else
-        Manager::Network::rpc_id(false, 1, "_sync_dimension", (int)net_id, dimension);
-        #endif
-    }
-
-    bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
-        constexpr float MOVE_EPSILON = 0.001f;
-        return (
-            (pos - sync_last_pos).length() > MOVE_EPSILON || 
-            (rot - sync_last_rot).length() > MOVE_EPSILON || 
-            (scale - sync_last_scale).length() > MOVE_EPSILON
-        );
-    }
-
+    // Helpers //
     void ISyncable::sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel) {
         double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         if (!interp_ready) {
@@ -366,51 +257,16 @@ namespace Vital::Engine {
         }
     }
 
-    godot::Vector3 ISyncable::get_sync_position() const {
-        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
-        if (!node || !node -> is_inside_tree()) return godot::Vector3();
-        if (sync_parent_net_id != 0) return node -> get_position();
-        return node -> get_global_position();
-    }
-
-    godot::Vector3 ISyncable::get_sync_rotation() const {
-        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
-        if (!node || !node -> is_inside_tree()) return godot::Vector3();
-        return node -> get_rotation_degrees();
-    }
-
-    godot::Vector3 ISyncable::get_sync_scale() const {
-        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
-        if (!node || !node -> is_inside_tree()) return godot::Vector3(1, 1, 1);
-        return node -> get_scale();
-    }
-
-    void ISyncable::on_sync_process(double delta) {
-        if (!is_sync_active() || !interp_ready || net_id == 0) return;
-        auto net = Manager::Network::get_singleton();
-        if (net && net -> get_peer_id() == sync_authority) return;
-        auto node = get_sync_node();
-        if (!node) return;
-        
-        godot::Vector3 out_pos, out_rot;
-        interp_process(delta, out_pos, out_rot);
-        if (sync_parent_net_id != 0) node -> set_position(out_pos);
-        else node -> set_global_position(out_pos);
-        node -> set_rotation_degrees(out_rot);
+    bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
+        constexpr float MOVE_EPSILON = 0.001f;
+        return (
+            (pos - sync_last_pos).length() > MOVE_EPSILON || 
+            (rot - sync_last_rot).length() > MOVE_EPSILON || 
+            (scale - sync_last_scale).length() > MOVE_EPSILON
+        );
     }
 
     #if !defined(VSDK_Client)
-    void ISyncable::set_parent(godot::Node3D* parent_node) {
-        auto core = Engine::Core::get_singleton();
-        if (!core) return;
-        godot::Node3D* self_node = get_sync_node();
-        if (!self_node) return;
-
-        core -> execute_when_ready(self_node, parent_node, [](godot::Node3D* self_n, godot::Node* parent) {
-            if (auto syncable = dynamic_cast<ISyncable*>(self_n)) syncable -> apply_parent(parent);
-        });
-    }
-
     void ISyncable::apply_parent(godot::Node* parent_node) {
         auto core = Engine::Core::get_singleton();
         if (!core) return;
@@ -449,11 +305,167 @@ namespace Vital::Engine {
             if (syncable -> get_sync_authority() > 1) syncable -> force_transform_broadcast();
         });
     }
+    #endif
 
+
+    // Managers //
+    void ISyncable::on_sync_process(double delta) {
+        if (!is_sync_active() || !interp_ready || net_id == 0) return;
+        auto net = Manager::Network::get_singleton();
+        if (net && net -> get_peer_id() == sync_authority) return;
+        auto node = get_sync_node();
+        if (!node) return;
+        
+        godot::Vector3 out_pos, out_rot;
+        interp_process(delta, out_pos, out_rot);
+        if (sync_parent_net_id != 0) node -> set_position(out_pos);
+        else node -> set_global_position(out_pos);
+        node -> set_rotation_degrees(out_rot);
+    }
+
+    void ISyncable::reset_sync_state() {
+        snap_head = 0;
+        snap_count = 0;
+        snap_clock = 0.0f;
+        interp_ready = false;
+        jitter_last_arrival = -1.0f;
+        real_arrival_time = -1.0;
+        jitter_idx = 0;
+        jitter_count = 0;
+        adaptive_delay = BUFFER_DELAY;
+        for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
+    }
+
+    void ISyncable::sync_dimension(int dimension) {
+        if (!is_replicated()) return;
+        #if !defined(VSDK_Client)
+        Manager::Network::rpc(true, "_sync_dimension", (int)net_id, dimension);
+        #else
+        Manager::Network::rpc_id(false, 1, "_sync_dimension", (int)net_id, dimension);
+        #endif
+    }
+
+    #if !defined(VSDK_Client)
+    void ISyncable::force_transform_broadcast() {
+        godot::Vector3 cur_pos = get_sync_position();
+        godot::Vector3 cur_rot = get_sync_rotation();
+        godot::Vector3 cur_scale = get_sync_scale();
+        if (net_id == 0) {
+            pending_force_transform = PendingForceTransform{ cur_pos, cur_rot, cur_scale };
+            return;
+        }
+
+        godot::Vector3 cur_vel = godot::Vector3();
+        godot::PackedByteArray buf;
+        sync_last_pos = cur_pos;
+        sync_last_rot = cur_rot;
+        sync_last_vel = cur_vel;
+        sync_last_scale = cur_scale;
+        delta_last_pos = cur_pos;
+        delta_last_rot = cur_rot;
+        delta_last_vel = godot::Vector3();
+        delta_last_scale = cur_scale;
+        sync_sleeping = false;
+        sync_accum = 0.0f;
+        buf.resize(8 + SYNC_PACKET_MAX);
+        godot::Vector3 enc_pos{}, enc_rot{}, enc_vel{}, enc_scale{};
+        int written = encode_delta(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale, enc_pos, enc_rot, enc_vel, enc_scale);
+        if (written <= 0) return;
+        
+        buf.resize(8 + written);
+        auto wu32 = [&](int off, uint32_t v) {
+            buf[off]   =  v        & 0xFF;
+            buf[off+1] = (v >>  8) & 0xFF;
+            buf[off+2] = (v >> 16) & 0xFF;
+            buf[off+3] = (v >> 24) & 0xFF;
+        };
+        wu32(0, Internal::FORCE_SYNC_MAGIC);
+        wu32(4, (uint32_t)written);
+
+        Manager::Network::get_singleton() -> broadcast_sync(buf);
+        if (sync_authority > 1) {
+            Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
+        }
+    }
+
+    void ISyncable::flush_pending_force_transform() {
+        if (!pending_force_transform.has_value()) return;
+        if (sync_authority <= 1) { 
+            pending_force_transform.reset(); 
+            return;
+        }
+        
+        Manager::Network::rpc(false, "_force_transform", (int)net_id, pending_force_transform -> pos, pending_force_transform -> rot, pending_force_transform -> scale);
+        pending_force_transform.reset();
+    }
+    #endif
+
+
+    // Getters //
+    godot::Vector3 ISyncable::get_sync_position() const {
+        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
+        if (!node || !node -> is_inside_tree()) return godot::Vector3();
+        if (sync_parent_net_id != 0) return node -> get_position();
+        return node -> get_global_position();
+    }
+
+    godot::Vector3 ISyncable::get_sync_rotation() const {
+        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
+        if (!node || !node -> is_inside_tree()) return godot::Vector3();
+        return node -> get_rotation_degrees();
+    }
+
+    godot::Vector3 ISyncable::get_sync_scale() const {
+        auto node = const_cast<ISyncable*>(this) -> get_sync_node();
+        if (!node || !node -> is_inside_tree()) return godot::Vector3(1, 1, 1);
+        return node -> get_scale();
+    }
+
+    #if !defined(VSDK_Client)
     uint32_t ISyncable::get_parent_net_id() const {
         auto self_node = const_cast<ISyncable*>(this) -> get_sync_node();
         if (!self_node || !self_node -> is_inside_tree()) return 0;
         return Engine::get_parent_net_id(self_node);
     }
     #endif
+
+
+    // Setters //
+    #if !defined(VSDK_Client)
+    // Hands the entity over to `peer_id` (engine id, 1 is the server) and tells clients
+    void ISyncable::set_syncer(int peer_id) {
+        if (net_id == 0) return;
+        sync_authority = peer_id;
+        sync_sleeping = false;
+        reset_sync_state();
+        if (!sync_registered) return;
+
+        Manager::Network::rpc(true, "_set_authority", (int)net_id, sync_authority);
+    }
+
+    void ISyncable::set_parent(godot::Node3D* parent_node) {
+        auto core = Engine::Core::get_singleton();
+        if (!core) return;
+        godot::Node3D* self_node = get_sync_node();
+        if (!self_node) return;
+
+        core -> execute_when_ready(self_node, parent_node, [](godot::Node3D* self_n, godot::Node* parent) {
+            if (auto syncable = dynamic_cast<ISyncable*>(self_n)) syncable -> apply_parent(parent);
+        });
+    }
+    #endif
+
+
+    // Misc //
+    int ISyncable::encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
+        return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
+    }
+
+    int ISyncable::decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
+        return Internal::decode_delta(buffer, offset, buf_size, out_id, out_pos, out_rot, out_vel, out_scale, last_pos, last_rot, last_vel, last_scale);
+    }
+
+    int ISyncable::parse_sync_packet_at(const godot::PackedByteArray& buffer, int offset, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
+        return Internal::decode_delta(buffer, offset, (int)buffer.size(), out_id, out_pos, out_rot, out_vel, out_scale, delta_last_pos, delta_last_rot, delta_last_vel, delta_last_scale);
+    }
 }
