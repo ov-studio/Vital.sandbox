@@ -48,8 +48,6 @@ namespace Vital::Engine {
 
 
             // Managers //
-            bool is_ready();
-            bool is_visible();
             void ready();
             void check_updates();
             void push_updates();
@@ -62,25 +60,25 @@ namespace Vital::Engine {
             void hide();
             void toggle();
 
-            // Client draw-distance multiplier (1.0 = Lua value as-is).
-            // set_far_clip applies it; get_far_clip divides it out.
+
+            // Checkers //
+            bool is_ready();
+            bool is_visible();
+
+
+            // Getters // 
             static float get_draw_distance();
-            static void set_draw_distance(float mult);
-
-            // Client particle-distance multiplier on the active camera far plane (1.0 = no extra limit).
-            // GPU_Particles reads it every frame, so nothing needs pushing when it changes.
             static float get_particle_distance();
-            static void set_particle_distance(float mult);
-
-            // Client mouse look multipliers (1.0 = default). Games read these when applying look.
             static float get_mouse_horizontal_senstivity();
-            static void set_mouse_horizontal_senstivity(float mult);
             static float get_mouse_vertical_senstivity();
-            static void set_mouse_vertical_senstivity(float mult);
-
-            // Player nickname chosen in the main menu; empty falls back to the OS username.
-            // set_nickname signals "peer:nickname:change" (old_nickname, new_nickname) once the value actually changes.
             static std::string get_nickname();
+
+
+            // Setters //
+            static void set_draw_distance(float mult);
+            static void set_particle_distance(float mult);
+            static void set_mouse_horizontal_senstivity(float mult);
+            static void set_mouse_vertical_senstivity(float mult);
             static void set_nickname(const std::string& value);
 
 
