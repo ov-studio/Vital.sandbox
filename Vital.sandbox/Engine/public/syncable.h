@@ -98,7 +98,7 @@ namespace Vital::Engine {
                 static constexpr uint16_t MASK_SZ               = 1 << 11;     // scale Z changed
                 static constexpr float    DELTA_SCALE_THRESHOLD = 0.001f;      // units — minimum scale delta to include a component in the packet
                 #if !defined(VSDK_Client)
-                static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' - magic prefix that marks a force-transform broadcast packet
+                static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
                 #endif
 
                 
