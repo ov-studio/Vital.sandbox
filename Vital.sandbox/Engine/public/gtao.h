@@ -107,12 +107,22 @@ namespace Vital::Engine {
             void _notification(int what);
             void _render_callback(int32_t type, godot::RenderData* data) override;
 
+
             // Managers //
-            static Settings get_settings();
             static void update_settings(const std::function<void(Settings&)>& exec);
-            static bool is_enabled();
-            static void set_enabled(bool state);
             static void reset();
+
+
+            // Checkers //
+            static bool is_enabled();
+
+
+            // Getters //
+            static Settings get_settings();
+
+
+            // Setters //
+            static void set_enabled(bool state);
     };
 }
 #endif
