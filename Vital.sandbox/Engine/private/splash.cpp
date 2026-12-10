@@ -53,14 +53,6 @@ namespace Vital::Engine {
 
 
     // Managers //
-    bool Splash::is_ready() {
-        return webview_ready.load();
-    }
-
-    bool Splash::is_visible() {
-        return webview ? webview -> is_visible() : false;
-    }
-
     void Splash::ready() {
         webview_ready.store(true);
         rapidjson::Document reply;
@@ -96,6 +88,16 @@ namespace Vital::Engine {
     void Splash::hide() {
         Sandbox::API::Input::pop_sandbox_ui_visible();
         free_singleton();
+    }
+
+
+    // Checkers //
+    bool Splash::is_ready() {
+        return webview_ready.load();
+    }
+
+    bool Splash::is_visible() {
+        return webview ? webview -> is_visible() : false;
     }
 
 
