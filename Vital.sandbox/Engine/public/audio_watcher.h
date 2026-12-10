@@ -49,15 +49,18 @@ namespace Vital::Engine {
             void _process(double delta) override;
 
 
-            // Events //
-            void on_finished();
-            void set_start_handler(std::function<void()> handler);
-            void set_finish_handler(std::function<void()> handler);
-
-
             // Managers //
             static Audio_Watcher* create(godot::Node* player, std::function<bool()> playing_resolver);
             void detach();
+
+
+            // Setters //
+            void set_start_handler(std::function<void()> handler);
+            void set_finish_handler(std::function<void()> handler);
+
+            
+            // Events //
+            void on_finished();
     };
 }
 #endif
