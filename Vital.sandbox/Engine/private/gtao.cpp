@@ -859,13 +859,9 @@ namespace Vital::Engine {
         rd -> compute_list_end();
     }
 
-    // Managers //
-    GTAO::Settings GTAO::get_settings() {
-        std::lock_guard<std::mutex> lock(mutex);
-        return settings;
-    }
 
-    void GTAO::update_settings(const std::function<void(Settings&)>& exec) {
+    // Managers //
+    void GTAO::update(const std::function<void(Settings&)>& exec) {
         std::lock_guard<std::mutex> lock(mutex);
         exec(settings);
         settings.quality = std::clamp(settings.quality, 0, 3);
@@ -883,11 +879,28 @@ namespace Vital::Engine {
         settings.half_res = std::clamp(settings.half_res, 0, 1);
     }
 
+    void GTAO::reset() {
+        std::lock_guard<std::mutex> lock(mutex);
+        enabled = false;
+        settings = Settings();
+    }
+
+
+    // Checkers //
     bool GTAO::is_enabled() {
         std::lock_guard<std::mutex> lock(mutex);
         return enabled;
     }
 
+
+    // Getters //
+    GTAO::Settings GTAO::get_settings() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return settings;
+    }
+
+
+    // Setters //
     void GTAO::set_enabled(bool state) {
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -916,12 +929,6 @@ namespace Vital::Engine {
             effects.remove_at(found);
             compositor -> set_compositor_effects(effects);
         }
-    }
-
-    void GTAO::reset() {
-        std::lock_guard<std::mutex> lock(mutex);
-        enabled = false;
-        settings = Settings();
     }
 }
 #endif
