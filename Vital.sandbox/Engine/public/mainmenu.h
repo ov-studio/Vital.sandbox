@@ -26,15 +26,24 @@
 namespace Vital::Engine {
     class MainMenu : public godot::Control, public Tool::Base<MainMenu> {
         friend class Tool::Base<MainMenu>;
+        public:
+            struct Settings {
+                static constexpr float distance_min = 0.1f;
+                static constexpr float distance_max = 2.0f;
+                static constexpr float sensitivity_min = 0.01f;
+                static constexpr float sensitivity_max = 2.0f;
+
+                std::atomic<float> draw_distance { 1.0f };
+                std::atomic<float> particle_distance { 1.0f };
+                std::atomic<float> mouse_horizontal_senstivity { 1.0f };
+                std::atomic<float> mouse_vertical_senstivity { 1.0f };
+                std::optional<std::string> nickname;
+            };
         private:
+            static Settings settings;                       // Defined in mainmenu.cpp
+            inline static std::mutex mutex;
             Engine::Webview* webview = nullptr;
             std::atomic<bool> webview_ready { false };
-            inline static std::mutex mutex;   // guards nickname
-            inline static std::atomic<float> draw_distance { 1.0f };
-            inline static std::atomic<float> particle_distance { 1.0f };
-            inline static std::atomic<float> mouse_horizontal_senstivity { 1.0f };
-            inline static std::atomic<float> mouse_vertical_senstivity { 1.0f };
-            inline static std::optional<std::string> nickname;   // nullopt until the first set_nickname (settings load)
             std::atomic<bool> scan_running { false };
             std::atomic<bool> masterlist_running { false };
 
