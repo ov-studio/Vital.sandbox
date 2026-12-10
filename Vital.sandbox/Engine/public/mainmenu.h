@@ -22,7 +22,6 @@
 // Vital: Engine: MainMenu //
 //////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class MainMenu : public godot::Control, public Tool::Base<MainMenu> {
         friend class Tool::Base<MainMenu>;
