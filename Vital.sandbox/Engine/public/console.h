@@ -112,10 +112,6 @@ namespace Vital::Engine {
 
 
             // Managers //
-            #if defined(VSDK_Client)
-            bool is_ready();
-            bool is_visible();
-            #endif
             void init();
             void ready();
             void update();
@@ -125,6 +121,13 @@ namespace Vital::Engine {
             void teardown();
             #if defined(VSDK_Client)
             void toggle();
+            #endif
+
+
+            // Checkers //
+            #if defined(VSDK_Client)
+            bool is_ready();
+            bool is_visible();
             #endif
 
 
