@@ -284,7 +284,6 @@ namespace Vital::Engine {
     }
 
     void Collision_Shape::destroy_others(godot::Node* body, Collision_Shape* keep) {
-        // Per-mesh shapes may be nested under `keep` (old hierarchy) or directly under the body (current hierarchy)
         for (auto* parent : std::initializer_list<godot::Node*>{ keep, body }) {
             if (!parent) continue;
             for (int i = parent -> get_child_count() - 1; i >= 0; i--) {
@@ -310,8 +309,6 @@ namespace Vital::Engine {
     }
 
     void Collision_Shape::assign_shape(godot::Ref<godot::Shape3D> shape, const godot::Transform3D& xform) {
-        // Force shape-owner registration: enable, assign, transform, then toggle disabled so Godot
-        // re-binds the shape to its body even when everything is applied in the same tick as add_child.
         set_disabled(false);
         assign_shape(shape);
         set_transform(xform);
