@@ -69,8 +69,8 @@ namespace Vital::Engine {
             // Setters //
             bool set_looped(bool loop);
             bool set_fx_enabled(const std::string& name, bool state);
-            void set_start_handler(std::function<void()> handler);
-            void set_finish_handler(std::function<void()> handler);
+            void set_handler(const std::string& type, std::function<void()> handler);
+            void reset_handler(const std::string& type);
 
 
             // Misc //
