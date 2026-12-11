@@ -21,23 +21,10 @@
 ///////////////////////////////////
 
 namespace Vital::Engine {
-    // Helpers //
-    void Audio_Watcher::notify(const std::string& type) {
-        if (type == "start") was_playing = true;
-        else if (type == "finish") {
-            if (!was_playing) notify("start");
-            was_playing = false;
-        }
-        auto it = handlers.find(type);
-        if (it == handlers.end() || !it -> second) return;
-        it -> second();
-    }
-
-
     // Hooks //
     void Audio_Watcher::_process(double) {
         const bool playing = playing_resolver && playing_resolver();
-        if (playing && !was_playing) notify("start");
+        if (playing && !was_playing) signal("start");
         was_playing = playing;
     }
 
@@ -57,6 +44,17 @@ namespace Vital::Engine {
         playing_resolver = nullptr;
     }
 
+    void Audio_Watcher::signal(const std::string& type) {
+        if (type == "start") was_playing = true;
+        else if (type == "finish") {
+            if (!was_playing) signal("start");
+            was_playing = false;
+        }
+        auto it = handlers.find(type);
+        if (it == handlers.end() || !it -> second) return;
+        it -> second();
+    }
+
 
     // Setters //
     void Audio_Watcher::set_handler(const std::string& type, std::function<void()> handler) {
@@ -70,7 +68,7 @@ namespace Vital::Engine {
 
     // Events //
     void Audio_Watcher::on_finished() {
-        notify("finish");
+        signal("finish");
     }
 }
 #endif
