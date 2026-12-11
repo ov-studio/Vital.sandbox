@@ -35,11 +35,7 @@ namespace Vital::Engine {
             std::unordered_map<std::string, std::function<void()>> handlers;
             bool was_playing = false;
 
-            
-            // Helpers //
-            void notify(const std::string& type);
-
-
+        
             // Instantiators //
             Audio_Watcher() = default;
             ~Audio_Watcher() override = default;
@@ -55,6 +51,7 @@ namespace Vital::Engine {
             // Managers //
             static Audio_Watcher* create(godot::Node* player, std::function<bool()> playing_resolver);
             void destroy();
+            void signal(const std::string& type);
 
 
             // Setters //
