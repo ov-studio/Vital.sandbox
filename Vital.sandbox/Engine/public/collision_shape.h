@@ -21,10 +21,22 @@
 // Vital: Engine: Collision_Shape //
 /////////////////////////////////////
 
+// TODO: Improve
 namespace Vital::Engine {
     class Collision_Shape : public godot::CollisionShape3D, public Engine::ISyncChild {
         GDCLASS(Collision_Shape, godot::CollisionShape3D)
         friend class Network;
+        public:
+            enum class MeshRefMode : int {
+                Single = 0,
+                Children = 1
+            };
+
+            struct MeshEntry {
+                std::string component;
+                std::string type;
+                godot::Transform3D xform;
+            };
         private:
             #if defined(VSDK_Client)
             inline static bool debug_all  = false;
@@ -36,6 +48,7 @@ namespace Vital::Engine {
             godot::Ref<godot::Shape3D> current_shape;
             godot::MeshInstance3D* debug_mesh = nullptr;
             #endif
+            std::vector<godot::ObjectID> mesh_children;
 
 
             // Instantiators //
@@ -64,6 +77,9 @@ namespace Vital::Engine {
                     #endif
                     static godot::Ref<godot::ConvexPolygonShape3D> build_convex_shape(godot::MeshInstance3D* mesh);
                     static godot::Ref<godot::ConcavePolygonShape3D> build_concave_shape(godot::MeshInstance3D* mesh);
+                    static godot::Ref<godot::Shape3D> build_shape(godot::MeshInstance3D* mesh, const std::string& type);
+                    static godot::Array pack_mesh_ref(const std::string& model_name, Collision_Shape::MeshRefMode mode, const std::vector<Collision_Shape::MeshEntry>& entries);
+                    static bool unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::MeshRefMode& mode, std::vector<Collision_Shape::MeshEntry>& entries);
             };
 
             // Hooks //
@@ -71,9 +87,14 @@ namespace Vital::Engine {
 
 
             // Managers //
-            static Collision_Shape* create(godot::Node3D* body);
+            static Collision_Shape* create(godot::Node3D* body, bool remote = false);
+            static Collision_Shape* find_or_create(godot::Node3D* body, bool remote = false);
+            static void destroy_others(godot::Node* body, Collision_Shape* keep);
             void destroy();
             void assign_shape(godot::Ref<godot::Shape3D> shape);
+            void assign_shape(godot::Ref<godot::Shape3D> shape, const godot::Transform3D& xform);
+            void add_mesh_child(Collision_Shape* child);
+            void clear_mesh_children();
 
             // Server: the "mesh_ref" params this shape was built from (model asset name, mode, meshes + transforms), set by
             // set_shape_mesh. Late joiners get this small reference instead of raw geometry. Cleared when another shape is assigned.
@@ -91,6 +112,7 @@ namespace Vital::Engine {
 
             // Getters //
             uint32_t get_parent_net_id() const;
+            static Collision_Shape* find(godot::Node* body);
 
 
             // Setters //
