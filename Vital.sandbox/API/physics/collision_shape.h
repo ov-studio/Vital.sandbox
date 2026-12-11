@@ -233,39 +233,6 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
-            /*
-             * set_shape_mesh(model, config = {})
-             *
-             * config (all optional):
-             *   shape_type       = "convex"|"concave"  -- default "convex"
-             *                                             used as fallback when no filter matches,
-             *                                             and as the sole type when include_children=false
-             *   include_children = bool                -- default false
-             *                                             true: one child CollisionShape3D per mesh,
-             *                                             parented to self->body at the mesh's local offset
-             *   filters = {                            -- ORDERED array-of-tables, first-match-wins.
-             *                                             Lua hash tables have no guaranteed iteration
-             *                                             order, so filters MUST use the array form:
-             *     { match = "*_leaves_*",   shape_type = "none"    },  -- checked first (highest priority)
-             *     { match = "*_interior_*", shape_type = "concave" },
-             *     { match = "*_terrain_*",  shape_type = "convex"  },
-             *     { match = "*",            shape_type = "convex"  },  -- catch-all (lowest priority)
-             *   }
-             *   Wildcards: "*" matches any substring inside a part name.
-             *   shape_type = "none" skips the mesh entirely (no CollisionShape3D created for it).
-             *
-             * Sync behaviour:
-             *   Server broadcasts "mesh_ref": the model asset name, which meshes to use and where to place them.
-             *   Clients rebuild the shapes from their own loaded copy of that asset, so the model entity can be
-             *   destroyed right after this call and clients that are still downloading the asset simply wait for it.
-             *   Late-joiners receive the same reference (Collision_Shape::mesh_ref) from the join-sync path in
-             *   Manager/private/network.cpp - no geometry is ever sent over the network for model-based shapes.
-             *
-             * Returns false (and leaves the current shape untouched) when the model is destroyed, the config is invalid
-             * (shape_type / filter types must be "convex" or "concave", filters may also use "none") or no mesh produced a shape.
-             * Calling it again replaces the previous shape together with all of its per-mesh children.
-             */
-             // TODO: Improve
             API::Syncable::bind_method<Instance>(vm, "set_shape_mesh", [](auto vm, auto self, auto& id) -> int {
                 vm_args(vm, id, "(model, config = {})", true)
                     .require(2, [](Machine* vm, int idx) { return vm_module::is_userdata<Vital::Sandbox::API::Model::Instance>(vm, idx); })
@@ -275,7 +242,6 @@ namespace Vital::Sandbox::API {
                 auto* model_node = (model && model -> is_alive()) ? model -> get_node() : nullptr;
                 if (!model_node) { vm -> push_value(false); return 1; }
 
-                // Config //
                 auto read_string = [&](const char* key, int idx) -> std::optional<std::string> {
                     std::optional<std::string> value;
                     vm -> get_table_field(key, idx);
@@ -283,7 +249,10 @@ namespace Vital::Sandbox::API {
                     vm -> pop(1);
                     return value;
                 };
-                auto is_valid_type = [](const std::string& type) { return type == "convex" || type == "concave"; };
+
+                auto is_valid_type = [](const std::string& type) { 
+                    return type == "convex" || type == "concave"; 
+                };
 
                 bool include_children = false;
                 std::string shape_type = "convex";
@@ -308,6 +277,7 @@ namespace Vital::Sandbox::API {
                     }
                     vm -> pop(1);
                 }
+                
                 bool valid_config = is_valid_type(shape_type);
                 for (auto& filter : filters) valid_config = valid_config && (filter.second == "none" || is_valid_type(filter.second));
                 if (!valid_config) { vm -> push_value(false); return 1; }
@@ -322,12 +292,9 @@ namespace Vital::Sandbox::API {
                     return shape_type;
                 };
 
-                // Build //
-                // Everything is built first: the body is only touched once at least one shape exists
                 auto* body = self -> body;
                 auto* physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
                 if (!physics_body) physics_body = body;
-
                 std::vector<base_class::MeshEntry> entries;
                 std::vector<godot::Ref<godot::Shape3D>> shapes;
                 auto components = model_node -> get_components();
@@ -336,7 +303,7 @@ namespace Vital::Sandbox::API {
                     auto* mesh = model_node -> find_mesh_node(model_node, components[0]);
                     auto shape = mesh ? base_class::Internal::build_shape(mesh, shape_type) : godot::Ref<godot::Shape3D>();
                     if (!shape.is_valid()) { vm -> push_value(false); return 1; }
-                    entries.push_back({ components[0], shape_type, godot::Transform3D() });     // Identity: the shape sits on the body origin
+                    entries.push_back({ components[0], shape_type, godot::Transform3D() });
                     shapes.push_back(shape);
                 }
                 else {
@@ -354,14 +321,13 @@ namespace Vital::Sandbox::API {
                     if (entries.empty()) { vm -> push_value(false); return 1; }
                 }
 
-                // Apply //
                 if (!include_children) body -> assign_shape(shapes.front());
                 else {
                     constexpr float anchor_size = 0.001f;
                     godot::Ref<godot::BoxShape3D> anchor;
                     anchor.instantiate();
                     anchor -> set_size(godot::Vector3(anchor_size, anchor_size, anchor_size));
-                    body -> assign_shape(anchor);       // Also drops the children and mesh_ref of an earlier call
+                    body -> assign_shape(anchor);
                     for (size_t i = 0; i < shapes.size(); ++i) {
                         auto* child = base_class::create(physics_body);
                         child -> assign_shape(shapes[i], entries[i].xform);
@@ -370,11 +336,10 @@ namespace Vital::Sandbox::API {
                 }
 
                 #if !defined(VSDK_Client)
-                // The loaded model asset is referenced, not the entity: the entity may be destroyed right after
                 const auto mode = include_children ? base_class::MeshRefMode::Children : base_class::MeshRefMode::Single;
                 const auto params = base_class::Internal::pack_mesh_ref(model_node -> get_model_name(), mode, entries);
                 self -> broadcast("mesh_ref", params);
-                body -> mesh_ref = params;      // Late joiners get the same reference
+                body -> mesh_ref = params;
                 #endif
                 vm -> push_value(true);
                 return 1;
