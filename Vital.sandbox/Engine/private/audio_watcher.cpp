@@ -20,25 +20,24 @@
 // Vital: Engine: Audio_Watcher //
 ///////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
-    void Audio_Watcher::notify_start() {
-        was_playing = true;
-        if (start_handler) start_handler();
-    }
-
-    void Audio_Watcher::notify_finish() {
-        if (!was_playing) notify_start();
-        was_playing = false;
-        if (finish_handler) finish_handler();
+    void Audio_Watcher::notify(const std::string& type) {
+        if (type == "start") was_playing = true;
+        else if (type == "finish") {
+            if (!was_playing) notify("start");
+            was_playing = false;
+        }
+        auto it = handlers.find(type);
+        if (it == handlers.end() || !it -> second) return;
+        it -> second();
     }
 
 
     // Hooks //
     void Audio_Watcher::_process(double) {
         const bool playing = playing_resolver && playing_resolver();
-        if (playing && !was_playing) notify_start();
+        if (playing && !was_playing) notify("start");
         was_playing = playing;
     }
 
@@ -54,25 +53,24 @@ namespace Vital::Engine {
     }
 
     void Audio_Watcher::destroy() {
-        start_handler = nullptr;
-        finish_handler = nullptr;
+        handlers.clear();
         playing_resolver = nullptr;
     }
 
 
     // Setters //
-    void Audio_Watcher::set_start_handler(std::function<void()> handler) {
-        start_handler = std::move(handler);
+    void Audio_Watcher::set_handler(const std::string& type, std::function<void()> handler) {
+        handlers[type] = std::move(handler);
     }
 
-    void Audio_Watcher::set_finish_handler(std::function<void()> handler) {
-        finish_handler = std::move(handler);
+    void Audio_Watcher::reset_handler(const std::string& type) {
+        handlers.erase(type);
     }
 
 
     // Events //
     void Audio_Watcher::on_finished() {
-        notify_finish();
+        notify("finish");
     }
 }
 #endif
