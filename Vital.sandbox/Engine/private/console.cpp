@@ -674,7 +674,7 @@ namespace Vital::Engine {
             #endif
             return false;
         };
-    
+
         if (exec(tokens)) return;
         Tool::Stack arguments;
         arguments.array.reserve(tokens.size() - 1);
