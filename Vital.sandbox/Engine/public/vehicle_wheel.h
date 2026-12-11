@@ -81,7 +81,6 @@ namespace Vital::Engine {
             ~Vehicle_Wheel() override;
             
             static void _bind_methods() {}
-
         public:
             // Hooks //
             void _notification(int what);
