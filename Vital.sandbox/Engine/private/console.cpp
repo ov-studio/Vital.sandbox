@@ -732,6 +732,7 @@ namespace Vital::Engine {
 
     void Console::clear(bool signal) {
         if (signal) return print("sbox", "Console cleared successfully!");
+        
         #if defined(VSDK_Client)
             if (!is_ready()) return;
             rapidjson::Document document;
@@ -759,6 +760,7 @@ namespace Vital::Engine {
         if (!is_ready()) return;
         const bool state = !is_visible();
         if (Engine::Splash::has_singleton() && Engine::Splash::get_singleton() -> is_visible() && state) return;
+        
         webview -> set_visible(state);
         if (state) {
             webview -> set_focussed(true);
