@@ -127,9 +127,6 @@ namespace Vital::Engine {
             float interp_step = 1.0f / 20.0f;
             bool interp_ready = false;
             float jitter_last_arrival = -1.0f;
-            // Real monotonic timestamp (seconds since epoch via steady_clock) of
-            // the last snapshot push. Used instead of snap_clock for jitter
-            // measurement so render-frame drift doesn't corrupt the interval signal.
             double real_arrival_time = -1.0;
             float jitter_intervals[JITTER_WINDOW] = {};
             int jitter_idx = 0;
@@ -162,7 +159,6 @@ namespace Vital::Engine {
             void apply_parent(godot::Node* parent_node);
             #endif
         public:
-            // Node backing this syncable (public so API/gameplay code can resolve it from an ISyncable* too)
             virtual godot::Node3D* get_sync_node() = 0;
 
 
