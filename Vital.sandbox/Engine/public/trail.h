@@ -23,9 +23,6 @@
 // Vital: Engine: Trail //
 ///////////////////////////
 
-// A ribbon drawn along the path its own node travels. Move the node every frame (for example onto
-// a bone) and the ribbon follows it: full width and color at the node, thinning out and fading with age.
-// Built on the CPU from sampled positions, Godot's particle trails only follow a particle's own path
 namespace Vital::Engine {
     class Trail : public godot::Node3D, public Engine::Entity<Trail> {
         GDCLASS(Trail, godot::Node3D)
@@ -71,7 +68,7 @@ namespace Vital::Engine {
             godot::Color get_color_to() const;
             godot::BaseMaterial3D::BlendMode get_blend_mode() const;
 
-            
+
             // Setters //
             void set_lifetime(double seconds);
             void set_width(float size);
