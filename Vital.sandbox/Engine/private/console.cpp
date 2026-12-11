@@ -692,25 +692,26 @@ namespace Vital::Engine {
             if (!is_ready()) {
                 std::lock_guard<std::mutex> lock(pre_ready_mutex);
                 pre_ready_queue.emplace_back(mode, message);
-                return;
             }
-            rapidjson::Document document;
-            document.SetObject();
-            auto& alloc = document.GetAllocator();
-            document.AddMember("action", "print", alloc);
-            document.AddMember("mode", rapidjson::Value(mode.c_str(), alloc), alloc);
-            document.AddMember("message", rapidjson::Value(message.c_str(), alloc), alloc);
-            webview -> emit(document);
-            #if defined(VSDK_Debug)
-            const Tool::Stack ts = Tool::get_timestamp();
-            godot::UtilityFunctions::print_rich(Tool::to_godot_string(fmt::format(
-                "[color=#808080][{:02d}:{:02d}:{:02d}]   [{}]  {}[/color]",
-                ts.object.at("hour").as<int32_t>(),
-                ts.object.at("minute").as<int32_t>(),
-                ts.object.at("second").as<int32_t>(),
-                Internal::fetch_mode_badge(mode),
-                message
-            )));
+            else {
+                rapidjson::Document document;
+                document.SetObject();
+                auto& alloc = document.GetAllocator();
+                document.AddMember("action", "print", alloc);
+                document.AddMember("mode", rapidjson::Value(mode.c_str(), alloc), alloc);
+                document.AddMember("message", rapidjson::Value(message.c_str(), alloc), alloc);
+                webview -> emit(document);
+                #if defined(VSDK_Debug)
+                const Tool::Stack ts = Tool::get_timestamp();
+                godot::UtilityFunctions::print_rich(Tool::to_godot_string(fmt::format(
+                    "[color=#808080][{:02d}:{:02d}:{:02d}]   [{}]  {}[/color]",
+                    ts.object.at("hour").as<int32_t>(),
+                    ts.object.at("minute").as<int32_t>(),
+                    ts.object.at("second").as<int32_t>(),
+                    Internal::fetch_mode_badge(mode),
+                    message
+                )));
+            }
             #endif
         #else
             {
