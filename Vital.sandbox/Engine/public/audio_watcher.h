@@ -21,7 +21,6 @@
 // Vital: Engine: Audio_Watcher //
 ///////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class Audio_Watcher : public godot::Node {
         GDCLASS(Audio_Watcher, godot::Node)
@@ -51,12 +50,15 @@ namespace Vital::Engine {
             // Managers //
             static Audio_Watcher* create(godot::Node* player, std::function<bool()> playing_resolver);
             void destroy();
-            void signal(const std::string& type);
 
 
             // Setters //
             void set_handler(const std::string& type, std::function<void()> handler);
             void reset_handler(const std::string& type);
+
+
+            // Misc //
+            void signal(const std::string& type);
 
 
             // Events //
