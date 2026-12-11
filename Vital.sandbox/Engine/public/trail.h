@@ -14,7 +14,6 @@
 
 #pragma once
 #if defined(VSDK_Client)
-#include <deque>
 #include <Vital.sandbox/Engine/public/core.h>
 
 
@@ -42,7 +41,7 @@ namespace Vital::Engine {
             godot::Color color_from = godot::Color(1, 1, 1, 1);
             godot::Color color_to = godot::Color(1, 1, 1, 0);
 
-            
+
             // Instantiators //
             Trail() = default;
             ~Trail() override = default;
