@@ -22,6 +22,32 @@
 
 // TODO: Improve
 namespace Vital::Engine {
+    // Internal //
+    #if defined(VSDK_Client)
+    void Vehicle_Wheel::Internal::debug_line(godot::ImmediateMesh* mesh, const godot::Vector3& a, const godot::Vector3& b, const godot::Color& color_a, const godot::Color& color_b) {
+        mesh -> surface_set_color(color_a);
+        mesh -> surface_add_vertex(a);
+        mesh -> surface_set_color(color_b);
+        mesh -> surface_add_vertex(b);
+    }
+
+    void Vehicle_Wheel::Internal::debug_line(godot::ImmediateMesh* mesh, const godot::Vector3& a, const godot::Vector3& b, const godot::Color& color) {
+        debug_line(mesh, a, b, color, color);
+    }
+
+    void Vehicle_Wheel::Internal::debug_tick(godot::ImmediateMesh* mesh, const godot::Vector3& point, const godot::Vector3& axis, float half_size, const godot::Color& color) {
+        debug_line(mesh, point - axis * half_size, point + axis * half_size, color);
+    }
+
+    void Vehicle_Wheel::Internal::debug_cross(godot::ImmediateMesh* mesh, const godot::Vector3& center, float size, const godot::Color& color) {
+        debug_line(mesh, center - godot::Vector3(size, 0, 0), center + godot::Vector3(size, 0, 0), color);
+        debug_line(mesh, center - godot::Vector3(0, size, 0), center + godot::Vector3(0, size, 0), color);
+        debug_line(mesh, center - godot::Vector3(0, 0, size), center + godot::Vector3(0, 0, size), color);
+    }
+    #endif
+}
+
+namespace Vital::Engine {
     // Instantiators //
     Vehicle_Wheel::Vehicle_Wheel() {
         #if defined(VSDK_Client)
@@ -40,27 +66,6 @@ namespace Vital::Engine {
 
     // Helpers //
     #if defined(VSDK_Client)
-    void Vehicle_Wheel::debug_line(godot::ImmediateMesh* mesh, const godot::Vector3& a, const godot::Vector3& b, const godot::Color& color_a, const godot::Color& color_b) {
-        mesh -> surface_set_color(color_a);
-        mesh -> surface_add_vertex(a);
-        mesh -> surface_set_color(color_b);
-        mesh -> surface_add_vertex(b);
-    }
-
-    void Vehicle_Wheel::debug_line(godot::ImmediateMesh* mesh, const godot::Vector3& a, const godot::Vector3& b, const godot::Color& color) {
-        debug_line(mesh, a, b, color, color);
-    }
-
-    void Vehicle_Wheel::debug_tick(godot::ImmediateMesh* mesh, const godot::Vector3& point, const godot::Vector3& axis, float half_size, const godot::Color& color) {
-        debug_line(mesh, point - axis * half_size, point + axis * half_size, color);
-    }
-
-    void Vehicle_Wheel::debug_cross(godot::ImmediateMesh* mesh, const godot::Vector3& center, float size, const godot::Color& color) {
-        debug_line(mesh, center - godot::Vector3(size, 0, 0), center + godot::Vector3(size, 0, 0), color);
-        debug_line(mesh, center - godot::Vector3(0, size, 0), center + godot::Vector3(0, size, 0), color);
-        debug_line(mesh, center - godot::Vector3(0, 0, size), center + godot::Vector3(0, 0, size), color);
-    }
-
     void Vehicle_Wheel::update_debug() {
         if (!debug_visible || !debug_wheel.node || !debug_suspension.node || !is_inside_tree()) return;
 
@@ -68,7 +73,7 @@ namespace Vital::Engine {
         const bool contact = is_in_contact();
         const float skid = std::clamp(static_cast<float>(get_skidinfo()), 0.0f, 1.0f);
         {
-            const godot::Color ring_color = contact ? debug_skid_color.lerp(debug_grip_color, skid) : debug_airborne_color;
+            const godot::Color ring_color = contact ? Internal::debug_skid_color.lerp(Internal::debug_grip_color, skid) : Internal::debug_airborne_color;
             const int segments = 32;
             const int spokes = 6;
             const float axle_half = std::max(0.1f, radius * 0.35f);
@@ -76,9 +81,9 @@ namespace Vital::Engine {
             auto mesh = debug_wheel.mesh.ptr();
             mesh -> clear_surfaces();
             mesh -> surface_begin(godot::Mesh::PRIMITIVE_LINES, debug_material);
-            for (int i = 0; i < segments; i++) debug_line(mesh, rim((float)i / segments * Math_TAU), rim((float)(i + 1) / segments * Math_TAU), ring_color);
-            for (int i = 0; i < spokes; i++) debug_line(mesh, godot::Vector3(), rim((float)i / spokes * Math_TAU), i == 0 ? debug_spoke_color : ring_color);
-            debug_line(mesh, godot::Vector3(-axle_half, 0, 0), godot::Vector3(axle_half, 0, 0), debug_axle_color);
+            for (int i = 0; i < segments; i++) Internal::debug_line(mesh, rim((float)i / segments * Math_TAU), rim((float)(i + 1) / segments * Math_TAU), ring_color);
+            for (int i = 0; i < spokes; i++) Internal::debug_line(mesh, godot::Vector3(), rim((float)i / spokes * Math_TAU), i == 0 ? Internal::debug_spoke_color : ring_color);
+            Internal::debug_line(mesh, godot::Vector3(-axle_half, 0, 0), godot::Vector3(axle_half, 0, 0), Internal::debug_axle_color);
             mesh -> surface_end();
         }
 
@@ -101,33 +106,33 @@ namespace Vital::Engine {
         const godot::Vector3 center = get_position() - hard_point;
         const float length = center.dot(dir);
         const float compression = travel > 0.0001f ? std::clamp((rest - length) / travel, 0.0f, 1.0f) : 0.0f;
-        const godot::Color spring_color = debug_spring_rest_color.lerp(debug_spring_compressed_color, compression);
+        const godot::Color spring_color = Internal::debug_spring_rest_color.lerp(Internal::debug_spring_compressed_color, compression);
 
         auto mesh = debug_suspension.mesh.ptr();
         mesh -> clear_surfaces();
         mesh -> surface_begin(godot::Mesh::PRIMITIVE_LINES, debug_material);
-        debug_cross(mesh, godot::Vector3(), 0.08f, debug_anchor_color);
+        Internal::debug_cross(mesh, godot::Vector3(), 0.08f, Internal::debug_anchor_color);
 
         const godot::Vector3 ray_end = dir * (rest + radius);
-        debug_line(mesh, godot::Vector3(), ray_end, debug_ray_color);
-        debug_tick(mesh, ray_end, axle, 0.06f, debug_ray_color);
+        Internal::debug_line(mesh, godot::Vector3(), ray_end, Internal::debug_ray_color);
+        Internal::debug_tick(mesh, ray_end, axle, 0.06f, Internal::debug_ray_color);
 
         const godot::Vector3 travel_offset = axle * 0.08f;
         const godot::Vector3 travel_min = dir * (rest - travel) + travel_offset;
         const godot::Vector3 travel_max = dir * rest + travel_offset;
-        debug_line(mesh, travel_min, travel_max, debug_travel_color);
-        debug_tick(mesh, travel_min, axle, 0.04f, debug_travel_color);
-        debug_tick(mesh, travel_max, axle, 0.04f, debug_travel_color);
-        debug_line(mesh, godot::Vector3(), center, spring_color);
-        debug_cross(mesh, center, 0.06f, spring_color);
+        Internal::debug_line(mesh, travel_min, travel_max, Internal::debug_travel_color);
+        Internal::debug_tick(mesh, travel_min, axle, 0.04f, Internal::debug_travel_color);
+        Internal::debug_tick(mesh, travel_max, axle, 0.04f, Internal::debug_travel_color);
+        Internal::debug_line(mesh, godot::Vector3(), center, spring_color);
+        Internal::debug_cross(mesh, center, 0.06f, spring_color);
 
         if (contact) {
             const godot::Transform3D inverse = node_xform.affine_inverse();
             const godot::Vector3 point = inverse.xform(get_contact_point());
             const godot::Vector3 normal = inverse.basis.xform(get_contact_normal()).normalized();
-            debug_line(mesh, center, point, debug_radius_color);
-            debug_cross(mesh, point, 0.08f, debug_contact_color);
-            debug_line(mesh, point, point + normal * 0.5f, debug_contact_color, debug_normal_color);
+            Internal::debug_line(mesh, center, point, Internal::debug_radius_color);
+            Internal::debug_cross(mesh, point, 0.08f, Internal::debug_contact_color);
+            Internal::debug_line(mesh, point, point + normal * 0.5f, Internal::debug_contact_color, Internal::debug_normal_color);
         }
         mesh -> surface_end();
     }
