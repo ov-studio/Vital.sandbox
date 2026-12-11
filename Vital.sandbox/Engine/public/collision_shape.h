@@ -82,6 +82,7 @@ namespace Vital::Engine {
                     static bool unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::MeshRefMode& mode, std::vector<Collision_Shape::MeshEntry>& entries);
             };
 
+            
             // Hooks //
             void _notification(int what);
 
