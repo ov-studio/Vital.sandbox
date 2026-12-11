@@ -278,12 +278,11 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
-            API::bind(vm, base_scope, "reset", [](auto vm, auto& id) -> int {
+            API::bind(vm, base_scope, "reset_shadow", [](auto vm, auto& id) -> int {
                 reset();
                 vm -> push_value(true);
                 return 1;
             });
-        
         }
 
         static void inject(Machine* vm) {
