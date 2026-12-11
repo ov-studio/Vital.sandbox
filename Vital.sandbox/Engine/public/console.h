@@ -23,7 +23,6 @@
 // Vital: Engine: Console //
 /////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class Console : public godot::Control, public Tool::Base<Console> {
         friend class Tool::Base<Console>;
@@ -48,14 +47,6 @@ namespace Vital::Engine {
             #endif
             std::thread log_thread;
             std::atomic<bool> log_running { false };
-            #if !defined(VSDK_Client)
-
-            // Input //
-            void input_submit();
-            void input_history(bool older);
-            void input_erase();
-            void input_type(char ch);
-            #endif
 
             struct Internal {
                 struct NativeLogEntry {
@@ -100,6 +91,10 @@ namespace Vital::Engine {
                 static std::string format_inline(const Tool::Stack& mode_rgb, const std::string& content);
                 static std::string format_line(const Tool::Stack& mode_rgb, const std::string& timestamp, const std::string& mode_label, const std::string& line, bool is_continuation);
                 static std::string format_output(const std::string& mode, const std::string& message);
+                static void input_submit(Console* console);
+                static void input_history(Console* console, bool older);
+                static void input_erase(Console* console);
+                static void input_type(Console* console, char ch);
                 #endif
             };
 
