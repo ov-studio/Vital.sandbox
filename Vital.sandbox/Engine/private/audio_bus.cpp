@@ -132,12 +132,12 @@ namespace Vital::Engine {
         return true;
     }
 
-    void Audio_Bus::set_start_handler(std::function<void()> handler) {
-        if (watcher) watcher -> set_start_handler(std::move(handler));
+    void Audio_Bus::set_handler(const std::string& type, std::function<void()> handler) {
+        if (watcher) watcher -> set_handler(type, std::move(handler));
     }
 
-    void Audio_Bus::set_finish_handler(std::function<void()> handler) {
-        if (watcher) watcher -> set_finish_handler(std::move(handler));
+    void Audio_Bus::reset_handler(const std::string& type) {
+        if (watcher) watcher -> reset_handler(type);
     }
 
 
