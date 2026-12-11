@@ -754,16 +754,7 @@ namespace Vital::Engine {
         if (!node) return;
 
         // Find existing Collision_Shape child or create one
-        Engine::Collision_Shape* col = nullptr;
-        for (int i = 0; i < node -> get_child_count(); i++) {
-            col = godot::Object::cast_to<Engine::Collision_Shape>(node -> get_child(i));
-            if (col) break;
-        }
-        if (!col) {
-            col = memnew(Engine::Collision_Shape);
-            node -> add_child(col);
-            Tool::Event::emit("entity:spawn", Tool::Stack({col, true}));
-        }
+        auto* col = Engine::Collision_Shape::find_or_create(node, true);
 
         // FIXED: now routes through Collision_Shape::assign_shape(), which sets
         // the native shape AND (client-only) keeps current_shape + the debug
@@ -811,14 +802,7 @@ namespace Vital::Engine {
             // the anchor `col` (old/buggy hierarchy this branch used to create) or
             // directly under the body node (correct hierarchy — see the FIXED note
             // below). Clear both so a re-sync doesn't leave stale/duplicate shapes.
-            for (int i = col -> get_child_count() - 1; i >= 0; i--) {
-                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(i));
-                if (child_col) child_col -> destroy();
-            }
-            for (int i = node -> get_child_count() - 1; i >= 0; i--) {
-                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(node -> get_child(i));
-                if (child_col && child_col != col) child_col -> destroy();
-            }
+            Engine::Collision_Shape::destroy_others(node, col);
 
             // Parse entries. Layout per child:
             //   [String type, float px, py, pz, float rx, ry, rz, int count, float x0, y0, z0, ...]
@@ -863,33 +847,18 @@ namespace Vital::Engine {
                 // the debug wireframe still rendered, but nothing actually
                 // collided. That's why late-joining players fell straight through
                 // the town floor while everyone already connected was fine.
-                auto* child = memnew(Engine::Collision_Shape);
-                node -> add_child(child);
-                Tool::Event::emit("entity:spawn", Tool::Stack({child, true}));
-                child -> set_disabled(false);
-                child -> assign_shape(shape);
-                godot::Basis basis = godot::Basis::from_euler(
-                    godot::Vector3(rx, ry, rz) * (3.14159265358979323846f / 180.f));
-                child -> set_transform(godot::Transform3D(basis, godot::Vector3(px, py, pz)));
-                // Force shape-owner registration, same fix already applied to
-                // set_shape_mesh / apply_mesh_ref: toggle disabled after the
-                // shape+transform are set so Godot re-binds it to the body even
-                // when everything happens in the same tick as add_child.
-                child -> set_disabled(true);
-                child -> set_disabled(false);
+                auto* child = Engine::Collision_Shape::create(node, true);
+                godot::Basis basis = godot::Basis::from_euler(godot::Vector3(godot::Math::deg_to_rad(rx), godot::Math::deg_to_rad(ry), godot::Math::deg_to_rad(rz)));
+                child -> assign_shape(shape, godot::Transform3D(basis, godot::Vector3(px, py, pz)));
             }
         }
         else if (type == "mesh_ref") {
-            // Layout: [String model_name (the loaded model asset), int mode (0=single mesh -> shape goes
-            //          directly on the sync target, 1=include_children -> anchor
-            //          + one child per matched mesh), then per entry: String
-            //          component, String shape_type, float px,py,pz, float rx,ry,rz]
-            if (params.size() < 2 || params[0].get_type() != godot::Variant::STRING) return;
-            const std::string model_name = Tool::to_std_string((godot::String)params[0]);
-            int mode = (int)params[1];
-            godot::Array entries;
-            for (int i = 2; i < params.size(); i++) entries.push_back(params[i]);
-            apply_mesh_ref(net_id, model_name, mode, entries);
+            // Layout: see Collision_Shape::Internal::pack_mesh_ref
+            std::string model_name;
+            auto mode = Engine::Collision_Shape::MeshRefMode::Single;
+            std::vector<Engine::Collision_Shape::MeshEntry> entries;
+            if (!Engine::Collision_Shape::Internal::unpack_mesh_ref(params, model_name, mode, entries)) return;
+            apply_mesh_ref(net_id, model_name, mode, std::move(entries));
         }
         else godot::UtilityFunctions::push_warning("_sync_shape: unknown type or bad params: ", shape_type);
         #endif
@@ -906,7 +875,7 @@ namespace Vital::Engine {
     // helpers the server used. The asset is referenced by name, not by the model
     // entity: the entity may already be destroyed by the time this runs, and the
     // asset may still be downloading - in that case the call waits for it.
-    void Network::apply_mesh_ref(uint32_t net_id, const std::string& model_name, int mode, godot::Array entries, int attempt) {
+    void Network::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
         #if defined(VSDK_Client)
         auto* net_mgr = Manager::Network::get_singleton();
         Engine::ISyncable* body_entity = net_mgr -> find_syncable(net_id);
@@ -951,81 +920,37 @@ namespace Vital::Engine {
                 auto* holder = memnew(godot::Node);
                 holder -> add_child(instance);
                 godot::Ref<godot::Shape3D> shape;
-                if (auto* mesh = Engine::Model::find_mesh_node(holder, component)) {
-                    shape = (shape_type == "concave")
-                        ? godot::Ref<godot::Shape3D>(Engine::Collision_Shape::Internal::build_concave_shape(mesh))
-                        : godot::Ref<godot::Shape3D>(Engine::Collision_Shape::Internal::build_convex_shape(mesh));
-                }
+                if (auto* mesh = Engine::Model::find_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
                 memdelete(holder); // never entered the tree - frees the instance with it
                 if (shape.is_valid()) Engine::Model::shape_cache[key] = shape;
                 return shape;
             };
 
-            Engine::Collision_Shape* col = nullptr;
-            for (int i = 0; i < body_node -> get_child_count(); i++) {
-                col = godot::Object::cast_to<Engine::Collision_Shape>(body_node -> get_child(i));
-                if (col) break;
-            }
-            if (!col) {
-                col = memnew(Engine::Collision_Shape);
-                body_node -> add_child(col);
-                Tool::Event::emit("entity:spawn", Tool::Stack({col, true}));
-            }
+            auto* col = Engine::Collision_Shape::find_or_create(body_node, true);
             // Clear any previous per-mesh shapes. They may live under the anchor
             // (old hierarchy) or directly under the physics body (new hierarchy).
-            for (int i = col -> get_child_count() - 1; i >= 0; i--) {
-                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(i));
-                if (child_col) child_col -> destroy();
-            }
-            for (int i = body_node -> get_child_count() - 1; i >= 0; i--) {
-                auto* child = body_node -> get_child(i);
-                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(child);
-                if (child_col && child_col != col) child_col -> destroy();
-            }
+            Engine::Collision_Shape::destroy_others(body_node, col);
 
-            int i = 0;
-            while (i + 8 <= entries.size()) {
-                std::string component  = Tool::to_std_string((godot::String)entries[i]); i++;
-                std::string shape_type = Tool::to_std_string((godot::String)entries[i]); i++;
-                float px = (float)entries[i++], py = (float)entries[i++], pz = (float)entries[i++];
-                float rx = (float)entries[i++], ry = (float)entries[i++], rz = (float)entries[i++];
-
-                godot::Ref<godot::Shape3D> shape = get_shape(component, shape_type);
+            for (const auto& entry : entries) {
+                godot::Ref<godot::Shape3D> shape = get_shape(entry.component, entry.type);
                 if (!shape.is_valid()) continue;
 
-                godot::Basis basis = godot::Basis::from_euler(godot::Vector3(rx, ry, rz) * (3.14159265358979323846f / 180.f));
-                godot::Transform3D xform(basis, godot::Vector3(px, py, pz));
-
-                // mode 0 (single mesh, no include_children): the server assigned the
-                // shape straight onto its Collision_Shape with no anchor/children,
-                // so `col` itself is the right (and only) destination here too.
-                if (mode == 0) {
-                    col -> set_disabled(false);
-                    col -> assign_shape(shape);
-                    col -> set_transform(xform);
-                    col -> set_disabled(true);
-                    col -> set_disabled(false);
+                // Single mesh (no include_children): the server assigned the shape straight
+                // onto its Collision_Shape with no anchor/children, so `col` itself is the
+                // right (and only) destination here too.
+                if (mode == Engine::Collision_Shape::MeshRefMode::Single) {
+                    col -> assign_shape(shape, entry.xform);
                     return; // single mode only ever sends one entry
                 }
 
-                // mode 1 (include_children): parent each per-mesh Collision_Shape
+                // include_children: parent each per-mesh Collision_Shape
                 // DIRECTLY under the physics body (body_node), not under the
                 // intermediate anchor `col`. Nested CollisionShape3D under another
                 // CollisionShape3D often fails to register with the shape owner -
                 // debug wireframe appears but character never collides. Parenting
                 // to the body keeps the exact same local transform (visualizer
                 // stays put) while making the shape a proper direct contributor.
-                auto* dest = memnew(Engine::Collision_Shape);
-                body_node -> add_child(dest);
-                Tool::Event::emit("entity:spawn", Tool::Stack({dest, true}));
-                // Force shape-owner registration: enable, assign, transform, then
-                // toggle disabled so Godot re-binds the shape to the StaticBody
-                // even when everything is applied in the same tick as add_child.
-                dest -> set_disabled(false);
-                dest -> assign_shape(shape);
-                dest -> set_transform(xform);
-                dest -> set_disabled(true);
-                dest -> set_disabled(false);
+                Engine::Collision_Shape::create(body_node, true) -> assign_shape(shape, entry.xform);
             }
         });
         #endif
