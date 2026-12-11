@@ -612,7 +612,6 @@ namespace Vital::Engine {
 
     void Console::execute(const std::string& input) {
         if (!Engine::Core::get_singleton() -> is_ready()) return;
-
         std::istringstream iss(input);
         std::vector<std::string> tokens;
         std::string token;
