@@ -32,7 +32,7 @@ namespace Vital::Engine {
                 double time;
             };
 
-            godot::MeshInstance3D* ribbon = nullptr; // Top level child: the strip is built in world space
+            godot::MeshInstance3D* ribbon = nullptr;
             godot::Ref<godot::ImmediateMesh> mesh;
             godot::Ref<godot::StandardMaterial3D> material;
             std::deque<Point> points;
@@ -42,6 +42,7 @@ namespace Vital::Engine {
             godot::Color color_from = godot::Color(1, 1, 1, 1);
             godot::Color color_to = godot::Color(1, 1, 1, 0);
 
+            
             // Instantiators //
             Trail() = default;
             ~Trail() override = default;
