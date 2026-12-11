@@ -26,15 +26,13 @@ namespace Vital::Sandbox::API {
         template<typename Instance>
         static void wire(const std::shared_ptr<Instance>& instance) {
             std::weak_ptr<Instance> weak = instance;
-            auto signal = [weak](const char* name) {
-                return [weak, name]() {
+            for (const auto& type : Vital::Engine::Audio_Watcher::signal_registry) {
+                instance -> audio -> set_handler(type, [weak, signal = fmt::format("audio:{}", type)]() {
                     auto self = weak.lock();
                     if (!self || !Instance::find_unlocked(self) || !self -> is_alive()) return;
-                    Manager::Sandbox::get_singleton() -> signal(name, Tool::StackValue(self));
-                };
-            };
-            instance -> audio -> set_start_handler(signal("audio:start"));
-            instance -> audio -> set_finish_handler(signal("audio:finish"));
+                    Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self));
+                });
+            }
         }
 
         template<typename Instance>
