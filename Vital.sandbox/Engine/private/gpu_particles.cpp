@@ -72,7 +72,7 @@ namespace Vital::Engine {
         float range = 0.0f;
         if (mult < 1.0f) {
             const float clip = get_reference_clip();
-            if (clip <= 0.0f) return; // no camera yet: keep the current range
+            if (clip <= 0.0f) return;
             range = clip*mult;
         }
         if (range == distance_range) return;
@@ -388,12 +388,8 @@ namespace Vital::Engine {
             }
         }
         if (collected.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model '{}' has no meshes to use (not loaded yet?)", model -> get_model_name()));
-
-        // Trail meshes and custom meshes are mutually exclusive draw passes
         if (trail_mode) set_trail(false, 0.0);
         meshes = collected;
-
-        // Real 3D meshes are not billboards, set_billboard(true) turns it back on
         billboard = false;
         apply_billboard();
         apply_draw_passes();
@@ -424,7 +420,6 @@ namespace Vital::Engine {
     }
 
     void GPU_Particles::set_scale_curve(float from, float to) {
-        // Curves clamp points to their value range, so widen it before adding points
         godot::Ref<godot::Curve> curve;
         curve.instantiate();
         curve -> set_min_value(0.0f);
