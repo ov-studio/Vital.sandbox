@@ -22,7 +22,6 @@
 // Vital: API: Shadow //
 /////////////////////////
 
-// TODO: Improve
 namespace Vital::Sandbox::API {
     struct Shadow : vm_module {
         inline static const std::vector<std::string> base_scope = {"gfx", "shadow"};
@@ -51,7 +50,6 @@ namespace Vital::Sandbox::API {
             { "X1024",    godot::Viewport::SHADOW_ATLAS_QUADRANT_SUBDIV_1024     }
         };
 
-        // RenderingServer exposes setters only, so the active values are tracked here //
         struct State {
             int directional_size = 4096;
             bool directional_16bits = true;
