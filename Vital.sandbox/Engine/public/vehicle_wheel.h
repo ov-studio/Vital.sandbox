@@ -71,6 +71,7 @@ namespace Vital::Engine {
                 static void debug_line(godot::ImmediateMesh* mesh, const godot::Vector3& a, const godot::Vector3& b, const godot::Color& color);
                 static void debug_tick(godot::ImmediateMesh* mesh, const godot::Vector3& point, const godot::Vector3& axis, float half_size, const godot::Color& color);
                 static void debug_cross(godot::ImmediateMesh* mesh, const godot::Vector3& center, float size, const godot::Color& color);
+                static void update_debug(Vehicle_Wheel* wheel);
             };
             #endif
 
@@ -81,11 +82,6 @@ namespace Vital::Engine {
             
             static void _bind_methods() {}
 
-
-            // Helpers //
-            #if defined(VSDK_Client)
-            void update_debug();
-            #endif
         public:
             // Hooks //
             void _notification(int what);
