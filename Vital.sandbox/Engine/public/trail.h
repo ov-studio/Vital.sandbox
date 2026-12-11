@@ -57,10 +57,12 @@ namespace Vital::Engine {
             // Hooks //
             void _process(double delta) override;
 
+
             // Managers //
             static Trail* create();
             void destroy();
             void clear();
+
 
             // Getters //
             double get_lifetime() const;
@@ -69,6 +71,7 @@ namespace Vital::Engine {
             godot::Color get_color_to() const;
             godot::BaseMaterial3D::BlendMode get_blend_mode() const;
 
+            
             // Setters //
             void set_lifetime(double seconds);
             void set_width(float size);
