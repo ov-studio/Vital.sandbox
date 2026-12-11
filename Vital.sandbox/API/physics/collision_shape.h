@@ -240,7 +240,14 @@ namespace Vital::Sandbox::API {
 
                 auto model = vm_module::get_userdata_object<Vital::Sandbox::API::Model::Instance>(vm, 2);
                 auto* model_node = (model && model -> is_alive()) ? model -> get_node() : nullptr;
-                if (!model_node) { vm -> push_value(false); return 1; }
+                if (!model_node) { 
+                    vm -> push_value(false); 
+                    return 1; 
+                }
+
+                bool include_children = false;
+                std::string shape_type = "convex";
+                std::vector<std::pair<std::string, std::string>> filters;
 
                 auto read_string = [&](const char* key, int idx) -> std::optional<std::string> {
                     std::optional<std::string> value;
@@ -254,9 +261,16 @@ namespace Vital::Sandbox::API {
                     return type == "convex" || type == "concave"; 
                 };
 
-                bool include_children = false;
-                std::string shape_type = "convex";
-                std::vector<std::pair<std::string, std::string>> filters;
+                auto resolve_type = [&](const std::string& component) -> std::string {
+                    if (filters.empty()) return shape_type;
+                    auto slash = component.rfind('/');
+                    auto leaf  = (slash == std::string::npos) ? component : component.substr(slash + 1);
+                    for (auto& [pattern, type] : filters) {
+                        if (Tool::match_wildcard(pattern, leaf) || Tool::match_wildcard(pattern, component)) return type;
+                    }
+                    return shape_type;
+                };
+
                 if (vm -> is_table(3)) {
                     if (auto value = read_string("shape_type", 3)) shape_type = *value;
                     vm -> get_table_field("include_children", 3);
@@ -280,17 +294,10 @@ namespace Vital::Sandbox::API {
                 
                 bool valid_config = is_valid_type(shape_type);
                 for (auto& filter : filters) valid_config = valid_config && (filter.second == "none" || is_valid_type(filter.second));
-                if (!valid_config) { vm -> push_value(false); return 1; }
-
-                auto resolve_type = [&](const std::string& component) -> std::string {
-                    if (filters.empty()) return shape_type;
-                    auto slash = component.rfind('/');
-                    auto leaf  = (slash == std::string::npos) ? component : component.substr(slash + 1);
-                    for (auto& [pattern, type] : filters) {
-                        if (Tool::match_wildcard(pattern, leaf) || Tool::match_wildcard(pattern, component)) return type;
-                    }
-                    return shape_type;
-                };
+                if (!valid_config) { 
+                    vm -> push_value(false); 
+                    return 1; 
+                }
 
                 auto* body = self -> body;
                 auto* physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
