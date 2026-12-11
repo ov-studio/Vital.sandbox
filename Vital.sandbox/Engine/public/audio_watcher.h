@@ -25,16 +25,19 @@
 namespace Vital::Engine {
     class Audio_Watcher : public godot::Node {
         GDCLASS(Audio_Watcher, godot::Node)
+        public:
+            inline static const std::vector<std::string> signal_registry = {
+                "start",
+                "finish"
+            };
         private:
             std::function<bool()> playing_resolver;
-            std::function<void()> start_handler;
-            std::function<void()> finish_handler;
+            std::unordered_map<std::string, std::function<void()>> handlers;
             bool was_playing = false;
 
             
             // Helpers //
-            void notify_start();
-            void notify_finish();
+            void notify(const std::string& type);
 
 
             // Instantiators //
@@ -55,8 +58,8 @@ namespace Vital::Engine {
 
 
             // Setters //
-            void set_start_handler(std::function<void()> handler);
-            void set_finish_handler(std::function<void()> handler);
+            void set_handler(const std::string& type, std::function<void()> handler);
+            void reset_handler(const std::string& type);
 
 
             // Events //
