@@ -273,7 +273,6 @@ namespace Vital::Engine {
         while (std::getline(stream, raw_line)) {
             if (!raw_line.empty() && raw_line.back() == '\r') raw_line.pop_back();
             if (raw_line.empty()) continue;
-
             if (open_code) {
                 std::size_t bt = count_bt(raw_line);
                 if (bt % 2 == 1) {
@@ -613,6 +612,7 @@ namespace Vital::Engine {
 
     void Console::execute(const std::string& input) {
         if (!Engine::Core::get_singleton() -> is_ready()) return;
+
         std::istringstream iss(input);
         std::vector<std::string> tokens;
         std::string token;
