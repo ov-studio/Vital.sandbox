@@ -108,7 +108,7 @@ namespace Vital::Engine {
 
 
             // Managers //
-            static void update_settings(const std::function<void(Settings&)>& exec);
+            static void update(const std::function<void(Settings&)>& exec);
             static void reset();
 
 
