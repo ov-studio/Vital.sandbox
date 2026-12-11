@@ -26,7 +26,6 @@
 // Vital: API: Vehicle_Wheel //
 ////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Sandbox::API {
     struct Vehicle_Wheel : vm_module {
         inline static const std::vector<std::string> base_scope = {"physics", "vehicle_wheel"};
@@ -55,7 +54,6 @@ namespace Vital::Sandbox::API {
                     return;
                 }
                 
-                // Queued, like the vehicle body's own spawn RPC, so it can never reach clients before the body does
                 const int wheel_id = body -> get_wheel_id();
                 const godot::String captured_key(key);
                 Vital::Manager::Network::rpc(true, "_sync_wheel_config", (int)nid, wheel_id, captured_key, value);
@@ -103,11 +101,9 @@ namespace Vital::Sandbox::API {
         static void init(Machine* vm) {
             API::Node_3D::init<Instance, API::Node_3D::Type::Spatial>(vm);
 
-            
             static Tool::Event::Handle spawned_binding;
             spawned_binding.bind("entity:spawn", [](Tool::Stack args) {
                 #if !defined(VSDK_Client)
-                // A physics body finished spawning (server): its wheels can now broadcast
                 if (args.array.size() >= 3 && args.array[0].is_raw_ptr<Vital::Engine::ISyncable>()) {
                     auto sync = args.array[0].as_raw_ptr<Vital::Engine::ISyncable>();
                     auto entity = sync ? sync -> get_sync_node() : nullptr;
@@ -122,6 +118,7 @@ namespace Vital::Sandbox::API {
                     return;
                 }
                 #endif
+
                 API::Node_3D::on_spawn<Instance>(args, [](auto& instance, auto* entity) {
                     instance.body = entity;
                 });
@@ -156,7 +153,6 @@ namespace Vital::Sandbox::API {
                 #if !defined(VSDK_Client)
                 uint32_t nid = instance -> body -> get_parent_net_id();
                 if (nid != 0) {
-                    // Queued behind the vehicle body's own spawn RPC: the client drops a wheel whose vehicle does not exist yet
                     const int wheel_id = instance -> body -> get_wheel_id();
                     const godot::Vector3 position = instance -> body -> get_position();
                     const godot::Vector3 rotation = instance -> body -> get_rotation();
