@@ -20,7 +20,6 @@
 // Vital: Engine: Vehicle_Wheel //
 ///////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     #if defined(VSDK_Client)
@@ -104,7 +103,6 @@ namespace Vital::Engine {
         debug_tick(mesh, travel_max, axle, 0.04f, debug_travel_color);
         debug_line(mesh, godot::Vector3(), center, spring_color);
         debug_cross(mesh, center, 0.06f, spring_color);
-
         if (contact) {
             const godot::Transform3D inverse = node_xform.affine_inverse();
             const godot::Vector3 point = inverse.xform(wheel -> get_contact_point());
