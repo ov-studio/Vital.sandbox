@@ -20,6 +20,7 @@
 // Vital: Engine: Collision_Shape //
 /////////////////////////////////////
 
+// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     #if defined(VSDK_Client)
@@ -186,6 +187,50 @@ namespace Vital::Engine {
         shape -> set_backface_collision_enabled(true);
         return shape;
     }
+
+    godot::Ref<godot::Shape3D> Collision_Shape::Internal::build_shape(godot::MeshInstance3D* mesh, const std::string& type) {
+        if (type == "concave") return build_concave_shape(mesh);
+        return build_convex_shape(mesh);
+    }
+
+    godot::Array Collision_Shape::Internal::pack_mesh_ref(const std::string& model_name, Collision_Shape::MeshRefMode mode, const std::vector<Collision_Shape::MeshEntry>& entries) {
+        godot::Array params;
+        params.push_back(Tool::to_godot_string(model_name));
+        params.push_back(static_cast<int>(mode));
+        for (const auto& entry : entries) {
+            const auto euler = entry.xform.basis.get_euler();
+            params.push_back(Tool::to_godot_string(entry.component));
+            params.push_back(godot::String(entry.type == "concave" ? "concave" : "convex"));
+            params.push_back(entry.xform.origin.x);
+            params.push_back(entry.xform.origin.y);
+            params.push_back(entry.xform.origin.z);
+            params.push_back(godot::Math::rad_to_deg(euler.x));
+            params.push_back(godot::Math::rad_to_deg(euler.y));
+            params.push_back(godot::Math::rad_to_deg(euler.z));
+        }
+        return params;
+    }
+
+    bool Collision_Shape::Internal::unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::MeshRefMode& mode, std::vector<Collision_Shape::MeshEntry>& entries) {
+        constexpr int header_size = 2;      // model_name, mode
+        constexpr int entry_size = 8;       // component, type, position xyz, rotation xyz
+        if (params.size() < header_size || params[0].get_type() != godot::Variant::STRING) return false;
+        const int raw_mode = (int)params[1];
+        if (raw_mode != static_cast<int>(Collision_Shape::MeshRefMode::Single) && raw_mode != static_cast<int>(Collision_Shape::MeshRefMode::Children)) return false;
+        model_name = Tool::to_std_string((godot::String)params[0]);
+        mode = static_cast<Collision_Shape::MeshRefMode>(raw_mode);
+        entries.clear();
+        for (int i = header_size; i + entry_size <= params.size(); i += entry_size) {
+            Collision_Shape::MeshEntry entry;
+            entry.component = Tool::to_std_string((godot::String)params[i]);
+            entry.type = Tool::to_std_string((godot::String)params[i + 1]);
+            const godot::Vector3 position((float)params[i + 2], (float)params[i + 3], (float)params[i + 4]);
+            const godot::Vector3 rotation(godot::Math::deg_to_rad((float)params[i + 5]), godot::Math::deg_to_rad((float)params[i + 6]), godot::Math::deg_to_rad((float)params[i + 7]));
+            entry.xform = godot::Transform3D(godot::Basis::from_euler(rotation), position);
+            entries.push_back(std::move(entry));
+        }
+        return true;
+    }
 }
 
 namespace Vital::Engine {
@@ -225,25 +270,65 @@ namespace Vital::Engine {
 
 
     // Managers //
-    Collision_Shape* Collision_Shape::create(godot::Node3D* body) {
+    Collision_Shape* Collision_Shape::create(godot::Node3D* body, bool remote) {
         auto collision = memnew(Collision_Shape);
         if (body) body -> add_child(collision);
         else Engine::Core::get_singleton() -> add_child(collision);
-        Tool::Event::emit("entity:spawn", Tool::Stack({collision, false}));
+        Tool::Event::emit("entity:spawn", Tool::Stack({collision, remote}));
         return collision;
     }
 
+    Collision_Shape* Collision_Shape::find_or_create(godot::Node3D* body, bool remote) {
+        auto* collision = find(body);
+        return collision ? collision : create(body, remote);
+    }
+
+    void Collision_Shape::destroy_others(godot::Node* body, Collision_Shape* keep) {
+        // Per-mesh shapes may be nested under `keep` (old hierarchy) or directly under the body (current hierarchy)
+        for (auto* parent : std::initializer_list<godot::Node*>{ keep, body }) {
+            if (!parent) continue;
+            for (int i = parent -> get_child_count() - 1; i >= 0; i--) {
+                auto* child = godot::Object::cast_to<Collision_Shape>(parent -> get_child(i));
+                if (child && child != keep) child -> destroy();
+            }
+        }
+    }
+
     void Collision_Shape::destroy() {
+        clear_mesh_children();
         queue_free();
     }
 
     void Collision_Shape::assign_shape(godot::Ref<godot::Shape3D> shape) {
+        clear_mesh_children();
         mesh_ref.clear();
         set_shape(shape);
         #if defined(VSDK_Client)
         current_shape = shape;
         refresh_debug_mesh();
         #endif
+    }
+
+    void Collision_Shape::assign_shape(godot::Ref<godot::Shape3D> shape, const godot::Transform3D& xform) {
+        // Force shape-owner registration: enable, assign, transform, then toggle disabled so Godot
+        // re-binds the shape to its body even when everything is applied in the same tick as add_child.
+        set_disabled(false);
+        assign_shape(shape);
+        set_transform(xform);
+        set_disabled(true);
+        set_disabled(false);
+    }
+
+    void Collision_Shape::add_mesh_child(Collision_Shape* child) {
+        if (child) mesh_children.push_back(godot::ObjectID(child -> get_instance_id()));
+    }
+
+    void Collision_Shape::clear_mesh_children() {
+        for (auto id : mesh_children) {
+            auto* child = godot::Object::cast_to<Collision_Shape>(godot::ObjectDB::get_instance(id));
+            if (child) child -> destroy();
+        }
+        mesh_children.clear();
     }
 
 
@@ -266,6 +351,14 @@ namespace Vital::Engine {
     // Getters //
     uint32_t Collision_Shape::get_parent_net_id() const {
         return Engine::get_parent_net_id(this);
+    }
+
+    Collision_Shape* Collision_Shape::find(godot::Node* body) {
+        if (!body) return nullptr;
+        for (int i = 0; i < body -> get_child_count(); i++) {
+            if (auto* collision = godot::Object::cast_to<Collision_Shape>(body -> get_child(i))) return collision;
+        }
+        return nullptr;
     }
 
 
