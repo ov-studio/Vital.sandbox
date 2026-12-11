@@ -15,6 +15,7 @@
 #pragma once
 #include <Vital.sandbox/Engine/public/core.h>
 #include <Vital.sandbox/Engine/public/syncable.h>
+#include <Vital.sandbox/Engine/public/collision_shape.h>
 
 
 /////////////////////////////
@@ -90,7 +91,7 @@ namespace Vital::Engine {
             // exist (it may already be destroyed), only the asset must be - if it isn't
             // loaded yet the call waits for it. Retries itself (via Core::enqueue) until
             // the body is registered, then waits for it to be in-tree via Core::execute_when_ready.
-            static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, int mode, godot::Array entries, int attempt = 0);
+            static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
             static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
             void _spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
             void _sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
