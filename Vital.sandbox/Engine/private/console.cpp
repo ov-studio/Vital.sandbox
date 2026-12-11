@@ -314,6 +314,62 @@ namespace Vital::Engine {
         oss << "\n";
         return oss.str();
     }
+
+    void Console::Internal::input_submit(Console* console) {
+        std::string line;
+        {
+            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            line = console -> stdin_buffer;
+            console -> stdin_buffer.clear();
+            if (!line.empty()) {
+                console -> stdin_history.push_back(line);
+                console -> stdin_history_idx = -1;
+            }
+            std::cout << "\r\033[J" << std::flush;
+        }
+        if (!line.empty()) console -> execute(line);
+        console -> update();
+    }
+
+    void Console::Internal::input_history(Console* console, bool older) {
+        {
+            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            if (older) {
+                if (!console -> stdin_history.empty()) {
+                    if (console -> stdin_history_idx == -1)
+                        console -> stdin_history_idx = static_cast<int>(console -> stdin_history.size()) - 1;
+                    else if (console -> stdin_history_idx > 0)
+                        console -> stdin_history_idx--;
+                    console -> stdin_buffer = console -> stdin_history[console -> stdin_history_idx];
+                }
+            }
+            else if (console -> stdin_history_idx != -1) {
+                console -> stdin_history_idx++;
+                if (console -> stdin_history_idx >= static_cast<int>(console -> stdin_history.size())) {
+                    console -> stdin_history_idx = -1;
+                    console -> stdin_buffer.clear();
+                }
+                else console -> stdin_buffer = console -> stdin_history[console -> stdin_history_idx];
+            }
+        }
+        console -> update();
+    }
+
+    void Console::Internal::input_erase(Console* console) {
+        {
+            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            if (!console -> stdin_buffer.empty()) console -> stdin_buffer.pop_back();
+        }
+        console -> update();
+    }
+
+    void Console::Internal::input_type(Console* console, char ch) {
+        {
+            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            console -> stdin_buffer += ch;
+        }
+        console -> update();
+    }
     #endif
 }
 
@@ -394,26 +450,26 @@ namespace Vital::Engine {
                         if (rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown) continue;
                         char ch = rec.Event.KeyEvent.uChar.AsciiChar;
                         WORD vk = rec.Event.KeyEvent.wVirtualKeyCode;
-                        if (vk == VK_RETURN) input_submit();
-                        else if (vk == VK_UP) input_history(true);
-                        else if (vk == VK_DOWN) input_history(false);
-                        else if (vk == VK_BACK) input_erase();
-                        else if (ch >= 0x20 && ch < 0x7F) input_type(ch);
+                        if (vk == VK_RETURN) Internal::input_submit(this);
+                        else if (vk == VK_UP) Internal::input_history(this, true);
+                        else if (vk == VK_DOWN) Internal::input_history(this, false);
+                        else if (vk == VK_BACK) Internal::input_erase(this);
+                        else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
                     #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
                         char ch;
                         ssize_t n = ::read(STDIN_FILENO, &ch, 1);
                         if (n <= 0) break;
-                        if (ch == '\n' || ch == '\r') input_submit();
+                        if (ch == '\n' || ch == '\r') Internal::input_submit(this);
                         else if (ch == '\033') {
                             char seq[2];
                             if (::read(STDIN_FILENO, &seq[0], 1) == 1 && seq[0] == '[' &&
                                 ::read(STDIN_FILENO, &seq[1], 1) == 1) {
-                                if (seq[1] == 'A') input_history(true);
-                                else if (seq[1] == 'B') input_history(false);
+                                if (seq[1] == 'A') Internal::input_history(this, true);
+                                else if (seq[1] == 'B') Internal::input_history(this, false);
                             }
                         }
-                        else if (ch == 0x7F || ch == '\b') input_erase();
-                        else if (ch >= 0x20 && ch < 0x7F) input_type(ch);
+                        else if (ch == 0x7F || ch == '\b') Internal::input_erase(this);
+                        else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
                     #endif
                 }
             });
@@ -540,65 +596,6 @@ namespace Vital::Engine {
         }
         #endif
     }
-
-    #if !defined(VSDK_Client)
-    // Input: what each key does to the prompt, shared by the Windows and the Linux/macOS readers //
-    void Console::input_submit() {
-        std::string line;
-        {
-            std::lock_guard<std::mutex> lock(stdout_mutex);
-            line = stdin_buffer;
-            stdin_buffer.clear();
-            if (!line.empty()) {
-                stdin_history.push_back(line);
-                stdin_history_idx = -1;
-            }
-            std::cout << "\r\033[J" << std::flush;
-        }
-        if (!line.empty()) execute(line);
-        update();
-    }
-
-    void Console::input_history(bool older) {
-        {
-            std::lock_guard<std::mutex> lock(stdout_mutex);
-            if (older) {
-                if (!stdin_history.empty()) {
-                    if (stdin_history_idx == -1)
-                        stdin_history_idx = static_cast<int>(stdin_history.size()) - 1;
-                    else if (stdin_history_idx > 0)
-                        stdin_history_idx--;
-                    stdin_buffer = stdin_history[stdin_history_idx];
-                }
-            }
-            else if (stdin_history_idx != -1) {
-                stdin_history_idx++;
-                if (stdin_history_idx >= static_cast<int>(stdin_history.size())) {
-                    stdin_history_idx = -1;
-                    stdin_buffer.clear();
-                }
-                else stdin_buffer = stdin_history[stdin_history_idx];
-            }
-        }
-        update();
-    }
-
-    void Console::input_erase() {
-        {
-            std::lock_guard<std::mutex> lock(stdout_mutex);
-            if (!stdin_buffer.empty()) stdin_buffer.pop_back();
-        }
-        update();
-    }
-
-    void Console::input_type(char ch) {
-        {
-            std::lock_guard<std::mutex> lock(stdout_mutex);
-            stdin_buffer += ch;
-        }
-        update();
-    }
-    #endif
 
     void Console::update() {
         #if !defined(VSDK_Client)
