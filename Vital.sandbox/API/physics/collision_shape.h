@@ -260,6 +260,10 @@ namespace Vital::Sandbox::API {
              *   destroyed right after this call and clients that are still downloading the asset simply wait for it.
              *   Late-joiners receive the same reference (Collision_Shape::mesh_ref) from the join-sync path in
              *   Manager/private/network.cpp - no geometry is ever sent over the network for model-based shapes.
+             *
+             * Returns false (and leaves the current shape untouched) when the model is destroyed, the config is invalid
+             * (shape_type / filter types must be "convex" or "concave", filters may also use "none") or no mesh produced a shape.
+             * Calling it again replaces the previous shape together with all of its per-mesh children.
              */
              // TODO: Improve
             API::Syncable::bind_method<Instance>(vm, "set_shape_mesh", [](auto vm, auto self, auto& id) -> int {
@@ -268,13 +272,24 @@ namespace Vital::Sandbox::API {
                     .optional(3, &Machine::is_table);
 
                 auto model = vm_module::get_userdata_object<Vital::Sandbox::API::Model::Instance>(vm, 2);
+                auto* model_node = (model && model -> is_alive()) ? model -> get_node() : nullptr;
+                if (!model_node) { vm -> push_value(false); return 1; }
+
+                // Config //
+                auto read_string = [&](const char* key, int idx) -> std::optional<std::string> {
+                    std::optional<std::string> value;
+                    vm -> get_table_field(key, idx);
+                    if (vm -> is_string(-1)) value = vm -> get_string(-1);
+                    vm -> pop(1);
+                    return value;
+                };
+                auto is_valid_type = [](const std::string& type) { return type == "convex" || type == "concave"; };
+
                 bool include_children = false;
                 std::string shape_type = "convex";
                 std::vector<std::pair<std::string, std::string>> filters;
                 if (vm -> is_table(3)) {
-                    vm -> get_table_field("shape_type", 3);
-                    if (vm -> is_string(-1)) shape_type = vm -> get_string(-1);
-                    vm -> pop(1);
+                    if (auto value = read_string("shape_type", 3)) shape_type = *value;
                     vm -> get_table_field("include_children", 3);
                     if (vm -> is_bool(-1)) include_children = vm -> get_bool(-1);
                     vm -> pop(1);
@@ -284,21 +299,19 @@ namespace Vital::Sandbox::API {
                         for (int i = 1; i <= n; ++i) {
                             vm -> get_table_field(i, -1);
                             if (vm -> is_table(-1)) {
-                                vm -> get_table_field("match", -1);
-                                std::string match_str = vm -> is_string(-1) ? vm -> get_string(-1) : "";
-                                vm -> pop(1);
-                                vm -> get_table_field("shape_type", -1);
-                                std::string type_str = vm -> is_string(-1) ? vm -> get_string(-1) : "";
-                                vm -> pop(1);
-                                if (!match_str.empty() && !type_str.empty()) filters.emplace_back(match_str, type_str);
+                                auto match = read_string("match", -1);
+                                auto type = read_string("shape_type", -1);
+                                if (match && type && !match -> empty() && !type -> empty()) filters.emplace_back(*match, *type);
                             }
                             vm -> pop(1);
                         }
                     }
-                    vm -> pop(1); 
+                    vm -> pop(1);
                 }
+                bool valid_config = is_valid_type(shape_type);
+                for (auto& filter : filters) valid_config = valid_config && (filter.second == "none" || is_valid_type(filter.second));
+                if (!valid_config) { vm -> push_value(false); return 1; }
 
-                auto* model_node = model -> get_node();
                 auto resolve_type = [&](const std::string& component) -> std::string {
                     if (filters.empty()) return shape_type;
                     auto slash = component.rfind('/');
@@ -309,94 +322,60 @@ namespace Vital::Sandbox::API {
                     return shape_type;
                 };
 
-                auto build_shape = [&](godot::MeshInstance3D* mesh, const std::string& type) -> godot::Ref<godot::Shape3D> {
-                    if (type == "concave") return base_class::Internal::build_concave_shape(mesh);
-                    return base_class::Internal::build_convex_shape(mesh);
-                };
+                // Build //
+                // Everything is built first: the body is only touched once at least one shape exists
+                auto* body = self -> body;
+                auto* physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
+                if (!physics_body) physics_body = body;
 
+                std::vector<base_class::MeshEntry> entries;
+                std::vector<godot::Ref<godot::Shape3D>> shapes;
+                auto components = model_node -> get_components();
                 if (!include_children) {
-                    godot::MeshInstance3D* mesh = godot::Object::cast_to<godot::MeshInstance3D>(model_node);
-                    std::string used_component;
-                    if (!mesh) {
-                        auto components = model_node -> get_components();
-                        if (!components.empty()) {
-                            mesh = model_node -> find_mesh_node(model_node, components[0]);
-                            used_component = components[0];
-                        }
-                    }
-                    if (!mesh) { vm -> push_value(false); return 1; }
-                    auto shape = build_shape(mesh, shape_type);
+                    if (components.empty()) { vm -> push_value(false); return 1; }
+                    auto* mesh = model_node -> find_mesh_node(model_node, components[0]);
+                    auto shape = mesh ? base_class::Internal::build_shape(mesh, shape_type) : godot::Ref<godot::Shape3D>();
                     if (!shape.is_valid()) { vm -> push_value(false); return 1; }
-                    self -> body -> assign_shape(shape);
-                    #if !defined(VSDK_Client)
-                    {
-                        godot::Array p;
-                        p.push_back(Tool::to_godot_string(model_node -> get_model_name())); // the loaded model asset, not the entity - the entity may be destroyed right after
-                        p.push_back((int)0); // mode 0: single mesh — shape goes directly on the sync target (`col`), no anchor/children involved.
-                        p.push_back(Tool::to_godot_string(used_component));
-                        p.push_back(godot::String(shape_type == "concave" ? "concave" : "convex"));
-                        p.push_back(0.f); p.push_back(0.f); p.push_back(0.f); // pos (identity — body origin)
-                        p.push_back(0.f); p.push_back(0.f); p.push_back(0.f); // rot (euler deg)
-                        self -> broadcast("mesh_ref", p);
-                        self -> body -> mesh_ref = p; // late joiners get the same reference
-                    }
-                    #endif
+                    entries.push_back({ components[0], shape_type, godot::Transform3D() });     // Identity: the shape sits on the body origin
+                    shapes.push_back(shape);
                 }
                 else {
-                    auto components = model_node -> get_components();
-                    if (components.empty()) { vm -> push_value(false); return 1; }
-                    {
-                        godot::Ref<godot::BoxShape3D> anchor;
-                        anchor.instantiate();
-                        anchor -> set_size(godot::Vector3(0.001f, 0.001f, 0.001f));
-                        self -> body -> assign_shape(anchor);
-                    }
-    
-                    #if !defined(VSDK_Client)
-                    godot::Array sync_params;
-                    sync_params.push_back(Tool::to_godot_string(model_node -> get_model_name())); // the loaded model asset, not the entity
-                    sync_params.push_back((int)1); // mode 1: include_children — `col` stays the (untouched) anchor, every matched mesh becomes its own child.
-                    #endif
-    
+                    const auto to_body = physics_body -> get_global_transform().inverse();
                     for (auto& component : components) {
                         auto resolved = resolve_type(component);
                         if (resolved == "none") continue;
-
                         auto* mesh = model_node -> find_mesh_node(model_node, component);
                         if (!mesh) continue;
-                        auto shape = build_shape(mesh, resolved);
+                        auto shape = base_class::Internal::build_shape(mesh, resolved);
                         if (!shape.is_valid()) continue;
-    
-                        godot::Node3D* physics_body = godot::Object::cast_to<godot::Node3D>(self -> body -> get_parent());
-                        if (!physics_body) physics_body = self -> body;
-                        auto rel = physics_body -> get_global_transform().inverse() * mesh -> get_global_transform();
-                        auto* child = base_class::create(physics_body);
-                        child -> set_disabled(false);
-                        child -> assign_shape(shape);
-                        child -> set_transform(rel);
-                        child -> set_disabled(true);
-                        child -> set_disabled(false);
-
-                        #if !defined(VSDK_Client)
-                        sync_params.push_back(Tool::to_godot_string(component));
-                        sync_params.push_back(godot::String(resolved == "concave" ? "concave" : "convex"));
-                        sync_params.push_back(rel.origin.x);
-                        sync_params.push_back(rel.origin.y);
-                        sync_params.push_back(rel.origin.z);
-                        auto euler = rel.basis.get_euler() * (180.f / 3.14159265358979323846f);
-                        sync_params.push_back(euler.x);
-                        sync_params.push_back(euler.y);
-                        sync_params.push_back(euler.z);
-                        #endif
+                        entries.push_back({ component, resolved, to_body * mesh -> get_global_transform() });
+                        shapes.push_back(shape);
                     }
-    
-                    #if !defined(VSDK_Client)
-                    if (sync_params.size() > 2) {
-                        self -> broadcast("mesh_ref", sync_params);
-                        self -> body -> mesh_ref = sync_params; // late joiners get the same reference
-                    }
-                    #endif
+                    if (entries.empty()) { vm -> push_value(false); return 1; }
                 }
+
+                // Apply //
+                if (!include_children) body -> assign_shape(shapes.front());
+                else {
+                    constexpr float anchor_size = 0.001f;
+                    godot::Ref<godot::BoxShape3D> anchor;
+                    anchor.instantiate();
+                    anchor -> set_size(godot::Vector3(anchor_size, anchor_size, anchor_size));
+                    body -> assign_shape(anchor);       // Also drops the children and mesh_ref of an earlier call
+                    for (size_t i = 0; i < shapes.size(); ++i) {
+                        auto* child = base_class::create(physics_body);
+                        child -> assign_shape(shapes[i], entries[i].xform);
+                        body -> add_mesh_child(child);
+                    }
+                }
+
+                #if !defined(VSDK_Client)
+                // The loaded model asset is referenced, not the entity: the entity may be destroyed right after
+                const auto mode = include_children ? base_class::MeshRefMode::Children : base_class::MeshRefMode::Single;
+                const auto params = base_class::Internal::pack_mesh_ref(model_node -> get_model_name(), mode, entries);
+                self -> broadcast("mesh_ref", params);
+                body -> mesh_ref = params;      // Late joiners get the same reference
+                #endif
                 vm -> push_value(true);
                 return 1;
             });
