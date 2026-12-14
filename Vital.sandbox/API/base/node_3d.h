@@ -98,7 +98,7 @@ namespace Vital::Sandbox::API {
         static void methods(Machine* vm) {
             if constexpr (node_type == Type::Spatial) {
                 vm_module::bind_method<Instance>(vm, "is_visible", [](auto vm, auto self, auto& id) -> int {
-                    vm -> push_value(Vital::Engine::Dimension::is_node_visible(self -> get_node()));
+                    vm -> push_value(Vital::Engine::World::is_node_visible(self -> get_node()));
                     return 1;
                 });
 
