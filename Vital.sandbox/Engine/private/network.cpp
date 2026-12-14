@@ -628,15 +628,24 @@ namespace Vital::Engine {
         #endif
     }
 
-    // _sync_dimension (reliable, ANY_PEER):
-    //   server → all clients: broadcast from set_dimension / set_parent (see API::Node_3D,
-    //     ISyncable::apply_parent); clients apply, or defer until the entity registers.
-    //   authority client → server: the owner of a replicated entity reports its own set_dimension.
-    //     The server only trusts the entity's sync authority, rejects the INHERIT sentinel (a
-    //     server-side value, never client-settable) and attached entities (they follow their
-    //     parent), applies, then relays to every client.
+    // _sync_dimension / _sync_interior (reliable, ANY_PEER): the two axes of an entity's world,
+    //   both handled by sync_world (they only differ in which World setter / RPC they use).
+    //   server → all clients: broadcast from set_dimension / set_interior / set_parent (see
+    //     API::Node_3D, ISyncable::apply_parent); clients apply, or defer until the entity registers.
+    //   authority client → server: the owner of a replicated entity reports its own set_dimension /
+    //     set_interior. The server only trusts the entity's sync authority, rejects the INHERIT
+    //     sentinel (a server-side value, never client-settable) and attached entities (they follow
+    //     their parent), applies, then relays to every client.
     //     The owner receives its own echo too; applying the same value again is idempotent.
     void Network::_sync_dimension(int net_id, int dimension) {
+        sync_world(net_id, dimension, false);
+    }
+
+    void Network::_sync_interior(int net_id, int interior) {
+        sync_world(net_id, interior, true);
+    }
+
+    void Network::sync_world(int net_id, int value, bool interior) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
         Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
