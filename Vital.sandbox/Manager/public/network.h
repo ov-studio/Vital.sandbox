@@ -393,7 +393,6 @@ namespace Vital::Manager {
                 if (deferred) defer([peer_id, method, args...]() { dispatch_rpc(peer_id, method, args...); });
                 else dispatch_rpc(peer_id, method, args...);
             }
-
         private:
             template<typename... Args>
             static void dispatch_rpc(int peer_id, const char* method, const Args&... args) {
