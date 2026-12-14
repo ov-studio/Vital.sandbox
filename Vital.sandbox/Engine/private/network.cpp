@@ -652,37 +652,44 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
-            mgr->defer_dimension_sync((uint32_t)net_id, dimension);
+            if (interior) mgr->defer_interior_sync((uint32_t)net_id, value);
+            else mgr->defer_dimension_sync((uint32_t)net_id, value);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-        if (node) Engine::Dimension::set(node, dimension);
+        if (node) {
+            if (interior) Engine::World::set_interior(node, value);
+            else Engine::World::set_dimension(node, value);
+        }
         #else
+        const char* axis = interior ? "interior" : "dimension";
+        const char* method = interior ? "_sync_interior" : "_sync_dimension";
         if (!entity) return;
         auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
         int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
         if (sender != 0 && sender != entity->get_sync_authority()) {
-            godot::UtilityFunctions::push_warning("_sync_dimension: rejected — sender ", sender,
+            godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, "dimension", "unauthorized", (uint32_t)net_id);
+            mgr->report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
             return;
         }
-        if (sender != 0 && !Engine::Dimension::is_valid(dimension)) {
-            godot::UtilityFunctions::push_warning("_sync_dimension: rejected — dimension ", dimension, " is outside 0-", Engine::Dimension::LIMIT,
+        if (sender != 0 && !Engine::World::is_valid(value)) {
+            godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT,
                 " from sender ", sender, " for net_id=", net_id);
-            mgr->report_violation(sender, "dimension", "invalid", (uint32_t)net_id);
+            mgr->report_violation(sender, axis, "invalid", (uint32_t)net_id);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
         if (!node) return;
-        if (sender != 0 && Engine::Dimension::is_attached(node)) {
-            godot::UtilityFunctions::push_warning("_sync_dimension: rejected — net_id=", net_id,
-                " is attached to a parent and follows its dimension");
-            mgr->report_violation(sender, "dimension", "attached", (uint32_t)net_id);
+        if (sender != 0 && Engine::World::is_attached(node)) {
+            godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id,
+                " is attached to a parent and follows its ", axis);
+            mgr->report_violation(sender, axis, "attached", (uint32_t)net_id);
             return;
         }
-        Engine::Dimension::set(node, dimension);
-        Manager::Network::rpc(false, "_sync_dimension", net_id, dimension);
+        if (interior) Engine::World::set_interior(node, value);
+        else Engine::World::set_dimension(node, value);
+        Manager::Network::rpc(false, method, net_id, value);
         #endif
     }
 
