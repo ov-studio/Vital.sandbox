@@ -29,19 +29,21 @@ namespace Vital::Engine {
         public:
             static constexpr const char* Name = "Display.engine";
         private:
-            godot::RID viewport_rid;
-            godot::RID copy_target;
-            godot::RID last_frame_rid;
-            godot::RID last_frame_texture;
-            godot::Vector2i last_frame_size;
-            godot::Ref<godot::ShaderMaterial> screen_material;
-            std::atomic<bool> last_frame_requested { false };
-            std::atomic<bool> last_frame_ready { false };
-            std::atomic<bool> last_frame_pinned { false };
-            bool last_frame_connected = false;
-            int last_frame_idle = 0;
-
             struct Internal {
+                struct LastFrame {
+                    godot::RID viewport;
+                    godot::RID target;
+                    godot::RID rid;
+                    godot::RID texture;
+                    godot::Vector2i size;
+                    std::atomic<bool> requested { false };
+                    std::atomic<bool> ready { false };
+                    std::atomic<bool> pinned { false };
+                    bool connected = false;
+                    int idle = 0;
+                };
+
+
                 // Constants //
                 static constexpr int LAST_FRAME_IDLE_LIMIT = 120;
                 static constexpr const char* SCREEN_SHADER = R"(
@@ -56,6 +58,9 @@ namespace Vital::Engine {
                 static void ensure_last_frame_texture(Display* display);
                 static void free_last_frame(Display* display);
             };
+
+            Internal::LastFrame last_frame;
+            godot::Ref<godot::ShaderMaterial> screen_material;
 
 
             // Instantiators //
