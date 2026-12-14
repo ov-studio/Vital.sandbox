@@ -32,6 +32,7 @@ namespace Vital::Sandbox::API {
             uint32_t mask = 0xFFFFFFFF;
             int max_results = 32;
             int dimension = 0;
+            int interior = 0;
             float margin = 0.04f;
             bool collide_bodies = true;
             bool collide_areas = false;
