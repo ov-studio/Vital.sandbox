@@ -22,6 +22,10 @@
 
 namespace Vital::Tool::Easing {
     inline constexpr double PI = 3.14159265358979323846;
+    inline constexpr double BACK_OVERSHOOT = 1.70158;
+    inline constexpr double ELASTIC_AMPLITUDE = 1.0;
+    inline constexpr double ELASTIC_PERIOD = 0.3;
+    inline constexpr double ELASTIC_PERIOD_IN_OUT = 0.45;
 
     inline double linear(double progress) { 
         return progress;
@@ -128,19 +132,19 @@ namespace Vital::Tool::Easing {
     }
 
     namespace Back {
-        inline double in(double progress, double overshoot = 1.70158) {
+        inline double in(double progress, double overshoot = BACK_OVERSHOOT) {
             double c1 = overshoot;
             double c3 = c1 + 1.0;
             return c3*progress*progress*progress - c1*progress*progress;
         }
 
-        inline double out(double progress, double overshoot = 1.70158) {
+        inline double out(double progress, double overshoot = BACK_OVERSHOOT) {
             double c1 = overshoot;
             double c3 = c1 + 1.0;
             return 1.0 + c3*std::pow(progress - 1.0, 3) + c1*std::pow(progress - 1.0, 2);
         }
 
-        inline double in_out(double progress, double overshoot = 1.70158) {
+        inline double in_out(double progress, double overshoot = BACK_OVERSHOOT) {
             double c1 = overshoot;
             double c2 = c1*1.525;
             return progress < 0.5 ? (std::pow(2.0*progress, 2)*((c2 + 1.0)*2.0*progress - c2))*0.5 : (std::pow(2.0*progress - 2.0, 2)*((c2 + 1.0)*(progress*2.0 - 2.0) + c2) + 2.0)*0.5;
@@ -148,7 +152,7 @@ namespace Vital::Tool::Easing {
     }
 
     namespace Elastic {
-        inline double in(double progress, double amplitude = 1.0, double period = 0.3) {
+        inline double in(double progress, double amplitude = ELASTIC_AMPLITUDE, double period = ELASTIC_PERIOD) {
             if (progress <= 0.0) return 0.0;
             if (progress >= 1.0) return 1.0;
             double a = std::max(amplitude, 1.0);
@@ -157,7 +161,7 @@ namespace Vital::Tool::Easing {
             return -(a*std::pow(2.0, 10.0*progress)*std::sin((progress - s)*(2.0*PI)/period));
         }
 
-        inline double out(double progress, double amplitude = 1.0, double period = 0.3) {
+        inline double out(double progress, double amplitude = ELASTIC_AMPLITUDE, double period = ELASTIC_PERIOD) {
             if (progress <= 0.0) return 0.0;
             if (progress >= 1.0) return 1.0;
             double a = std::max(amplitude, 1.0);
@@ -165,7 +169,7 @@ namespace Vital::Tool::Easing {
             return a*std::pow(2.0, -10.0*progress)*std::sin((progress - s)*(2.0*PI)/period) + 1.0;
         }
 
-        inline double in_out(double progress, double amplitude = 1.0, double period = 0.45) {
+        inline double in_out(double progress, double amplitude = ELASTIC_AMPLITUDE, double period = ELASTIC_PERIOD_IN_OUT) {
             if (progress <= 0.0) return 0.0;
             if (progress >= 1.0) return 1.0;
             double a = std::max(amplitude, 1.0);
