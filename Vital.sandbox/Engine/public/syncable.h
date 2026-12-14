@@ -126,6 +126,9 @@ namespace Vital::Engine {
             float sync_idle = 0.0f;
             bool sync_dirty = false;
             bool sync_received = false;
+            bool sync_far_due = false;
+            int sync_far_age = 0;
+            godot::Vector3 sync_far_pos;
             int snap_head = 0;
             int snap_count = 0;
             float snap_clock = 0.0f;
