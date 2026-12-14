@@ -44,10 +44,11 @@ namespace Vital::Engine {
             struct Internal {
                 // Constants //
                 static constexpr int LAST_FRAME_IDLE_LIMIT = 120;
-                static constexpr const char* SCREEN_SHADER =
-                    "shader_type canvas_item;\n"
-                    "uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;\n"
-                    "void fragment() { COLOR = vec4(texture(screen_tex, UV).rgb, 1.0)*COLOR; }\n";
+                static constexpr const char* SCREEN_SHADER = R"(
+                    shader_type canvas_item;
+                    uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
+                    void fragment() { COLOR = vec4(texture(screen_tex, UV).rgb, 1.0)*COLOR; }
+                )";
 
 
                 // Helpers //
