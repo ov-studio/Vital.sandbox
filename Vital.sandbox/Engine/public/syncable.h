@@ -84,6 +84,7 @@ namespace Vital::Engine {
             #endif
         private:
             struct Internal {
+                // Constants //
                 static constexpr uint16_t MASK_PX               = 1 << 0;      // position X changed
                 static constexpr uint16_t MASK_PY               = 1 << 1;      // position Y changed
                 static constexpr uint16_t MASK_PZ               = 1 << 2;      // position Z changed

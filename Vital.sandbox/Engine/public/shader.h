@@ -78,6 +78,8 @@ namespace Vital::Engine {
                     std::string usage;
                 };
 
+
+                // Constants //
                 static constexpr const char* SENTINEL = "vsdk_sentinel";
 
                 

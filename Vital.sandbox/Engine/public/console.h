@@ -56,6 +56,8 @@ namespace Vital::Engine {
                     const char* label;
                 };
 
+                
+                // Constants //
                 static inline constexpr NativeLogEntry native_logs[] = {
                     { "[Vital.wry]",          "warn",  true,  "Vital.wry"          },
                     { "[Vital.wry.protocol]", "warn",  true,  "Vital.wry.protocol" },
