@@ -68,13 +68,6 @@ namespace Vital::Engine {
     void Splash::show() {
         Engine::Webview::Options options;
         options.z_index = Engine::Webview::system_z_floor + 3;
-        options.fullscreen = true;
-        options.transparent = true;
-        options.incognito = true;
-        options.autoplay = false;
-        options.zoomable = false;
-        options.forward_input = false;
-        options.overlay = false;
         webview = Engine::Webview::create(options);
         webview -> set_position({0, 0});
         webview -> load_url(Engine::Core::get_singleton() -> get_http_url("cache/Vital.kit/ui/splash/build/index.html"));
