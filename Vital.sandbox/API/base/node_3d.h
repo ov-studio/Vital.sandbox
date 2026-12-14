@@ -43,14 +43,14 @@ namespace Vital::Sandbox::API {
 
         static void reparent_safe(Vital::Engine::Core* core, godot::Node3D* node, godot::Node* target) {
             if (!core || !node) return;
-            core -> execute_when_ready(node, target, [](godot::Node3D* n, godot::Node* t) {
-                if (n -> get_parent() == t) return;
-                auto previous_dimension = Vital::Engine::World::get_dimension(n);
-                auto previous_interior = Vital::Engine::World::get_interior(n);
-                n -> reparent(t, true);
-                auto to_core = t == Vital::Engine::Core::get_singleton();
-                Vital::Engine::World::set_dimension(n, to_core ? previous_dimension : Vital::Engine::World::INHERIT);
-                Vital::Engine::World::set_interior(n, to_core ? previous_interior : Vital::Engine::World::INHERIT);
+            core -> execute_when_ready(node, target, [](godot::Node3D* entity, godot::Node* parent) {
+                if (entity -> get_parent() == parent) return;
+                auto previous_dimension = Vital::Engine::World::get_dimension(entity);
+                auto previous_interior = Vital::Engine::World::get_interior(entity);
+                auto is_root = parent == Vital::Engine::Core::get_singleton();
+                entity -> reparent(parent, true);
+                Vital::Engine::World::set_dimension(entity, is_root ? previous_dimension : Vital::Engine::World::INHERIT);
+                Vital::Engine::World::set_interior(entity, is_root ? previous_interior : Vital::Engine::World::INHERIT);
             });
         }
 
