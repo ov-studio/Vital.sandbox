@@ -44,12 +44,11 @@ namespace Vital::Engine {
             ~Rendertarget() override;
             
             static void _bind_methods() {
-                godot::ClassDB::bind_method(godot::D_METHOD("_on_frame_pre_draw"), &Rendertarget::_on_frame_pre_draw);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_frame_pre_draw"), &Rendertarget::on_frame_pre_draw);
             }
         public:
             // Hooks //
             void _process(double delta) override;
-            void _on_frame_pre_draw();
 
 
             // Managers //
@@ -77,6 +76,10 @@ namespace Vital::Engine {
 
             // Setters //
             static void set_active(Rendertarget* rendertarget = nullptr, bool clear = false, bool instant = false);
+
+
+            // Events //
+            void on_frame_pre_draw();
     };
 }
 #endif
