@@ -33,11 +33,11 @@ namespace Vital::Engine {
             ~Monitor() override = default;
 
             static void _bind_methods() {
-                godot::ClassDB::bind_method(godot::D_METHOD("dispatch", "key"), &Monitor::dispatch);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_dispatch", "key"), &Monitor::on_dispatch);
             }
         public:
-            // Managers //
-            godot::Variant dispatch(const godot::String& key);
+            // Events //
+            godot::Variant on_dispatch(const godot::String& key);
     };
 }
 #endif
