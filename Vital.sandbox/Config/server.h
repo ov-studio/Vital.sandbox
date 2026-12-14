@@ -105,6 +105,7 @@ namespace Vital::Config {
 
                 oss << "• Sync:\n";
                 append_field(oss, "Rate", fmt::format("{} Hz", get_sync_rate()));
+                append_field(oss, "Interest Radius", fmt::format("{:.0f}u", get_sync_interest_radius()));
                 append_field(oss, "Buffer Delay Max", fmt::format("{:.0f}ms", get_sync_buffer_delay_max() * 1000.0f));
                 append_field(oss, "Jitter Margin",    fmt::format("{:.2f}x", get_sync_jitter_margin()));
                 append_field(oss, "Snap Threshold",   fmt::format("{:.1f}u", get_sync_snap_threshold()));
@@ -151,6 +152,7 @@ namespace Vital::Config {
 
             // Sync //
             int get_sync_rate() const { return std::clamp(get_int("sync", "rate", get_physics_tick_rate()), 1, 128); }
+            float get_sync_interest_radius() const { return std::clamp(get_float("sync", "interest_radius", 500.0f), 0.0f, 100000.0f); }
             float get_sync_buffer_delay_max() const { return std::clamp(get_float("sync", "buffer_delay_max", 0.30f), 0.05f, 1.0f); }
             float get_sync_jitter_margin() const { return std::clamp(get_float("sync", "jitter_margin", 1.5f), 0.5f, 5.0f); }
             float get_sync_snap_threshold() const { return std::clamp(get_float("sync", "snap_threshold", 5.0f), 0.5f, 100.0f); }
