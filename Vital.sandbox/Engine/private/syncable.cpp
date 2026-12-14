@@ -14,7 +14,7 @@
 
 #pragma once
 #include <Vital.sandbox/Engine/public/syncable.h>
-#include <Vital.sandbox/Engine/public/dimension.h>
+#include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Manager/public/network.h>
 
 
@@ -281,10 +281,13 @@ namespace Vital::Engine {
                 target = parent_node;
             }
         }
-        auto previous = Engine::Dimension::get(self_node);
+        auto previous_dimension = Engine::World::get_dimension(self_node);
+        auto previous_interior = Engine::World::get_interior(self_node);
         if (self_node -> get_parent() != target) self_node -> reparent(target, true);
-        int captured_dimension = (target == core) ? previous : Engine::Dimension::INHERIT;
-        Engine::Dimension::set(self_node, captured_dimension);
+        int captured_dimension = (target == core) ? previous_dimension : Engine::World::INHERIT;
+        int captured_interior = (target == core) ? previous_interior : Engine::World::INHERIT;
+        Engine::World::set_dimension(self_node, captured_dimension);
+        Engine::World::set_interior(self_node, captured_interior);
         sync_parent_net_id = parent_net_id;
         sync_last_pos = get_sync_position(); 
         sync_last_rot = get_sync_rotation();
@@ -294,9 +297,10 @@ namespace Vital::Engine {
         uint32_t captured_net_id    = net_id;
         uint32_t captured_parent_id = parent_net_id;
         godot::ObjectID captured_oid = godot::ObjectID(self_node -> get_instance_id());
-        core -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension]() {
+        core -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension, captured_interior]() {
             Manager::Network::rpc(false, "_reparent_entity", (int)captured_net_id, (int)captured_parent_id);
             Manager::Network::rpc(false, "_sync_dimension", (int)captured_net_id, captured_dimension);
+            Manager::Network::rpc(false, "_sync_interior", (int)captured_net_id, captured_interior);
             auto node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(captured_oid));
             if (!node) return;
             
@@ -342,6 +346,15 @@ namespace Vital::Engine {
         Manager::Network::rpc(true, "_sync_dimension", (int)net_id, dimension);
         #else
         Manager::Network::rpc_id(false, 1, "_sync_dimension", (int)net_id, dimension);
+        #endif
+    }
+
+    void ISyncable::sync_interior(int interior) {
+        if (!is_replicated()) return;
+        #if !defined(VSDK_Client)
+        Manager::Network::rpc(true, "_sync_interior", (int)net_id, interior);
+        #else
+        Manager::Network::rpc_id(false, 1, "_sync_interior", (int)net_id, interior);
         #endif
     }
 
