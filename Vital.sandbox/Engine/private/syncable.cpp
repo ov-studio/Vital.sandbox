@@ -59,88 +59,6 @@ namespace Vital::Engine {
         buffer[offset+3] = (value >> 24) & 0xFF;
     }
 
-    int ISyncable::Internal::encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        uint16_t mask = 0;
-        if (std::abs(pos.x - last_pos.x) > DELTA_POS_THRESHOLD) mask |= MASK_PX;
-        if (std::abs(pos.y - last_pos.y) > DELTA_POS_THRESHOLD) mask |= MASK_PY;
-        if (std::abs(pos.z - last_pos.z) > DELTA_POS_THRESHOLD) mask |= MASK_PZ;
-        if (std::abs(rot.x - last_rot.x) > DELTA_ROT_THRESHOLD) mask |= MASK_RX;
-        if (std::abs(rot.y - last_rot.y) > DELTA_ROT_THRESHOLD) mask |= MASK_RY;
-        if (std::abs(rot.z - last_rot.z) > DELTA_ROT_THRESHOLD) mask |= MASK_RZ;
-        if (std::abs(vel.x - last_vel.x) > DELTA_VEL_THRESHOLD) mask |= MASK_VX;
-        if (std::abs(vel.y - last_vel.y) > DELTA_VEL_THRESHOLD) mask |= MASK_VY;
-        if (std::abs(vel.z - last_vel.z) > DELTA_VEL_THRESHOLD) mask |= MASK_VZ;
-        if (std::abs(scale.x - last_scale.x) > DELTA_SCALE_THRESHOLD) mask |= MASK_SX;
-        if (std::abs(scale.y - last_scale.y) > DELTA_SCALE_THRESHOLD) mask |= MASK_SY;
-        if (std::abs(scale.z - last_scale.z) > DELTA_SCALE_THRESHOLD) mask |= MASK_SZ;
-
-        write_u32(buffer, offset, id);
-        write_u16(buffer, offset + 4, mask);
-        int cursor = offset + 6;
-        auto maybe_write = [&](bool bit, float val, float& last) {
-            if (!bit) return;
-            write_f32(buffer, cursor, val);
-            last   = val;
-            cursor += 4;
-        };
-
-        maybe_write(mask & MASK_PX, pos.x, last_pos.x);
-        maybe_write(mask & MASK_PY, pos.y, last_pos.y);
-        maybe_write(mask & MASK_PZ, pos.z, last_pos.z);
-        maybe_write(mask & MASK_RX, rot.x, last_rot.x);
-        maybe_write(mask & MASK_RY, rot.y, last_rot.y);
-        maybe_write(mask & MASK_RZ, rot.z, last_rot.z);
-        maybe_write(mask & MASK_VX, vel.x, last_vel.x);
-        maybe_write(mask & MASK_VY, vel.y, last_vel.y);
-        maybe_write(mask & MASK_VZ, vel.z, last_vel.z);
-        maybe_write(mask & MASK_SX, scale.x, last_scale.x);
-        maybe_write(mask & MASK_SY, scale.y, last_scale.y);
-        maybe_write(mask & MASK_SZ, scale.z, last_scale.z);
-        return cursor - offset;
-    }
-
-    int ISyncable::Internal::decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        if (offset + 6 > buf_size) return -1;
-
-        out_id = read_u32(buffer, offset);
-        uint16_t mask = read_u16(buffer, offset + 4);
-        int cursor = offset + 6;
-
-        // Decode into the outputs (callers discard them on failure) and only commit to the persistent delta baseline once every component passed validation, so a rejected packet can't poison it
-        out_pos = last_pos;
-        out_rot = last_rot;
-        out_vel = last_vel;
-        out_scale = last_scale;
-
-        auto maybe_read = [&](bool bit, float& out) -> bool {
-            if (!bit) return true;
-            if (cursor + 4 > buf_size) return false;
-            const float value = read_f32(buffer, cursor);
-            if (!std::isfinite(value)) return false; // NaN / +-inf would propagate into transforms and physics
-            out = value;
-            cursor += 4;
-            return true;
-        };
-
-        if (!maybe_read(mask & MASK_PX, out_pos.x)) return -1;
-        if (!maybe_read(mask & MASK_PY, out_pos.y)) return -1;
-        if (!maybe_read(mask & MASK_PZ, out_pos.z)) return -1;
-        if (!maybe_read(mask & MASK_RX, out_rot.x)) return -1;
-        if (!maybe_read(mask & MASK_RY, out_rot.y)) return -1;
-        if (!maybe_read(mask & MASK_RZ, out_rot.z)) return -1;
-        if (!maybe_read(mask & MASK_VX, out_vel.x)) return -1;
-        if (!maybe_read(mask & MASK_VY, out_vel.y)) return -1;
-        if (!maybe_read(mask & MASK_VZ, out_vel.z)) return -1;
-        if (!maybe_read(mask & MASK_SX, out_scale.x)) return -1;
-        if (!maybe_read(mask & MASK_SY, out_scale.y)) return -1;
-        if (!maybe_read(mask & MASK_SZ, out_scale.z)) return -1;
-
-        last_pos = out_pos;
-        last_rot = out_rot;
-        last_vel = out_vel;
-        last_scale = out_scale;
-        return cursor - offset;
-    }
 }
 
 namespace Vital::Engine {
@@ -376,14 +294,10 @@ namespace Vital::Engine {
         sync_last_rot = cur_rot;
         sync_last_vel = cur_vel;
         sync_last_scale = cur_scale;
-        delta_last_pos = cur_pos;
-        delta_last_rot = cur_rot;
-        delta_last_vel = godot::Vector3();
-        delta_last_scale = cur_scale;
         sync_sleeping = false;
         sync_accum = 0.0f;
         buf.resize(8 + SYNC_PACKET_MAX);
-        int written = encode_full(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale);
+        int written = encode_entry(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale);
         if (written <= 0) return;
         
         buf.resize(8 + written);
@@ -471,21 +385,49 @@ namespace Vital::Engine {
 
 
     // Misc //
-    int ISyncable::encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
+
+
+    int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
+        if (!pos.is_finite() || !rot.is_finite() || !vel.is_finite() || !scale.is_finite()) return 0;
+        uint16_t mask = Internal::MASK_TRANSFORM;
+        if (std::abs(vel.x) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VX;
+        if (std::abs(vel.y) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VY;
+        if (std::abs(vel.z) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VZ;
+        if (std::abs(scale.x - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SX;
+        if (std::abs(scale.y - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SY;
+        if (std::abs(scale.z - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SZ;
+
+        Internal::write_u32(buffer, offset, id);
+        Internal::write_u16(buffer, offset + 4, mask);
+        int cursor = offset + 6;
+        const float values[] = { pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, vel.x, vel.y, vel.z, scale.x, scale.y, scale.z };
+        for (int i = 0; i < 12; i++) {
+            if (!(mask & (1 << i))) continue;
+            Internal::write_f32(buffer, cursor, values[i]);
+            cursor += 4;
+        }
+        return cursor - offset;
     }
 
-    int ISyncable::encode_full(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
-        const godot::Vector3 none(INFINITY, INFINITY, INFINITY);
-        godot::Vector3 last_pos = none, last_rot = none, last_vel = none, last_scale = none;
-        return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
+    int ISyncable::decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
+        if (offset + 6 > buf_size) return -1;
+        out_id = Internal::read_u32(buffer, offset);
+        const uint16_t mask = Internal::read_u16(buffer, offset + 4);
+        if ((mask & Internal::MASK_TRANSFORM) != Internal::MASK_TRANSFORM) return -1; // position and rotation have no default
+        int cursor = offset + 6;
+        float values[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1 };
+        for (int i = 0; i < 12; i++) {
+            if (!(mask & (1 << i))) continue;
+            if (cursor + 4 > buf_size) return -1;
+            values[i] = Internal::read_f32(buffer, cursor);
+            if (!std::isfinite(values[i])) return -1; // NaN / +-inf would propagate into transforms and physics
+            cursor += 4;
+        }
+        out_pos   = godot::Vector3(values[0], values[1], values[2]);
+        out_rot   = godot::Vector3(values[3], values[4], values[5]);
+        out_vel   = godot::Vector3(values[6], values[7], values[8]);
+        out_scale = godot::Vector3(values[9], values[10], values[11]);
+        return cursor - offset;
     }
 
-    int ISyncable::decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
-        return Internal::decode_delta(buffer, offset, buf_size, out_id, out_pos, out_rot, out_vel, out_scale, last_pos, last_rot, last_vel, last_scale);
-    }
-
-    int ISyncable::parse_sync_packet_at(const godot::PackedByteArray& buffer, int offset, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
-        return Internal::decode_delta(buffer, offset, (int)buffer.size(), out_id, out_pos, out_rot, out_vel, out_scale, delta_last_pos, delta_last_rot, delta_last_vel, delta_last_scale);
-    }
 }

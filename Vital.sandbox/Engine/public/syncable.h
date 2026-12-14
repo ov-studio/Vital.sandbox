@@ -40,9 +40,8 @@ namespace Vital::Engine {
         friend class Model;
         public:
             static constexpr int   SYNC_PACKET_MAX      = 54;     // max bytes per delta entry (pos+rot+vel+scale)
-            static constexpr float DELTA_POS_THRESHOLD  = 0.001f; // metres
-            static constexpr float DELTA_ROT_THRESHOLD  = 0.05f;  // degrees
-            static constexpr float DELTA_VEL_THRESHOLD  = 0.01f;  // units/sec
+            static constexpr float SYNC_VEL_EPSILON     = 0.01f;  // velocity this close to 0 is left out of an entry
+            static constexpr float SYNC_SCALE_EPSILON   = 0.001f; // scale this close to 1 is left out of an entry
             static constexpr float MOVE_EPSILON         = 0.001f; // has_sync_moved() cutoff — pos(m)/rot(deg)/scale delta magnitude below which a transform counts as unchanged
             static constexpr int   SYNC_RATE            = 60;     // default sync rate in Hz
             static constexpr int   SNAPSHOT_COUNT       = 32;     // ~530ms of history at 60Hz — headroom above BUFFER_DELAY_MAX so a big adaptive buffer still has real snapshots behind it.
@@ -85,19 +84,19 @@ namespace Vital::Engine {
         private:
             struct Internal {
                 // Constants //
-                static constexpr uint16_t MASK_PX               = 1 << 0;      // position X changed
-                static constexpr uint16_t MASK_PY               = 1 << 1;      // position Y changed
-                static constexpr uint16_t MASK_PZ               = 1 << 2;      // position Z changed
-                static constexpr uint16_t MASK_RX               = 1 << 3;      // rotation X changed
-                static constexpr uint16_t MASK_RY               = 1 << 4;      // rotation Y changed
-                static constexpr uint16_t MASK_RZ               = 1 << 5;      // rotation Z changed
-                static constexpr uint16_t MASK_VX               = 1 << 6;      // velocity X changed
-                static constexpr uint16_t MASK_VY               = 1 << 7;      // velocity Y changed
-                static constexpr uint16_t MASK_VZ               = 1 << 8;      // velocity Z changed
-                static constexpr uint16_t MASK_SX               = 1 << 9;      // scale X changed
-                static constexpr uint16_t MASK_SY               = 1 << 10;     // scale Y changed
-                static constexpr uint16_t MASK_SZ               = 1 << 11;     // scale Z changed
-                static constexpr float    DELTA_SCALE_THRESHOLD = 0.001f;      // units — minimum scale delta to include a component in the packet
+                static constexpr uint16_t MASK_TRANSFORM        = 0x003F;      // position and rotation, always present
+                static constexpr uint16_t MASK_PX               = 1 << 0;      // position X present
+                static constexpr uint16_t MASK_PY               = 1 << 1;      // position Y present
+                static constexpr uint16_t MASK_PZ               = 1 << 2;      // position Z present
+                static constexpr uint16_t MASK_RX               = 1 << 3;      // rotation X present
+                static constexpr uint16_t MASK_RY               = 1 << 4;      // rotation Y present
+                static constexpr uint16_t MASK_RZ               = 1 << 5;      // rotation Z present
+                static constexpr uint16_t MASK_VX               = 1 << 6;      // velocity X present
+                static constexpr uint16_t MASK_VY               = 1 << 7;      // velocity Y present
+                static constexpr uint16_t MASK_VZ               = 1 << 8;      // velocity Z present
+                static constexpr uint16_t MASK_SX               = 1 << 9;      // scale X present
+                static constexpr uint16_t MASK_SY               = 1 << 10;     // scale Y present
+                static constexpr uint16_t MASK_SZ               = 1 << 11;     // scale Z present
                 #if !defined(VSDK_Client)
                 static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
                 #endif
@@ -110,8 +109,6 @@ namespace Vital::Engine {
                 static void write_f32(godot::PackedByteArray& buffer, int offset, float value);
                 static void write_u16(godot::PackedByteArray& buffer, int offset, uint16_t value);
                 static void write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value);
-                static int encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
-                static int decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
             };
         protected:
             inline static uint32_t next_net_id = 1;
@@ -140,10 +137,6 @@ namespace Vital::Engine {
             int jitter_idx = 0;
             int jitter_count = 0;
             float adaptive_delay = BUFFER_DELAY;
-            godot::Vector3 delta_last_pos;
-            godot::Vector3 delta_last_rot;
-            godot::Vector3 delta_last_vel;
-            godot::Vector3 delta_last_scale = godot::Vector3(1, 1, 1);
             godot::Vector3 sync_last_pos;
             godot::Vector3 sync_last_rot;
             godot::Vector3 sync_last_vel;
@@ -213,10 +206,11 @@ namespace Vital::Engine {
 
             // Misc //
             static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
-            static int encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
-            static int decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
-            static int encode_full(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
-            int parse_sync_packet_at(const godot::PackedByteArray& buffer, int offset, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
+            // One entity's transform: [id u32][mask u16][f32 per present component]. Entries stand alone, so a lost packet can't affect later ones
+            // Returns the bytes written (at most SYNC_PACKET_MAX), 0 if a value isn't finite
+            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
+            // Returns the bytes read, -1 if the entry is malformed. Left out velocity is 0 and left out scale is 1
+            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
     };
 
     

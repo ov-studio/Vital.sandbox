@@ -177,8 +177,6 @@ namespace Vital::Engine {
                 if (authority != net_mgr->get_peer_id()) {
                     object->set_global_position(init_pos);
                     object->set_rotation_degrees(init_rot);
-                    object->delta_last_pos = init_pos;
-                    object->delta_last_rot = init_rot;
                 }
                 net_mgr -> replay_pending_syncs(object);
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
@@ -237,8 +235,6 @@ namespace Vital::Engine {
                             node->set_global_position(init_pos);
                             node->set_rotation_degrees(init_rot);
                         }
-                        entity->delta_last_pos = init_pos;
-                        entity->delta_last_rot = init_rot;
                     }
                     net_mgr -> replay_pending_syncs(entity);
                     Tool::Event::emit("entity:spawn", Tool::Stack({entity, (int32_t)sub_type, true}));
@@ -735,9 +731,6 @@ namespace Vital::Engine {
         entity->sync_last_pos  = pos;
         entity->sync_last_rot  = rot;
         entity->sync_last_vel  = godot::Vector3();
-        entity->delta_last_pos = pos;
-        entity->delta_last_rot = rot;
-        entity->delta_last_vel = godot::Vector3();
         entity->sync_sleeping  = false;
         entity->sync_accum     = 0.0f;
         #endif
@@ -1027,12 +1020,8 @@ namespace Vital::Engine {
         child_sync->sync_last_pos  = child_sync->get_sync_position();
         child_sync->sync_last_rot  = child_sync->get_sync_rotation();
         child_sync->sync_last_vel  = godot::Vector3();
-        child_sync->delta_last_pos = child_sync->sync_last_pos;
-        child_sync->delta_last_rot = child_sync->sync_last_rot;
-        child_sync->delta_last_vel = godot::Vector3();
 
-        // FIXED: the re-seed above only resets the DELTA decode baseline
-        // (parse_sync_packet_at's incremental-update math), not the
+        // FIXED: the re-seed above only resets the last known transform, not the
         // INTERPOLATION ring buffer (sync_push_snapshot / interp_process).
         // Any snapshots pushed before this reparent were captured in the
         // OLD coordinate space (global, while still parented to Core);
@@ -1066,8 +1055,6 @@ namespace Vital::Engine {
                 child_node->set_scale(fscale);
                 child_sync->sync_last_pos  = fpos;
                 child_sync->sync_last_rot  = frot;
-                child_sync->delta_last_pos = fpos;
-                child_sync->delta_last_rot = frot;
                 child_sync->sync_sleeping  = false;
                 child_sync->sync_accum     = 0.0f;
             }

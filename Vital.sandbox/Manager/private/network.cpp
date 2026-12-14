@@ -36,7 +36,7 @@
 // TODO: Improve
 namespace Vital::Manager {
     // Helpers //
-    static constexpr int SYNC_ENTRIES_PER_PACKET = 22;     // 22 full entries stay under a ~1200 byte payload
+    static constexpr int SYNC_PAYLOAD_LIMIT = 1188;        // entry bytes per packet, small enough to avoid fragmentation
     static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;   // idle entities are resent this often, in case the last update was lost
     static constexpr float SYNC_STALE_UPLOAD = 0.25f;      // a syncer silent for this long is treated as stopped
     static constexpr int SYNC_FAR_IDLE_PERIODS = 5;        // unmoved entities are resent to out of range peers every this many refreshes
@@ -676,10 +676,6 @@ namespace Vital::Manager {
                 godot::Vector3 rot = std::get<1>(state);
                 godot::Vector3 vel = std::get<2>(state);
                 godot::Vector3 scale = std::get<3>(state);
-                entity->delta_last_pos = pos;
-                entity->delta_last_rot = rot;
-                entity->delta_last_vel = vel;
-                entity->delta_last_scale = scale;
                 auto node = entity->get_sync_node();
                 if (node && node->is_inside_tree()) {
                     if (entity->get_sync_parent_net_id() != 0) node->set_position(pos);
@@ -760,9 +756,6 @@ namespace Vital::Manager {
                 entity->sync_last_pos  = pos;
                 entity->sync_last_rot  = rot;
                 entity->sync_last_vel  = godot::Vector3();
-                entity->delta_last_pos = pos;
-                entity->delta_last_rot = rot;
-                entity->delta_last_vel = godot::Vector3();
                 entity->sync_sleeping  = false;
                 entity->sync_accum     = 0.0f;
             }
@@ -1116,17 +1109,7 @@ namespace Vital::Manager {
     // or the symbol goes missing from whichever build's object file falls on
     // the other side of that split — see _wake_sync's link error otherwise.
     //
-    // Clearing sync_sleeping alone isn't enough: the per-tick loop still
-    // encodes the next packet as a delta against delta_last_pos/rot/vel, which
-    // for a body that hasn't actually moved already equals its real current
-    // value — so the "forced" resend comes out with an empty or near-empty
-    // mask and corrects nothing. Zeroing delta_last_* too forces the next
-    // encode_delta call to treat every field as changed, producing a full,
-    // baseline-independent packet — the only kind that's guaranteed correct
-    // for a peer whose own decode baseline (zero, for anything it hasn't
-    // been continuously connected to receive deltas for) doesn't match the
-    // sender's. This is what actually fixes a late-joiner's stale axes
-    // without requiring the body to move first.
+    // Waking a body makes the next tick send it again.
     void Network::wake_all_syncables() {
         int my_id =
         #if defined(VSDK_Client)
@@ -1138,23 +1121,7 @@ namespace Vital::Manager {
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         for (auto model : sync_models) {
             if (model->get_sync_authority() != my_id) continue;
-            // FIXED: only reset bodies that are actually asleep. A body that's
-            // currently moving is already broadcasting fresh, correctly-baselined
-            // packets every tick — zeroing its delta_last_* out from under it here
-            // doesn't help it, but it DOES corrupt the next packet for everyone:
-            // the regular per-tick send transmits real (non-zeroed) velocity, so
-            // any axis whose velocity happens to be near zero on this exact tick
-            // (e.g. a ball at the top of a bounce) gets masked out relative to the
-            // freshly-zeroed baseline — the brand-new peer, whose own baseline for
-            // that axis came from the dump's always-zeroed velocity, has no real
-            // value to fall back on and stays stale on that one axis while the
-            // rest of the body races ahead, producing a visible offset that only
-            // shows up on bodies that were moving when the peer joined.
-            if (!model->sync_sleeping) continue;
-            model->sync_sleeping   = false;
-            model->delta_last_pos  = godot::Vector3();
-            model->delta_last_rot  = godot::Vector3();
-            model->delta_last_vel  = godot::Vector3();
+            model->sync_sleeping = false;
         }
     }
 
@@ -1383,38 +1350,17 @@ namespace Vital::Manager {
             uint32_t net_id = 0;
             godot::Vector3 pos, rot, vel, scale;
 
-            auto it_model = sync_id_map.end();
-            // Peek net_id to find model before decoding (need delta_last_* from model).
-            if (offset + 4 > end) break;
-            net_id = Engine::ISyncable::read_u32(data, offset);
-            it_model = sync_id_map.find(net_id);
-
-            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model->second : nullptr;
-            const bool own = model && model->get_sync_authority() == my_id;
-            int consumed;
-            if (model && !own) consumed = model->parse_sync_packet_at(data, offset, net_id, pos, rot, vel, scale);
-            else {
-                // Unknown model — most likely still mid-registration: its
-                // _spawn_entity RPC landed this same batch of incoming RPCs, but
-                // poll() hasn't drained sync_pending yet (registration happens once
-                // per frame, not the instant the RPC is handled). Decoding against
-                // a zero baseline reconstructs the true values for a state dump
-                // (always a full packet — see send_full_state_to_peer) and is
-                // best-effort for a live delta. Buffer it instead of discarding it
-                // so poll() can apply it the moment this net_id registers — mirrors
-                // defer_shape_sync/pending_shape_syncs above. Without this, every
-                // entry in a state dump can silently vanish if it beats
-                // registration, leaving the body at whatever transform
-                // _spawn_entity defaulted it to until it happens to move.
-                godot::Vector3 dp, dr, dv, ds = godot::Vector3(1,1,1);
-                consumed = Engine::ISyncable::decode_delta(data, offset, (int)data.size(), net_id, pos, rot, vel, scale, dp, dr, dv, ds);
-                #if defined(VSDK_Client)
-                if (!model && consumed >= 0) defer_transform_sync(net_id, pos, rot, vel, scale);
-                #endif
-            }
+            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, pos, rot, vel, scale);
             if (consumed < 0) break;
             offset += consumed;
 
+            auto it_model = sync_id_map.find(net_id);
+            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model->second : nullptr;
+            const bool own = model && model->get_sync_authority() == my_id;
+            #if defined(VSDK_Client)
+            // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
+            if (!model) defer_transform_sync(net_id, pos, rot, vel, scale);
+            #endif
             if (!model || own) continue;
             model->apply_sync(pos, rot, vel, scale);
         }
@@ -1440,25 +1386,18 @@ namespace Vital::Manager {
         int offset = 12;
         int end    = 12 + (int)payload_bytes;
         while (offset < end) {
-            if (offset + 4 > end) break;
-            uint32_t net_id = Engine::ISyncable::read_u32(frame, offset);
+            uint32_t net_id = 0;
             godot::Vector3 pos, rot, vel, scale;
+            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, pos, rot, vel, scale);
+            if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
             auto it = sync_id_map.find(net_id);
             Engine::ISyncable* model = (it != sync_id_map.end()) ? it->second : nullptr;
 
-            // Only the entity's syncer may touch its real delta baseline. Entries from anyone else (and for unknown entities)
-            // are decoded against a throwaway one just to find where the next entry starts, so they can't skew the owner's deltas
+            // Only the entity's syncer may update it
             const bool authorized = model && model->get_sync_authority() == sender;
             // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
             if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
-            int consumed;
-            if (authorized) consumed = model->parse_sync_packet_at(frame, offset, net_id, pos, rot, vel, scale);
-            else {
-                godot::Vector3 dp, dr, dv, ds = godot::Vector3(1,1,1);
-                consumed = Engine::ISyncable::decode_delta(frame, offset, (int)frame.size(), net_id, pos, rot, vel, scale, dp, dr, dv, ds);
-            }
-            if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
             if (authorized) {
                 model->apply_sync(pos, rot, vel, scale);
@@ -1603,7 +1542,7 @@ namespace Vital::Manager {
         wu32(0, STATE_DUMP_MAGIC);
         // [4..7] will be filled with payload_bytes after encoding.
 
-        // Late-joiners have no delta state, so every component is sent.
+        // Every model goes into the dump.
         //
         // NOTE: peer-authority bodies used to be skipped here on the assumption
         // that the first _sync_client relay from the owning peer would arrive
@@ -1627,7 +1566,7 @@ namespace Vital::Manager {
             // Always zero velocity in state dump — continuous _sync_entities corrects
             // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
             godot::Vector3 vel;
-            int written = Engine::ISyncable::encode_full(buf, cursor, model->get_net_id(), pos, rot, vel, scale);
+            int written = Engine::ISyncable::encode_entry(buf, cursor, model->get_net_id(), pos, rot, vel, scale);
             cursor += written;
         }
         buf.resize(cursor);
@@ -1674,15 +1613,6 @@ namespace Vital::Manager {
 
         // 2. Send _spawn_entity for every existing model so the late-joiner
         //    creates the nodes before the transform state dump arrives.
-        //    (Peer-authority bodies used to get their delta_last_* zeroed here,
-        //    back when they were excluded from the state dump below — see the
-        //    dump's own comment. That only reset the server's *decode* baseline,
-        //    never the real source of truth (the owning peer's *encode*
-        //    baseline), so it couldn't actually fix a stale late-joiner and
-        //    risked corrupting the server's own tracked position if a partial
-        //    delta from the owner arrived before anything forced a full packet.
-        //    wake_all_syncables()/_wake_sync below fix this at the source
-        //    instead, so this no longer needs to touch delta_last_* at all.)
         if (node) {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
             for (auto e : sync_models) {
@@ -2172,23 +2102,6 @@ namespace Vital::Manager {
                     godot::Vector3 vel = std::get<2>(to_apply[i].second);
                     godot::Vector3 scale = std::get<3>(to_apply[i].second);
                     entity->apply_sync(pos, rot, vel, scale);
-                    // apply_sync only moves the node — it never touches
-                    // delta_last_*, which is this client's own decode baseline
-                    // for *future* incoming packets. Without seeding it here,
-                    // it stays at its zero default, and the first live delta
-                    // this body sends after registering will omit any axis
-                    // that hasn't changed since the sender's own baseline —
-                    // decode_delta then falls back to that stale zero for the
-                    // omitted axes instead of the real resting value, visibly
-                    // yanking that axis toward zero until enough subsequent
-                    // touches happen to cover every axis at least once. Seeding
-                    // delta_last_* with the same real values we just applied
-                    // means the very next partial delta decodes correctly for
-                    // every axis, touched or not.
-                    entity->delta_last_pos = pos;
-                    entity->delta_last_rot = rot;
-                    entity->delta_last_vel = vel;
-                    entity->delta_last_scale = scale;
                 }
             }
 
@@ -2354,22 +2267,23 @@ namespace Vital::Manager {
             std::vector<int> everywhere;
             for (int i = 0; i < (int)peers.size(); i++) if (!located[i]) everywhere.push_back(i);
 
-            // 3. Encode each update once and append it to the batch of every peer that needs it
-            constexpr int entry_size = Engine::ISyncable::SYNC_PACKET_MAX;
-            std::vector<std::vector<uint8_t>> batches(peers.size());
+            // 3. Encode each update once and append it to the packets of every peer that needs it
+            std::vector<std::vector<std::vector<uint8_t>>> batches(peers.size());
             std::vector<size_t> added(peers.size(), 0); // last update appended per peer (index + 1), prevents duplicates
             godot::PackedByteArray entry;
-            entry.resize(entry_size);
+            entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
             for (size_t u = 0; u < updates.size(); u++) {
                 const Update& update = updates[u];
-                // A short entry means a non-finite value, which receivers would reject anyway
-                if (Engine::ISyncable::encode_full(entry, 0, update.model->get_net_id(), update.pos, update.rot, update.vel, update.scale) != entry_size) continue;
+                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model->get_net_id(), update.pos, update.rot, update.vel, update.scale);
+                if (entry_size == 0) continue;
                 const uint8_t* bytes = entry.ptr();
                 const int owner = update.model->get_sync_authority();
                 auto append = [&](int i) {
                     if (added[i] == u + 1 || peers[i] == owner) return; // a syncer is never sent its own entity
                     added[i] = u + 1;
-                    batches[i].insert(batches[i].end(), bytes, bytes + entry_size);
+                    auto& packets = batches[i];
+                    if (packets.empty() || (int)packets.back().size() + entry_size > SYNC_PAYLOAD_LIMIT) packets.emplace_back();
+                    packets.back().insert(packets.back().end(), bytes, bytes + entry_size);
                 };
                 for (int i : everywhere) append(i);
                 if (grid.empty()) continue;
@@ -2397,11 +2311,10 @@ namespace Vital::Manager {
                 }
             }
 
-            // 4. Send, split into packets small enough to avoid fragmentation
-            constexpr int packet_bytes = SYNC_ENTRIES_PER_PACKET * entry_size;
+            // 4. Send
             for (int i = 0; i < (int)peers.size(); i++) {
-                for (int from = 0; from < (int)batches[i].size(); from += packet_bytes) {
-                    const int size = std::min(packet_bytes, (int)batches[i].size() - from);
+                for (const auto& payload : batches[i]) {
+                    const int size = (int)payload.size();
                     godot::PackedByteArray packet;
                     packet.resize(8 + size);
                     uint8_t* out = packet.ptrw();
@@ -2409,7 +2322,7 @@ namespace Vital::Manager {
                         out[b]     = (STATE_DUMP_MAGIC >> (8 * b)) & 0xFF;
                         out[4 + b] = (static_cast<uint32_t>(size) >> (8 * b)) & 0xFF;
                     }
-                    memcpy(out + 8, batches[i].data() + from, size);
+                    memcpy(out + 8, payload.data(), size);
                     node->rpc_id(peers[i], "_sync_entities", packet);
                 }
             }
@@ -2417,7 +2330,6 @@ namespace Vital::Manager {
         #else
         {
             int my_id = get_peer_id();
-            constexpr int entry_size = Engine::ISyncable::SYNC_PACKET_MAX;
             // Client batch: [sender u32][VSST magic u32][payload_bytes u32][entries]
             auto wu32 = [&](int off, uint32_t v) {
                 sync_batch_buf[off]   =  v        & 0xFF;
@@ -2466,9 +2378,9 @@ namespace Vital::Manager {
                 model->sync_last_rot   = cur_rot;
                 model->sync_last_scale = cur_scale;
                 model->sync_last_vel   = cur_vel;
-                sync_batch_buf.resize(cursor + entry_size);
-                cursor += Engine::ISyncable::encode_full(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale);
-                if (cursor >= 12 + SYNC_ENTRIES_PER_PACKET * entry_size) flush();
+                sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
+                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale);
+                if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + SYNC_PAYLOAD_LIMIT) flush();
             }
             flush();
         }
