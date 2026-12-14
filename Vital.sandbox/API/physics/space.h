@@ -71,12 +71,12 @@ namespace Vital::Sandbox::API {
             vm -> pop(1);
         }
 
-        static void read_dimension(Machine* vm, int idx, int& out) {
-            vm -> get_table_field("dimension", idx);
+        static void read_world(Machine* vm, const char* key, int idx, int& out) {
+            vm -> get_table_field(key, idx);
             if (vm -> is_number(-1)) {
                 auto value = vm -> get_double(-1);
                 vm -> pop(1);
-                if (!Vital::Engine::Dimension::is_valid(value)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("dimension out of range [0 - {}]", Vital::Engine::Dimension::LIMIT));
+                if (!Vital::Engine::World::is_valid(value)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("{} out of range [0 - {}]", key, Vital::Engine::World::LIMIT));
                 out = (int)value;
             }
             else vm -> pop(1);
@@ -87,7 +87,8 @@ namespace Vital::Sandbox::API {
             if (!vm -> is_table(idx)) return query;
             read_field(vm, "mask", idx, query.mask);
             read_field(vm, "max_results", idx, query.max_results);
-            read_dimension(vm, idx, query.dimension);
+            read_world(vm, "dimension", idx, query.dimension);
+            read_world(vm, "interior", idx, query.interior);
             read_field(vm, "margin", idx, query.margin);
             read_field(vm, "collide_bodies", idx, query.collide_bodies);
             read_field(vm, "collide_areas", idx, query.collide_areas);
@@ -97,10 +98,10 @@ namespace Vital::Sandbox::API {
             return query;
         }
 
-        static godot::PhysicsDirectSpaceState3D* get_space_state(int dimension = 0) {
+        static godot::PhysicsDirectSpaceState3D* get_space_state(int dimension = 0, int interior = 0) {
             auto core = Vital::Engine::Core::get_singleton();
             if (!core || !core -> get_viewport() || !core -> get_viewport() -> get_world_3d().is_valid()) return nullptr;
-            auto space = Vital::Engine::Dimension::find_space(dimension);
+            auto space = Vital::Engine::World::find_space(dimension, interior);
             if (!space.is_valid()) return nullptr;
             return godot::PhysicsServer3D::get_singleton() -> space_get_direct_state(space);
         }
@@ -188,7 +189,7 @@ namespace Vital::Sandbox::API {
                 auto to = vm -> get_vector3(2);
                 auto query = Space::parse_options(vm, 3);
 
-                auto space_state = Space::get_space_state(query.dimension);
+                auto space_state = Space::get_space_state(query.dimension, query.interior);
                 if (!space_state) { vm -> push_value(false); return 1; }
 
                 auto params = godot::PhysicsRayQueryParameters3D::create(from, to, query.mask, query.exclude);
@@ -219,7 +220,7 @@ namespace Vital::Sandbox::API {
                 auto point = vm -> get_vector3(1);
                 auto query = Space::parse_options(vm, 2);
 
-                auto space_state = Space::get_space_state(query.dimension);
+                auto space_state = Space::get_space_state(query.dimension, query.interior);
                 if (!space_state) { vm -> create_table(); return 1; }
 
                 godot::Ref<godot::PhysicsPointQueryParameters3D> params;
@@ -255,7 +256,7 @@ namespace Vital::Sandbox::API {
                 vm -> create_table();
                 if (!shape.is_valid()) return 1;
 
-                auto space_state = Space::get_space_state(query.dimension);
+                auto space_state = Space::get_space_state(query.dimension, query.interior);
                 if (!space_state) return 1;
 
                 godot::Ref<godot::PhysicsShapeQueryParameters3D> params;
@@ -294,7 +295,7 @@ namespace Vital::Sandbox::API {
                 auto query = Space::parse_options(vm, 4);
 
                 if (!shape.is_valid()) { vm -> push_value(false); return 1; }
-                auto space_state = Space::get_space_state(query.dimension);
+                auto space_state = Space::get_space_state(query.dimension, query.interior);
                 if (!space_state) { vm -> push_value(false); return 1; }
 
                 godot::Ref<godot::PhysicsShapeQueryParameters3D> params;
