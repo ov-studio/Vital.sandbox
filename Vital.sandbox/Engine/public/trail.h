@@ -48,6 +48,7 @@ namespace Vital::Engine {
             
             static void _bind_methods() {}
 
+            
             // Utilities //
             void rebuild();
         public:
