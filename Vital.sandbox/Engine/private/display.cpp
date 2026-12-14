@@ -23,6 +23,7 @@
 
 // TODO: Improve
 namespace Vital::Engine {
+    // Helpers //
     godot::Ref<godot::ShaderMaterial> Display::Internal::create_screen_material() {
         godot::Ref<godot::Shader> shader;
         shader.instantiate();
