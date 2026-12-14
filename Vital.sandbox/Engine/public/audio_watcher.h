@@ -40,7 +40,7 @@ namespace Vital::Engine {
             ~Audio_Watcher() override = default;
             
             static void _bind_methods() {
-                godot::ClassDB::bind_method(godot::D_METHOD("_on_finished"), &Audio_Watcher::on_finished);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_finished"), &Audio_Watcher::on_finished);
             }
         public:
             // Hooks //
