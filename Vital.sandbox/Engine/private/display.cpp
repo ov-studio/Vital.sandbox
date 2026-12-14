@@ -23,6 +23,42 @@
 
 // TODO: Improve
 namespace Vital::Engine {
+    godot::Ref<godot::ShaderMaterial> Display::Internal::create_screen_material() {
+        godot::Ref<godot::Shader> shader;
+        shader.instantiate();
+        shader -> set_code(SCREEN_SHADER);
+        godot::Ref<godot::ShaderMaterial> material;
+        material.instantiate();
+        material -> set_shader(shader);
+        return material;
+    }
+
+    void Display::Internal::ensure_last_frame_texture(Display* display) {
+        auto rs = godot::RenderingServer::get_singleton();
+        if (!display -> last_frame_connected) {
+            rs -> connect("frame_post_draw", godot::Callable(display, "on_frame_post_draw"));
+            display -> last_frame_connected = true;
+        }
+        if (!display -> last_frame_texture.is_valid()) display -> last_frame_texture = rs -> texture_2d_placeholder_create();
+        display -> last_frame_idle = 0;
+        display -> last_frame_requested = true;
+    }
+
+    void Display::Internal::free_last_frame(Display* display) {
+        display -> last_frame_ready = false;
+        auto rs = godot::RenderingServer::get_singleton();
+        if (!rs) return;
+
+        rs -> force_sync();
+        if (display -> last_frame_texture.is_valid()) rs -> free_rid(display -> last_frame_texture);
+        auto rd = rs -> get_rendering_device();
+        if (rd && display -> last_frame_rid.is_valid()) rd -> free_rid(display -> last_frame_rid);
+        display -> last_frame_texture = godot::RID();
+        display -> last_frame_rid = godot::RID();
+    }
+}
+
+namespace Vital::Engine {
     // Getters //
     godot::Vector2 Display::get_resolution() {
         return Engine::Core::get_display_server() -> window_get_size();
@@ -31,19 +67,9 @@ namespace Vital::Engine {
     godot::Ref<godot::ViewportTexture> Display::get_texture() {
         return Engine::Core::get_scene_root() -> get_texture();
     }
-    
+
     godot::Ref<godot::ShaderMaterial> Display::get_screen_material() {
-        if (!screen_material.is_valid()) {
-            godot::Ref<godot::Shader> shader;
-            shader.instantiate();
-            shader -> set_code(
-                "shader_type canvas_item;\n"
-                "uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;\n"
-                "void fragment() { COLOR = vec4(texture(screen_tex, UV).rgb, 1.0)*COLOR; }\n"
-            );
-            screen_material.instantiate();
-            screen_material -> set_shader(shader);
-        }
+        if (!screen_material.is_valid()) screen_material = Internal::create_screen_material();
         return screen_material;
     }
 
@@ -51,49 +77,54 @@ namespace Vital::Engine {
         return Engine::Core::get_scene_root() -> get_mesh_lod_threshold();
     }
 
-
-    // Last frame //
-    void Display::ensure_last_frame_texture() {
-        auto rs = godot::RenderingServer::get_singleton();
-        if (!last_frame_connected) {
-            rs -> connect("frame_post_draw", godot::Callable(this, "_on_frame_post_draw"));
-            last_frame_connected = true;
-        }
-        if (!last_frame_texture.is_valid()) last_frame_texture = rs -> texture_2d_placeholder_create();
-        last_frame_idle = 0;
-        last_frame_requested = true;
-    }
-
     // Empty until a copy exists. Copies only happen on frames where this was requested.
     godot::RID Display::get_last_frame_texture() {
-        ensure_last_frame_texture();
+        Internal::ensure_last_frame_texture(this);
         return last_frame_ready ? last_frame_texture : godot::RID();
     }
 
+
+    // Setters //
+    void Display::set_lod_threshold(float threshold) {
+        Engine::Core::get_scene_root() -> set_mesh_lod_threshold(std::max(0.0f, threshold));
+    }
+
+
+    // Misc //
     godot::RID Display::pin_last_frame_texture() {
-        ensure_last_frame_texture();
+        Internal::ensure_last_frame_texture(this);
         last_frame_pinned = true;
         return last_frame_texture;
     }
 
-    void Display::_on_frame_post_draw() {
+    void Display::screenshot(const std::string& base, const std::string& path) {
+        auto target = Tool::to_godot_string(fmt::format("{}/{}", base, path));
+        auto image = get_texture() -> get_image();
+        godot::DirAccess::make_dir_recursive_absolute(target.get_base_dir());
+        if (!image.is_valid()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to capture screenshot");
+        if (image -> save_png(target) != godot::OK) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to save screenshot");
+    }
+
+
+    // Events //
+    void Display::on_frame_post_draw() {
         if (last_frame_requested.exchange(false) || last_frame_pinned) {
             last_frame_idle = 0;
             viewport_rid = Engine::Core::get_scene_root() -> get_viewport_rid();
             copy_target = last_frame_texture;
-            godot::RenderingServer::get_singleton() -> call_on_render_thread(godot::Callable(this, "_copy_last_frame"));
+            godot::RenderingServer::get_singleton() -> call_on_render_thread(godot::Callable(this, "on_frame_copy"));
             return;
         }
         last_frame_ready = false;
-        if (!last_frame_texture.is_valid() || ++last_frame_idle < LAST_FRAME_IDLE_LIMIT) return;
+        if (!last_frame_texture.is_valid() || ++last_frame_idle < Internal::LAST_FRAME_IDLE_LIMIT) return;
 
         godot::RID texture = last_frame_texture;
         last_frame_texture = godot::RID();
         last_frame_idle = 0;
-        godot::RenderingServer::get_singleton() -> call_on_render_thread(godot::Callable(this, "_release_last_frame").bind(texture));
+        godot::RenderingServer::get_singleton() -> call_on_render_thread(godot::Callable(this, "on_frame_release").bind(texture));
     }
 
-    void Display::_copy_last_frame() {
+    void Display::on_frame_copy() {
         auto rs = godot::RenderingServer::get_singleton();
         auto rd = rs -> get_rendering_device();
         if (!rd || !copy_target.is_valid()) return;
@@ -128,42 +159,13 @@ namespace Vital::Engine {
         last_frame_ready = true;
     }
 
-    void Display::_release_last_frame(godot::RID texture) {
+    void Display::on_frame_release(godot::RID texture) {
         auto rs = godot::RenderingServer::get_singleton();
         if (texture.is_valid()) rs -> free_rid(texture);
         auto rd = rs -> get_rendering_device();
         if (rd && last_frame_rid.is_valid()) rd -> free_rid(last_frame_rid);
         last_frame_rid = godot::RID();
         last_frame_size = godot::Vector2i();
-    }
-
-    void Display::free_last_frame() {
-        last_frame_ready = false;
-        auto rs = godot::RenderingServer::get_singleton();
-        if (!rs) return;
-        
-        rs -> force_sync();
-        if (last_frame_texture.is_valid()) rs -> free_rid(last_frame_texture);
-        auto rd = rs -> get_rendering_device();
-        if (rd && last_frame_rid.is_valid()) rd -> free_rid(last_frame_rid);
-        last_frame_texture = godot::RID();
-        last_frame_rid = godot::RID();
-    }
-
-
-    // Setters //
-    void Display::set_lod_threshold(float threshold) {
-        Engine::Core::get_scene_root() -> set_mesh_lod_threshold(std::max(0.0f, threshold));
-    }
-    
-
-    // Misc //
-    void Display::screenshot(const std::string& base, const std::string& path) {
-        auto target = Tool::to_godot_string(fmt::format("{}/{}", base, path));
-        auto image = get_texture() -> get_image();
-        godot::DirAccess::make_dir_recursive_absolute(target.get_base_dir());
-        if (!image.is_valid()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to capture screenshot");
-        if (image -> save_png(target) != godot::OK) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to save screenshot");
     }
 }
 #endif
