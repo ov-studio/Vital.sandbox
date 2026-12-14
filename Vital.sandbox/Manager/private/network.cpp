@@ -18,7 +18,7 @@
 #include <Vital.sandbox/Manager/public/asset.h>
 #include <Vital.sandbox/Manager/public/kit.h>
 #include <Vital.sandbox/Engine/public/syncable.h>
-#include <Vital.sandbox/Engine/public/dimension.h>
+#include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Engine/public/model.h>
 #include <Vital.sandbox/Engine/public/collision_shape.h>
 #include <Vital.sandbox/Engine/public/vehicle_wheel.h>
@@ -770,7 +770,26 @@ namespace Vital::Manager {
             }
             if (found) {
                 auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-                if (dim_node) Engine::Dimension::assign(dim_node, dimension);
+                if (dim_node) Engine::World::assign_dimension(dim_node, dimension);
+            }
+        }
+
+        // 4c. Interior (_sync_interior that arrived before this entity registered), same rules as 4b.
+        {
+            int interior = 0;
+            bool found = false;
+            {
+                std::lock_guard<std::mutex> lock(pending_dimension_mutex);
+                auto it = pending_interior_syncs.find(nid);
+                if (it != pending_interior_syncs.end()) {
+                    interior = it->second;
+                    pending_interior_syncs.erase(it);
+                    found = true;
+                }
+            }
+            if (found) {
+                auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
+                if (dim_node) Engine::World::assign_interior(dim_node, interior);
             }
         }
 
@@ -970,6 +989,7 @@ namespace Vital::Manager {
         {
             std::lock_guard<std::mutex> lock(pending_dimension_mutex);
             pending_dimension_syncs.clear();
+            pending_interior_syncs.clear();
         }
         {
             std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
@@ -1051,6 +1071,7 @@ namespace Vital::Manager {
         {
             std::lock_guard<std::mutex> lock(pending_dimension_mutex);
             pending_dimension_syncs.erase(nid);
+            pending_interior_syncs.erase(nid);
         }
         {
             std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
@@ -1157,6 +1178,11 @@ namespace Vital::Manager {
     void Network::defer_dimension_sync(uint32_t net_id, int dimension) {
         std::lock_guard<std::mutex> lock(pending_dimension_mutex);
         pending_dimension_syncs[net_id] = dimension;
+    }
+
+    void Network::defer_interior_sync(uint32_t net_id, int interior) {
+        std::lock_guard<std::mutex> lock(pending_dimension_mutex);
+        pending_interior_syncs[net_id] = interior;
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
@@ -1877,16 +1903,16 @@ namespace Vital::Manager {
             }
         }
 
-        // 2.6b. Replay explicit dimensions so late-joiners see the same dimension
+        // 2.6b. Replay explicit dimensions and interiors so late-joiners see the same world
         //       state. Parents first: the client's set clears descendants' overrides.
-        //       Entities without their own override inherit, so nothing to send.
+        //       Entities without their own override on an axis inherit it, so nothing to send.
         if (node) {
             std::vector<std::pair<int, Engine::ISyncable*>> entries;
             {
                 std::lock_guard<std::mutex> lock(sync_models_mutex);
                 for (auto e : sync_models) {
                     auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                    if (!Engine::Dimension::has(dim_node)) continue;
+                    if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
                     int depth = 0;
                     for (auto it = dim_node->get_parent(); it; it = it->get_parent()) depth++;
                     entries.emplace_back(depth, e);
@@ -1895,7 +1921,8 @@ namespace Vital::Manager {
             std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
             for (const auto& [depth, e] : entries) {
                 auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                node->rpc_id(id, "_sync_dimension", (int)e->get_net_id(), Engine::Dimension::get(dim_node));
+                if (Engine::World::has_dimension(dim_node)) node->rpc_id(id, "_sync_dimension", (int)e->get_net_id(), Engine::World::get_dimension(dim_node));
+                if (Engine::World::has_interior(dim_node)) node->rpc_id(id, "_sync_interior", (int)e->get_net_id(), Engine::World::get_interior(dim_node));
             }
         }
 

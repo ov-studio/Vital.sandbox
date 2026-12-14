@@ -53,6 +53,7 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_blendshape", "net_id", "component", "blend_shape", "value"), &Network::_sync_blendshape);
                 godot::ClassDB::bind_method(godot::D_METHOD("_force_transform", "net_id", "pos", "rot", "scale"), &Network::_force_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_dimension", "net_id", "dimension"), &Network::_sync_dimension);
+                godot::ClassDB::bind_method(godot::D_METHOD("_sync_interior", "net_id", "interior"), &Network::_sync_interior);
                 godot::ClassDB::bind_method(godot::D_METHOD("_on_auth", "id", "data"), &Network::_on_auth);
                 godot::ClassDB::bind_method(godot::D_METHOD("_on_peer_authentication_failed", "id"), &Network::_on_peer_authentication_failed);
                 #if defined(VSDK_Client)
@@ -104,6 +105,8 @@ namespace Vital::Engine {
             void _sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value);
             void _force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
             void _sync_dimension(int net_id, int dimension);
+            void _sync_interior(int net_id, int interior);
+            void sync_world(int net_id, int value, bool interior);
             // Authentication (SceneMultiplayer auth_callback) - peers are only admitted after the server accepts them //
             std::function<void(int, const godot::PackedByteArray&)> on_auth;
             std::function<void(int)> on_peer_authentication_failed;
