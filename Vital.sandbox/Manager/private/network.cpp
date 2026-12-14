@@ -1233,6 +1233,10 @@ namespace Vital::Manager {
     //     State      //
     //----------------//
 
+    Engine::ISyncable::Config& Network::get_sync_config() { 
+        return Engine::ISyncable::sync_config; 
+    }
+
     bool Network::is_connected() const {
         return peer.is_valid() && peer->get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTED;
     }
@@ -2094,10 +2098,6 @@ namespace Vital::Manager {
 
     const Config::Server& Network::get_server_config() const { 
         return *server_config; 
-    }
-
-    Engine::ISyncable::Config& Network::get_sync_config() { 
-        return Engine::ISyncable::sync_config; 
     }
 
     std::string Network::get_server_ip() const { 
