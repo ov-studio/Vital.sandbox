@@ -34,7 +34,7 @@ namespace Vital::Engine {
         auto watcher = memnew(Audio_Watcher);
         watcher -> playing_resolver = std::move(playing_resolver);
         watcher -> set_process(true);
-        player -> connect("finished", godot::Callable(watcher, "_on_finished"));
+        player -> connect("finished", godot::Callable(watcher, "on_finished"));
         player -> add_child(watcher);
         return watcher;
     }
