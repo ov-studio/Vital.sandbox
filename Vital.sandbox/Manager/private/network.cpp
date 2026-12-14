@@ -39,6 +39,7 @@ namespace Vital::Manager {
     static constexpr int SYNC_ENTRIES_PER_PACKET = 22;     // 22 full entries stay under a ~1200 byte payload
     static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;   // idle entities are resent this often, in case the last update was lost
     static constexpr float SYNC_STALE_UPLOAD = 0.25f;      // a syncer silent for this long is treated as stopped
+    static constexpr int SYNC_FAR_IDLE_PERIODS = 5;        // unmoved entities are resent to out of range peers every this many refreshes
 
     // Advances an entity's keepalive timer, true when it is due. The leftover is kept so entities stay spread across ticks
     static bool _sync_refresh_due(float& timer, float delta) {
@@ -2277,6 +2278,7 @@ namespace Vital::Manager {
             for (auto model : snapshot) {
                 if (!model->is_sync_active()) continue;
                 const bool refresh = _sync_refresh_due(model->sync_refresh, step);
+                if (refresh && (++model->sync_far_age >= SYNC_FAR_IDLE_PERIODS || model->get_sync_position() != model->sync_far_pos)) model->sync_far_due = true;
 
                 // Client-synced: relay what the syncer uploaded
                 if (model->get_sync_authority() != 1) {
@@ -2371,6 +2373,13 @@ namespace Vital::Manager {
                 };
                 for (int i : everywhere) append(i);
                 if (grid.empty()) continue;
+                if (update.model->sync_far_due) {
+                    update.model->sync_far_due = false;
+                    update.model->sync_far_age = 0;
+                    update.model->sync_far_pos = update.model->get_sync_position();
+                    for (int i = 0; i < (int)peers.size(); i++) append(i);
+                    continue;
+                }
 
                 auto body = update.model->get_sync_node();
                 if (!body) continue;
