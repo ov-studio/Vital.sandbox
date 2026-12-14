@@ -85,7 +85,6 @@ namespace Vital::Engine {
             void reveal_window_frame();
             void update_window_frame();
             static void free_environment();
-            static void reset_environment();
             #endif
             void execute(std::function<void()> exec);
             void enqueue(std::function<void()> exec);
