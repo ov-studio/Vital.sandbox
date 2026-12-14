@@ -78,7 +78,6 @@ namespace Vital::Engine {
         return Engine::Core::get_scene_root() -> get_mesh_lod_threshold();
     }
 
-    // Empty until a copy exists. Copies only happen on frames where this was requested.
     godot::RID Display::get_last_frame_texture() {
         Internal::ensure_last_frame_texture(this);
         return last_frame_ready ? last_frame_texture : godot::RID();
