@@ -135,12 +135,12 @@ namespace Vital::Engine {
     std::string Console::Internal::fetch_info() {
         auto nm = Manager::Network::get_singleton();
         auto rm = Manager::Resource::get_singleton();
-        const auto& cfg = nm -> get_server_config();
+        const auto& server_config = nm -> get_server_config();
         std::ostringstream oss;
         auto append_ratio = [&](const std::string& label, auto current, auto max) { oss << fmt::format("> {} — `{}/{}`\n", label, current, max); };
-        oss << cfg.fetch_info();
+        oss << server_config.fetch_info();
         oss << "• Stats:\n";
-        append_ratio("Players", nm -> get_peer_count(), cfg.get_max_peers());
+        append_ratio("Players", nm -> get_peer_count(), server_config.get_max_peers());
         append_ratio("Resources", rm -> get_resource_count(Manager::Resource::State::Running), rm -> get_resource_count(Manager::Resource::State::Loaded));
         return oss.str();
     }
