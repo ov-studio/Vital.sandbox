@@ -163,7 +163,7 @@ namespace Vital::Engine {
         auto image = get_texture() -> get_image();
         godot::DirAccess::make_dir_recursive_absolute(target.get_base_dir());
         if (!image.is_valid()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to capture screenshot");
-        if (image -> save_png(target) != godot::OK) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("failed to save screenshot"));
+        if (image -> save_png(target) != godot::OK) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to save screenshot");
     }
 }
 #endif
