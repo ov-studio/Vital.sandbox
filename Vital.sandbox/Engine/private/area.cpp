@@ -25,14 +25,14 @@ namespace Vital::Engine {
     Area* Area::create() {
         auto body = memnew(Area);
         Engine::Core::get_singleton() -> add_child(body);
-        body -> connect("body_entered",      godot::Callable(body, "_on_body_entered"));
-        body -> connect("body_exited",       godot::Callable(body, "_on_body_exited"));
-        body -> connect("area_entered",      godot::Callable(body, "_on_area_entered"));
-        body -> connect("area_exited",       godot::Callable(body, "_on_area_exited"));
-        body -> connect("body_shape_entered", godot::Callable(body, "_on_body_shape_entered"));
-        body -> connect("body_shape_exited",  godot::Callable(body, "_on_body_shape_exited"));
-        body -> connect("area_shape_entered", godot::Callable(body, "_on_area_shape_entered"));
-        body -> connect("area_shape_exited",  godot::Callable(body, "_on_area_shape_exited"));
+        body -> connect("body_entered",      godot::Callable(body, "on_body_entered"));
+        body -> connect("body_exited",       godot::Callable(body, "on_body_exited"));
+        body -> connect("area_entered",      godot::Callable(body, "on_area_entered"));
+        body -> connect("area_exited",       godot::Callable(body, "on_area_exited"));
+        body -> connect("body_shape_entered", godot::Callable(body, "on_body_shape_entered"));
+        body -> connect("body_shape_exited",  godot::Callable(body, "on_body_shape_exited"));
+        body -> connect("area_shape_entered", godot::Callable(body, "on_area_shape_entered"));
+        body -> connect("area_shape_exited",  godot::Callable(body, "on_area_shape_exited"));
         return body;
     }
 
