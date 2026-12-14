@@ -241,10 +241,10 @@ namespace Vital::Manager {
         });
 
         http_server.get("/info", [this](const httplib::Request&, httplib::Response& res) {
-            const auto& cfg = Manager::Network::get_singleton() -> get_server_config();
+            const auto& server_config = Manager::Network::get_singleton() -> get_server_config();
             rapidjson::Document document;
             document.SetObject();
-            cfg.write_public_info(document, document.GetAllocator());
+            server_config.write_public_info(document, document.GetAllocator());
             document.AddMember("players", rapidjson::Value(Manager::Network::get_singleton() -> get_admitted_count()), document.GetAllocator());
             rapidjson::StringBuffer buffer;
             rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
