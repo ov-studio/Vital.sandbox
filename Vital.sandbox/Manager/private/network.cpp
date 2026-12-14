@@ -27,7 +27,6 @@
 #include <Vital.sandbox/Tool/http.h>
 #include <Vital.sandbox/Tool/inspect.h>
 #include <Vital.sandbox/Tool/localserver.h>
-#include <godot_cpp/classes/project_settings.hpp>
 
 
 //////////////////////////////
