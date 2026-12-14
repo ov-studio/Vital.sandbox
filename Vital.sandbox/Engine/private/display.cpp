@@ -21,7 +21,6 @@
 // Vital: Engine: Display //
 /////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     godot::Ref<godot::ShaderMaterial> Display::Internal::create_screen_material() {
