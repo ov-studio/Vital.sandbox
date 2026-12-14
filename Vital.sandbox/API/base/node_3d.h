@@ -45,9 +45,12 @@ namespace Vital::Sandbox::API {
             if (!core || !node) return;
             core -> execute_when_ready(node, target, [](godot::Node3D* n, godot::Node* t) {
                 if (n -> get_parent() == t) return;
-                auto previous = Vital::Engine::Dimension::get(n);
+                auto previous_dimension = Vital::Engine::World::get_dimension(n);
+                auto previous_interior = Vital::Engine::World::get_interior(n);
                 n -> reparent(t, true);
-                Vital::Engine::Dimension::set(n, t == Vital::Engine::Core::get_singleton() ? previous : Vital::Engine::Dimension::INHERIT);
+                auto to_core = t == Vital::Engine::Core::get_singleton();
+                Vital::Engine::World::set_dimension(n, to_core ? previous_dimension : Vital::Engine::World::INHERIT);
+                Vital::Engine::World::set_interior(n, to_core ? previous_interior : Vital::Engine::World::INHERIT);
             });
         }
 
