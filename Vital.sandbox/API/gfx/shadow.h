@@ -14,7 +14,6 @@
 
 #pragma once
 #if defined(VSDK_Client)
-#include <godot_cpp/classes/project_settings.hpp>
 #include <Vital.sandbox/Manager/public/sandbox.h>
 
 
