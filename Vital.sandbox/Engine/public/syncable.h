@@ -169,6 +169,7 @@ namespace Vital::Engine {
             virtual void on_sync_process(double delta);
             virtual void reset_sync_state();
             void sync_dimension(int dimension);
+            void sync_interior(int interior);
             #if !defined(VSDK_Client)
             void force_transform_broadcast();
             void flush_pending_force_transform();
