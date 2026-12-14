@@ -122,6 +122,10 @@ namespace Vital::Engine {
             bool sync_registered = false;
             bool sync_sleeping = false;
             float sync_accum = 0.0f;
+            float sync_refresh = 0.0f;
+            float sync_idle = 0.0f;
+            bool sync_dirty = false;
+            bool sync_received = false;
             int snap_head = 0;
             int snap_count = 0;
             float snap_clock = 0.0f;
@@ -208,6 +212,7 @@ namespace Vital::Engine {
             static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
             static int encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
             static int decode_delta(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale);
+            static int encode_full(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
             int parse_sync_packet_at(const godot::PackedByteArray& buffer, int offset, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
     };
 
