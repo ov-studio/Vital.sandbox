@@ -337,6 +337,8 @@ namespace Vital::Engine {
         jitter_idx = 0;
         jitter_count = 0;
         adaptive_delay = BUFFER_DELAY;
+        sync_dirty = false;
+        sync_received = false;
         for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
     }
 
@@ -381,8 +383,7 @@ namespace Vital::Engine {
         sync_sleeping = false;
         sync_accum = 0.0f;
         buf.resize(8 + SYNC_PACKET_MAX);
-        godot::Vector3 enc_pos{}, enc_rot{}, enc_vel{}, enc_scale{};
-        int written = encode_delta(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale, enc_pos, enc_rot, enc_vel, enc_scale);
+        int written = encode_full(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale);
         if (written <= 0) return;
         
         buf.resize(8 + written);
@@ -471,6 +472,12 @@ namespace Vital::Engine {
 
     // Misc //
     int ISyncable::encode_delta(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale, godot::Vector3& last_pos, godot::Vector3& last_rot, godot::Vector3& last_vel, godot::Vector3& last_scale) {
+        return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
+    }
+
+    int ISyncable::encode_full(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
+        const godot::Vector3 none(INFINITY, INFINITY, INFINITY);
+        godot::Vector3 last_pos = none, last_rot = none, last_vel = none, last_scale = none;
         return Internal::encode_delta(buffer, offset, id, pos, rot, vel, scale, last_pos, last_rot, last_vel, last_scale);
     }
 
