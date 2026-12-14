@@ -338,11 +338,11 @@ namespace Vital::Manager {
         // just re-sends stale data. Clamp and warn if the owner set it higher.
         int effective_sync_rate = std::min(config.get_sync_rate(), physics_rate);
         nm -> sync_interval                               = 1.0f / static_cast<float>(effective_sync_rate);
-        auto& sync = nm -> get_sync_config();
-        sync.rate             = effective_sync_rate;
-        sync.buffer_delay_max = config.get_sync_buffer_delay_max();
-        sync.jitter_margin    = config.get_sync_jitter_margin();
-        sync.snap_threshold   = config.get_sync_snap_threshold();
+        auto& sync_config = nm -> get_sync_config();
+        sync_config.rate             = effective_sync_rate;
+        sync_config.buffer_delay_max = config.get_sync_buffer_delay_max();
+        sync_config.jitter_margin    = config.get_sync_jitter_margin();
+        sync_config.snap_threshold   = config.get_sync_snap_threshold();
         if (effective_sync_rate < config.get_sync_rate()) {
             nm -> log("warn", fmt::format(
                 "network.sync_rate ({} Hz) exceeds network.physics_tick_rate ({} Hz) in config.yaml — "
@@ -1201,12 +1201,12 @@ namespace Vital::Manager {
     void Network::apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold) {
         if (rate < 1) rate = 1;
         if (rate > 128) rate = 128;
-        auto& sync = get_sync_config();
-        sync.rate             = rate;
-        sync_interval         = 1.0f / static_cast<float>(rate);
-        sync.buffer_delay_max = buffer_delay_max;
-        sync.jitter_margin    = jitter_margin;
-        sync.snap_threshold   = snap_threshold;
+        auto& sync_config = get_sync_config();
+        sync_config.rate             = rate;
+        sync_interval                = 1.0f / static_cast<float>(rate);
+        sync_config.buffer_delay_max = buffer_delay_max;
+        sync_config.jitter_margin    = jitter_margin;
+        sync_config.snap_threshold   = snap_threshold;
 
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         for (auto m : sync_models) m->interp_step = sync_interval;
@@ -1557,7 +1557,7 @@ namespace Vital::Manager {
 
     #else
     void Network::host(Config::Server& config) {
-        Engine::Core::get_singleton() -> execute([cfg = &config]() { Internal::host(*cfg); });
+        Engine::Core::get_singleton() -> execute([config = &config]() { Internal::host(*config); });
     }
 
     void Network::close() {
