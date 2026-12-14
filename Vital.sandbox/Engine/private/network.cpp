@@ -14,7 +14,7 @@
 
 #pragma once
 #include <Vital.sandbox/Engine/public/network.h>
-#include <Vital.sandbox/Engine/public/dimension.h>
+#include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Engine/public/model.h>
 #include <Vital.sandbox/Engine/public/rigid_body.h>
 #include <Vital.sandbox/Engine/public/static_body.h>
@@ -55,6 +55,7 @@ namespace Vital::Engine {
         rpc_config("_sync_anim_layer", reliable);
         rpc_config("_sync_anim_layer_filter", reliable);
         rpc_config("_sync_dimension", reliable);
+        rpc_config("_sync_interior", reliable);
         rpc_config("_sync_component_transform", reliable);
         rpc_config("_sync_blendshape", reliable);
 
