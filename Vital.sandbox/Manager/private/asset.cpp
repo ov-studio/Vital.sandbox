@@ -157,13 +157,6 @@ namespace Vital::Manager {
         log("sbox", report);
     }
 
-    void Asset::unregister_asset(const std::string& path) {
-        std::unique_lock lock(registered_assets_mutex);
-        auto it = registered_assets.find(path);
-        if (it == registered_assets.end()) return;
-        registered_assets.erase(it);
-    }
-
     void Asset::unregister_group(const std::string& group) {
         int count = 0;
         {
