@@ -176,11 +176,6 @@ namespace Vital::Engine {
         environment = nullptr;
         Tool::Event::emit("environment:free");
     }
-
-    void Core::reset_environment() {
-        free_environment();
-        get_environment();
-    }
     #endif
 
     void Core::execute(std::function<void()> exec) {
