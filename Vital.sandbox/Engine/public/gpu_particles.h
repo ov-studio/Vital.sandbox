@@ -70,7 +70,7 @@ namespace Vital::Engine {
             ~GPU_Particles() override = default;
             
             static void _bind_methods() {
-                godot::ClassDB::bind_method(godot::D_METHOD("_on_finished"), &GPU_Particles::on_finished);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_finished"), &GPU_Particles::on_finished);
             }
         public:
             // Hooks //
