@@ -189,7 +189,7 @@ namespace Vital::Engine {
         particles -> set_process(true);
 
         // Godot's own "finished" signal: only emitted by one-shot emitters, once every particle is gone
-        particles -> connect("finished", godot::Callable(particles, "_on_finished"));
+        particles -> connect("finished", godot::Callable(particles, "on_finished"));
 
         Engine::Core::get_singleton() -> add_child(particles);
         return particles;
