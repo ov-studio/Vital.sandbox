@@ -94,7 +94,6 @@ namespace Vital::Manager {
             // Registration //
             void register_asset(const std::string& path, const std::string& group = "", bool silenced = false);
             void register_assets(const std::vector<std::string>& paths, const std::string& group = "");
-            void unregister_asset(const std::string& path);
             void unregister_group(const std::string& group);
             void broadcast_manifest(int peer_id = -1, bool deferred = false);
 
