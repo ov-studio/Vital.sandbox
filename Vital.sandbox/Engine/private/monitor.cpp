@@ -24,8 +24,8 @@
 /////////////////////////////
 
 namespace Vital::Engine {
-    // Managers //
-    godot::Variant Monitor::dispatch(const godot::String& key) {
+    // Events //
+    godot::Variant Monitor::on_dispatch(const godot::String& key) {
         auto std_key = Tool::to_std_string(key);
         auto it = Sandbox::API::Monitor::buffer.find(std_key);
         if (it == Sandbox::API::Monitor::buffer.end()) return 0;
