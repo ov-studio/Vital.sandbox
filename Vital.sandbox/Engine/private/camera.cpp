@@ -15,7 +15,7 @@
 #pragma once
 #if defined(VSDK_Client)
 #include <Vital.sandbox/Engine/public/camera.h>
-#include <Vital.sandbox/Engine/public/dimension.h>
+#include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Engine/public/mainmenu.h>
 
 
@@ -83,7 +83,7 @@ namespace Vital::Engine {
             auto active = get_active();
             if (active) active -> clear_current(false);
         }
-        Engine::Dimension::refresh();
+        Engine::World::refresh();
     }
 
     void Camera::set_logical_far(float z_far) {
