@@ -862,8 +862,8 @@ namespace Vital::Manager {
     
             Engine::Core::get_singleton() -> enqueue([]() {
                 auto rm = Manager::Resource::get_singleton();
-                const auto& cfg = Manager::Network::get_singleton() -> get_server_config();
-                const std::vector<std::string> bootstrap = cfg.get_bootstrap();
+                const auto& server_config = Manager::Network::get_singleton() -> get_server_config();
+                const std::vector<std::string> bootstrap = server_config.get_bootstrap();
                 if (bootstrap.empty()) return;
                 rm -> log("sbox", fmt::format("bootstrapping {} resource(s)...", bootstrap.size()));
                 
