@@ -27,7 +27,7 @@ namespace Vital::Engine {
         pool.free_all();
         if (camera) {
             auto rs = godot::RenderingServer::get_singleton();
-            auto callable = godot::Callable(this, "_on_frame_pre_draw");
+            auto callable = godot::Callable(this, "on_frame_pre_draw");
             if (rs && rs -> is_connected("frame_pre_draw", callable)) rs -> disconnect("frame_pre_draw", callable);
         }
         if (layer_bit >= 0) {
@@ -45,31 +45,6 @@ namespace Vital::Engine {
     void Rendertarget::_process(double delta) { 
         pool.end_frame(delta); 
         instant = false; 
-    }
-
-    void Rendertarget::_on_frame_pre_draw() {
-        if (!camera || !camera -> is_inside_tree()) return;
-        auto* source = Engine::Core::get_scene_root() -> get_camera_3d();
-        if (!source) return;
-
-        camera -> set_global_transform(source -> get_global_transform());
-        switch (source -> get_projection()) {
-            case godot::Camera3D::PROJECTION_ORTHOGONAL: {
-                camera -> set_orthogonal(source -> get_size(), source -> get_near(), source -> get_far());
-                break;
-            }
-            case godot::Camera3D::PROJECTION_FRUSTUM: {
-                camera -> set_frustum(source -> get_size(), source -> get_frustum_offset(), source -> get_near(), source -> get_far());
-                break;
-            }
-            default: {
-                camera -> set_perspective(source -> get_fov(), source -> get_near(), source -> get_far());
-                break;
-            }
-        }
-        camera -> set_keep_aspect_mode(source -> get_keep_aspect_mode());
-        camera -> set_h_offset(source -> get_h_offset());
-        camera -> set_v_offset(source -> get_v_offset());
     }
 
     
@@ -132,7 +107,7 @@ namespace Vital::Engine {
         camera -> set_attributes(attributes);
         viewport -> add_child(camera);
         camera -> make_current();
-        godot::RenderingServer::get_singleton() -> connect("frame_pre_draw", godot::Callable(this, "_on_frame_pre_draw"));
+        godot::RenderingServer::get_singleton() -> connect("frame_pre_draw", godot::Callable(this, "on_frame_pre_draw"));
     }
 
 
@@ -177,6 +152,33 @@ namespace Vital::Engine {
         active = rendertarget;
         if (!rendertarget) return;
         rendertarget -> clear(clear, instant);
+    }
+
+
+    // Events //
+    void Rendertarget::on_frame_pre_draw() {
+        if (!camera || !camera -> is_inside_tree()) return;
+        auto* source = Engine::Core::get_scene_root() -> get_camera_3d();
+        if (!source) return;
+
+        camera -> set_global_transform(source -> get_global_transform());
+        switch (source -> get_projection()) {
+            case godot::Camera3D::PROJECTION_ORTHOGONAL: {
+                camera -> set_orthogonal(source -> get_size(), source -> get_near(), source -> get_far());
+                break;
+            }
+            case godot::Camera3D::PROJECTION_FRUSTUM: {
+                camera -> set_frustum(source -> get_size(), source -> get_frustum_offset(), source -> get_near(), source -> get_far());
+                break;
+            }
+            default: {
+                camera -> set_perspective(source -> get_fov(), source -> get_near(), source -> get_far());
+                break;
+            }
+        }
+        camera -> set_keep_aspect_mode(source -> get_keep_aspect_mode());
+        camera -> set_h_offset(source -> get_h_offset());
+        camera -> set_v_offset(source -> get_v_offset());
     }
 }
 #endif
