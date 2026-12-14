@@ -110,7 +110,7 @@ namespace Vital::Sandbox::API {
             });
 
             vm_module::bind_method<Instance>(vm, "get_volume", [](auto vm, auto self, auto& id) -> int {
-                vm -> push_value(Vital::Engine::Dimension::get_player_volume(self -> audio -> get_player()));
+                vm -> push_value(Vital::Engine::World::get_player_volume(self -> audio -> get_player()));
                 return 1;
             });
 
@@ -159,7 +159,7 @@ namespace Vital::Sandbox::API {
                     .require(2, &Machine::is_number);
 
                 auto value = vm -> get_float(2);
-                Vital::Engine::Dimension::set_player_volume(self -> audio -> get_player(), value);
+                Vital::Engine::World::set_player_volume(self -> audio -> get_player(), value);
                 vm -> push_value(true);
                 return 1;
             });
