@@ -240,15 +240,32 @@ namespace Vital::Sandbox::API {
                 API::Syncable::bind_method<Instance>(vm, "set_dimension", [](auto vm, auto self, auto& id) -> int {
                     vm_args(vm, id, "(dimension)", true)
                         .require(2, &Machine::is_number)
-                        .validate(2, [](Machine* vm, int idx) { return Vital::Engine::Dimension::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::Dimension::LIMIT));
+                        .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
 
                     auto node = self -> get_node();
                     auto dimension = vm -> get_int(2);
-                    if constexpr (node_type == Type::Camera) Vital::Engine::Dimension::set_camera_dimension(node, dimension);
+                    if constexpr (node_type == Type::Camera) Vital::Engine::World::set_camera_dimension(node, dimension);
                     else {
-                        if (Vital::Engine::Dimension::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "cannot set the dimension of an attached entity, it follows its parent");
-                        Vital::Engine::Dimension::set(node, dimension);
+                        if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "cannot set the dimension of an attached entity, it follows its parent");
+                        Vital::Engine::World::set_dimension(node, dimension);
                         if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) syncable -> sync_dimension(dimension);
+                    }
+                    vm -> push_value(true);
+                    return 1;
+                });
+
+                API::Syncable::bind_method<Instance>(vm, "set_interior", [](auto vm, auto self, auto& id) -> int {
+                    vm_args(vm, id, "(interior)", true)
+                        .require(2, &Machine::is_number)
+                        .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
+
+                    auto node = self -> get_node();
+                    auto interior = vm -> get_int(2);
+                    if constexpr (node_type == Type::Camera) Vital::Engine::World::set_camera_interior(node, interior);
+                    else {
+                        if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "cannot set the interior of an attached entity, it follows its parent");
+                        Vital::Engine::World::set_interior(node, interior);
+                        if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) syncable -> sync_interior(interior);
                     }
                     vm -> push_value(true);
                     return 1;
@@ -260,7 +277,7 @@ namespace Vital::Sandbox::API {
                         .require(2, &Machine::is_bool);
 
                     auto visible = vm -> get_bool(2);
-                    Vital::Engine::Dimension::set_node_visible(self -> get_node(), visible);
+                    Vital::Engine::World::set_node_visible(self -> get_node(), visible);
                     vm -> push_value(true);
                     return 1;
                 });
