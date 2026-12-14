@@ -15,16 +15,6 @@
 #pragma once
 #if defined(VSDK_Client)
 #include <Vital.sandbox/Engine/public/core.h>
-#include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/compositor_effect.hpp>
-#include <godot_cpp/classes/render_data.hpp>
-#include <godot_cpp/classes/render_scene_data.hpp>
-#include <godot_cpp/classes/render_scene_buffers_rd.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_uniform.hpp>
-#include <godot_cpp/classes/uniform_set_cache_rd.hpp>
 
 
 //////////////////////////
