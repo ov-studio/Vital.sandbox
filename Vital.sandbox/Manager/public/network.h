@@ -323,7 +323,6 @@ namespace Vital::Manager {
             void assert_peer(int peer_id) const; // throws 'request-failed' (Lua-catchable) if peer_id is not valid
             std::string get_peer_serial(int peer_id) const;
             const Config::Server& get_server_config() const;
-            const Engine::ISyncable::Config& get_sync_config() const { return Engine::ISyncable::sync_config; }
             std::string get_server_ip() const;
             #endif
 
