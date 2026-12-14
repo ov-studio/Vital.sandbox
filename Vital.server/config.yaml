@@ -61,6 +61,10 @@ sync:
   # Capped to physics_tick_rate. Default: tracks physics_tick_rate.
   #rate: 30
 
+  # Players only receive movement of entities within this distance (world units) of an entity they sync.
+  # A player who syncs nothing receives everything. 0 disables filtering. Default: 500
+  interest_radius: 500
+
   # Adaptive jitter buffer ceiling in seconds.
   # LAN: 0.10  Mixed: 0.20  Global: 0.30  Lossy: 0.50+
   # Range: 0.05-1.0. Default: 0.30
