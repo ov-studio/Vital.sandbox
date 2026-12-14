@@ -377,13 +377,6 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
             Engine::Webview::Options options;
             options.z_index = Engine::Webview::system_z_floor + 2;
-            options.fullscreen = true;
-            options.transparent = true;
-            options.incognito = true;
-            options.autoplay = false;
-            options.zoomable = false;
-            options.forward_input = false;
-            options.overlay = false;
             webview = Engine::Webview::create(options);
             webview -> set_position({0, 0});
             webview -> set_handler("message", [this](Engine::Webview::Payload payload) {
