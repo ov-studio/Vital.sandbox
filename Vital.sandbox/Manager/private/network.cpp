@@ -36,6 +36,18 @@
 // TODO: Improve
 namespace Vital::Manager {
     // Helpers //
+    static constexpr int SYNC_ENTRIES_PER_PACKET = 22;     // 22 full entries stay under a ~1200 byte payload
+    static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;   // idle entities are resent this often, in case the last update was lost
+    static constexpr float SYNC_STALE_UPLOAD = 0.25f;      // a syncer silent for this long is treated as stopped
+
+    // Advances an entity's keepalive timer, true when it is due. The leftover is kept so entities stay spread across ticks
+    static bool _sync_refresh_due(float& timer, float delta) {
+        timer += delta;
+        if (timer < SYNC_REFRESH_INTERVAL) return false;
+        timer = std::fmod(timer, SYNC_REFRESH_INTERVAL);
+        return true;
+    }
+
     #if defined(VSDK_Client)
     // Server logo shown as the window/taskbar icon while connected; the default (project) icon is restored otherwise
     static std::string _pending_logo;
@@ -623,6 +635,7 @@ namespace Vital::Manager {
         sync_id_map[entity->get_net_id()] = entity;
         entity->sync_registered = true;
         entity->interp_step = sync_interval;
+        entity->sync_refresh = static_cast<float>(entity->get_net_id() % 61) / 61.0f * SYNC_REFRESH_INTERVAL;
     }
 
     // Public entry point — acquires sync_models_mutex then delegates.
@@ -1376,8 +1389,9 @@ namespace Vital::Manager {
             it_model = sync_id_map.find(net_id);
 
             Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model->second : nullptr;
+            const bool own = model && model->get_sync_authority() == my_id;
             int consumed;
-            if (model) consumed = model->parse_sync_packet_at(data, offset, net_id, pos, rot, vel, scale);
+            if (model && !own) consumed = model->parse_sync_packet_at(data, offset, net_id, pos, rot, vel, scale);
             else {
                 // Unknown model — most likely still mid-registration: its
                 // _spawn_entity RPC landed this same batch of incoming RPCs, but
@@ -1394,14 +1408,13 @@ namespace Vital::Manager {
                 godot::Vector3 dp, dr, dv, ds = godot::Vector3(1,1,1);
                 consumed = Engine::ISyncable::decode_delta(data, offset, (int)data.size(), net_id, pos, rot, vel, scale, dp, dr, dv, ds);
                 #if defined(VSDK_Client)
-                if (consumed >= 0) defer_transform_sync(net_id, pos, rot, vel, scale);
+                if (!model && consumed >= 0) defer_transform_sync(net_id, pos, rot, vel, scale);
                 #endif
             }
             if (consumed < 0) break;
             offset += consumed;
 
-            if (!model) continue;
-            if (model->get_sync_authority() == my_id) continue;
+            if (!model || own) continue;
             model->apply_sync(pos, rot, vel, scale);
         }
     }
@@ -1421,61 +1434,42 @@ namespace Vital::Manager {
         // Decode only the declared frame: entries must not read or relay bytes past the logical end.
         const godot::PackedByteArray frame = data.slice(0, 12 + (int)payload_bytes);
 
-        // Relay buffer: strip sender prefix, keep VSST header + variable entries.
-        godot::PackedByteArray relay;
-        relay.resize(8 + (int)payload_bytes); // max size, may shrink
-        auto wu32_r = [&](int off, uint32_t v) {
-            relay[off]   =  v        & 0xFF;
-            relay[off+1] = (v >>  8) & 0xFF;
-            relay[off+2] = (v >> 16) & 0xFF;
-            relay[off+3] = (v >> 24) & 0xFF;
-        };
-        wu32_r(0, STATE_DUMP_MAGIC);
+        // Only the server's state is updated here. sync_tick() relays it, batched per peer
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        int offset = 12;
+        int end    = 12 + (int)payload_bytes;
+        while (offset < end) {
+            if (offset + 4 > end) break;
+            uint32_t net_id = Engine::ISyncable::read_u32(frame, offset);
+            godot::Vector3 pos, rot, vel, scale;
 
-        int relay_cursor = 8;
-        {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            int offset = 12;
-            int end    = 12 + (int)payload_bytes;
-            while (offset < end) {
-                if (offset + 4 > end) break;
-                uint32_t net_id = Engine::ISyncable::read_u32(frame, offset);
-                godot::Vector3 pos, rot, vel, scale;
+            auto it = sync_id_map.find(net_id);
+            Engine::ISyncable* model = (it != sync_id_map.end()) ? it->second : nullptr;
 
-                auto it = sync_id_map.find(net_id);
-                Engine::ISyncable* model = (it != sync_id_map.end()) ? it->second : nullptr;
-
-                // Only the entity's syncer may touch its real delta baseline. Entries from anyone else (and for unknown entities)
-                // are decoded against a throwaway one just to find where the next entry starts, so they can't skew the owner's deltas
-                const bool authorized = model && model->get_sync_authority() == sender;
-                // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
-                if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
-                int consumed;
-                if (authorized) consumed = model->parse_sync_packet_at(frame, offset, net_id, pos, rot, vel, scale);
-                else {
-                    godot::Vector3 dp, dr, dv, ds = godot::Vector3(1,1,1);
-                    consumed = Engine::ISyncable::decode_delta(frame, offset, (int)frame.size(), net_id, pos, rot, vel, scale, dp, dr, dv, ds);
-                }
-                if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
-
-                if (authorized) {
-                    if (relay_cursor + consumed > (int)relay.size()) break;
-                    model->apply_sync(pos, rot, vel, scale);
-                    // Copy variable-length entry verbatim into relay.
-                    for (int b = 0; b < consumed; b++) relay[relay_cursor + b] = frame[offset + b];
-                    relay_cursor += consumed;
-                }
-                offset += consumed;
+            // Only the entity's syncer may touch its real delta baseline. Entries from anyone else (and for unknown entities)
+            // are decoded against a throwaway one just to find where the next entry starts, so they can't skew the owner's deltas
+            const bool authorized = model && model->get_sync_authority() == sender;
+            // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
+            if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
+            int consumed;
+            if (authorized) consumed = model->parse_sync_packet_at(frame, offset, net_id, pos, rot, vel, scale);
+            else {
+                godot::Vector3 dp, dr, dv, ds = godot::Vector3(1,1,1);
+                consumed = Engine::ISyncable::decode_delta(frame, offset, (int)frame.size(), net_id, pos, rot, vel, scale, dp, dr, dv, ds);
             }
-        }
+            if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
-        if (relay_cursor > 8 && node) {
-            relay.resize(relay_cursor);
-            wu32_r(4, (uint32_t)(relay_cursor - 8));
-            for (int pid : connected_peers) {
-                if (pid == sender) continue;
-                node->rpc_id(pid, "_sync_entities", relay);
+            if (authorized) {
+                model->apply_sync(pos, rot, vel, scale);
+                model->sync_last_pos   = pos;
+                model->sync_last_rot   = rot;
+                model->sync_last_vel   = vel;
+                model->sync_last_scale = scale;
+                model->sync_idle       = 0.0f;
+                model->sync_dirty      = true;
+                model->sync_received   = true;
             }
+            offset += consumed;
         }
         #endif
     }
@@ -1608,8 +1602,7 @@ namespace Vital::Manager {
         wu32(0, STATE_DUMP_MAGIC);
         // [4..7] will be filled with payload_bytes after encoding.
 
-        // Late-joiners have no delta state — force all components by using
-        // zeroed last_* so encode_delta always sets all 9 bits in the mask.
+        // Late-joiners have no delta state, so every component is sent.
         //
         // NOTE: peer-authority bodies used to be skipped here on the assumption
         // that the first _sync_client relay from the owning peer would arrive
@@ -1633,12 +1626,7 @@ namespace Vital::Manager {
             // Always zero velocity in state dump — continuous _sync_entities corrects
             // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
             godot::Vector3 vel;
-            // Temp zeroed state — guarantees full packet (all bits set).
-            godot::Vector3 zero_p, zero_r, zero_v, zero_s;
-            int written = Engine::ISyncable::encode_delta(
-                buf, cursor,
-                model->get_net_id(), pos, rot, vel, scale,
-                zero_p, zero_r, zero_v, zero_s);
+            int written = Engine::ISyncable::encode_full(buf, cursor, model->get_net_id(), pos, rot, vel, scale);
             cursor += written;
         }
         buf.resize(cursor);
@@ -2274,134 +2262,206 @@ namespace Vital::Manager {
     // every sample line up with exactly one simulation step, so the
     // position/velocity actually sent is clean.
     void Network::sync_tick(double delta) {
+        std::vector<Engine::ISyncable*> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(sync_models_mutex);
+            snapshot = sync_models;
+        }
+        if (snapshot.empty() || !node || !is_connected()) return;
+        const float step = static_cast<float>(delta);
         #if !defined(VSDK_Client)
         {
-            std::vector<Engine::ISyncable*> snapshot;
-            {
-                std::lock_guard<std::mutex> lock(sync_models_mutex);
-                snapshot = sync_models;
-            }
-            if (snapshot.empty() || !node || !is_connected()) return;
-
-            // Delta batch: [VSST magic u32][payload_bytes u32][variable entries]
-            sync_batch_buf.resize(8 + (int)snapshot.size() * Engine::ISyncable::SYNC_PACKET_MAX);
-            int cursor = 8;
-
-            auto wu32 = [&](int off, uint32_t v) {
-                sync_batch_buf[off]   =  v        & 0xFF;
-                sync_batch_buf[off+1] = (v >>  8) & 0xFF;
-                sync_batch_buf[off+2] = (v >> 16) & 0xFF;
-                sync_batch_buf[off+3] = (v >> 24) & 0xFF;
-            };
-
+            // 1. Collect what has to go out this tick
+            struct Update { Engine::ISyncable* model; godot::Vector3 pos, rot, vel, scale; };
+            std::vector<Update> updates;
             for (auto model : snapshot) {
                 if (!model->is_sync_active()) continue;
-                if (model->get_sync_authority() != 1) continue;
+                const bool refresh = _sync_refresh_due(model->sync_refresh, step);
+
+                // Client-synced: relay what the syncer uploaded
+                if (model->get_sync_authority() != 1) {
+                    model->sync_idle += step;
+                    const bool stale = model->sync_idle >= SYNC_STALE_UPLOAD;
+                    if (!model->sync_dirty && !(refresh && stale)) continue;
+                    model->sync_dirty = false;
+                    if (model->sync_received) updates.push_back({model, model->sync_last_pos, model->sync_last_rot, stale ? godot::Vector3() : model->sync_last_vel, model->sync_last_scale});
+                    else updates.push_back({model, model->get_sync_position(), model->get_sync_rotation(), godot::Vector3(), model->get_sync_scale()});
+                    continue;
+                }
 
                 godot::Vector3 cur_pos = model->get_sync_position();
                 godot::Vector3 cur_rot = model->get_sync_rotation();
                 godot::Vector3 cur_scale = model->get_sync_scale();
                 bool moved = model->has_sync_moved(cur_pos, cur_rot, cur_scale);
 
-                // Mirrors the forced send on the *sleep* transition below: force
-                // one on the *wake* transition too. Without this, sync_accum sat
-                // frozen at 0 for the entire sleep duration (we `continue`d before
-                // ever reaching the increment), so the first moving tick has to
-                // accumulate a full sync_interval's worth of ticks before the
-                // throttle check below lets a packet out — by which point the
-                // body has already covered a visible distance server-side, and
-                // that whole chunk of movement lands in a single delta packet.
-                // Sending immediately on wake keeps that first packet small and
-                // close to real time instead of one delayed, oversized jump.
+                // One send on the sleep transition and one on wake, without waiting for the rate limit
                 bool was_sleeping = model->sync_sleeping;
                 if (!moved) {
-                    if (model->sync_sleeping) continue;
+                    if (model->sync_sleeping) {
+                        if (refresh) updates.push_back({model, cur_pos, cur_rot, godot::Vector3(), cur_scale});
+                        continue;
+                    }
                     model->sync_sleeping = true;
                 }
                 else model->sync_sleeping = false;
                 bool woke_up = was_sleeping && !model->sync_sleeping;
-                model->sync_accum += static_cast<float>(delta);
+                model->sync_accum += step;
                 if (model->sync_accum < sync_interval && !model->sync_sleeping && !woke_up) continue;
 
-                // Divide by the real accumulated time (sync_accum), not the
-                // fixed sync_interval constant — sync_accum can legitimately
-                // run a little over sync_interval (or under it, on the
-                // forced "going to sleep" resend just above) and now that
-                // sampling happens on the fixed physics tick, sync_accum IS
-                // an accurate measurement of the true elapsed time, so this
-                // is a strictly more correct velocity estimate than assuming
-                // every send was exactly sync_interval apart.
+                // Velocity over the time actually elapsed since the last send
                 godot::Vector3 cur_vel = (cur_pos - model->sync_last_pos) / model->sync_accum;
-                model->sync_accum    = 0.0f;
-                model->sync_last_pos = cur_pos;
-                model->sync_last_rot = cur_rot;
+                model->sync_accum      = 0.0f;
+                model->sync_last_pos   = cur_pos;
+                model->sync_last_rot   = cur_rot;
                 model->sync_last_scale = cur_scale;
-                model->sync_last_vel = cur_vel;
-                int written = Engine::ISyncable::encode_delta(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale, model->delta_last_pos, model->delta_last_rot, model->delta_last_vel, model->delta_last_scale);
-                cursor += written;
+                model->sync_last_vel   = cur_vel;
+                updates.push_back({model, cur_pos, cur_rot, cur_vel, cur_scale});
+            }
+            if (updates.empty() || connected_peers.empty()) return;
+
+            // 2. Index where each peer is (the entities it syncs) into a grid, so an update only looks at nearby peers
+            const float radius = server_config ? server_config->get_sync_interest_radius() : 0.0f;
+            const float cell = std::max(radius, 1.0f);
+            const std::vector<int> peers(connected_peers.begin(), connected_peers.end());
+            std::unordered_map<int, int> peer_index;
+            for (int i = 0; i < (int)peers.size(); i++) peer_index[peers[i]] = i;
+
+            struct Observer { int peer; godot::Vector3 pos; int dimension, interior; };
+            std::unordered_map<uint64_t, std::vector<Observer>> grid;
+            std::vector<bool> located(peers.size(), false);
+            auto cell_of = [&](float value) { return static_cast<int>(std::floor(value / cell)); };
+            // A hash collision only adds candidates: every one is still checked below
+            auto cell_key = [](int dimension, int interior, int x, int z) {
+                uint64_t key = (static_cast<uint64_t>(dimension) << 16) ^ static_cast<uint64_t>(interior);
+                key = key * 0x9E3779B97F4A7C15ull + static_cast<uint32_t>(x);
+                return key * 0x9E3779B97F4A7C15ull + static_cast<uint32_t>(z);
+            };
+            if (radius > 0.0f) {
+                for (auto model : snapshot) {
+                    auto owner = peer_index.find(model->get_sync_authority());
+                    if (owner == peer_index.end() || !model->is_sync_active()) continue;
+                    auto body = model->get_sync_node();
+                    if (!body) continue;
+                    const godot::Vector3 pos = body->get_global_position();
+                    const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
+                    grid[cell_key(dimension, interior, cell_of(pos.x), cell_of(pos.z))].push_back({owner->second, pos, dimension, interior});
+                    located[owner->second] = true;
+                }
+            }
+            // Peers with no known position (nothing to sync yet, or filtering is off) receive everything
+            std::vector<int> everywhere;
+            for (int i = 0; i < (int)peers.size(); i++) if (!located[i]) everywhere.push_back(i);
+
+            // 3. Encode each update once and append it to the batch of every peer that needs it
+            constexpr int entry_size = Engine::ISyncable::SYNC_PACKET_MAX;
+            std::vector<std::vector<uint8_t>> batches(peers.size());
+            std::vector<size_t> added(peers.size(), 0); // last update appended per peer (index + 1), prevents duplicates
+            godot::PackedByteArray entry;
+            entry.resize(entry_size);
+            for (size_t u = 0; u < updates.size(); u++) {
+                const Update& update = updates[u];
+                // A short entry means a non-finite value, which receivers would reject anyway
+                if (Engine::ISyncable::encode_full(entry, 0, update.model->get_net_id(), update.pos, update.rot, update.vel, update.scale) != entry_size) continue;
+                const uint8_t* bytes = entry.ptr();
+                const int owner = update.model->get_sync_authority();
+                auto append = [&](int i) {
+                    if (added[i] == u + 1 || peers[i] == owner) return; // a syncer is never sent its own entity
+                    added[i] = u + 1;
+                    batches[i].insert(batches[i].end(), bytes, bytes + entry_size);
+                };
+                for (int i : everywhere) append(i);
+                if (grid.empty()) continue;
+
+                auto body = update.model->get_sync_node();
+                if (!body) continue;
+                const godot::Vector3 pos = body->get_global_position();
+                const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
+                const int cx = cell_of(pos.x), cz = cell_of(pos.z);
+                for (int x = cx - 1; x <= cx + 1; x++) {
+                    for (int z = cz - 1; z <= cz + 1; z++) {
+                        auto found = grid.find(cell_key(dimension, interior, x, z));
+                        if (found == grid.end()) continue;
+                        for (const Observer& observer : found->second) {
+                            if (observer.dimension == dimension && observer.interior == interior && observer.pos.distance_squared_to(pos) <= radius * radius) append(observer.peer);
+                        }
+                    }
+                }
             }
 
-            if (cursor > 8) {
-                sync_batch_buf.resize(cursor);
-                wu32(0, STATE_DUMP_MAGIC);
-                wu32(4, (uint32_t)(cursor - 8));
-                node->rpc("_sync_entities", sync_batch_buf);
+            // 4. Send, split into packets small enough to avoid fragmentation
+            constexpr int packet_bytes = SYNC_ENTRIES_PER_PACKET * entry_size;
+            for (int i = 0; i < (int)peers.size(); i++) {
+                for (int from = 0; from < (int)batches[i].size(); from += packet_bytes) {
+                    const int size = std::min(packet_bytes, (int)batches[i].size() - from);
+                    godot::PackedByteArray packet;
+                    packet.resize(8 + size);
+                    uint8_t* out = packet.ptrw();
+                    for (int b = 0; b < 4; b++) {
+                        out[b]     = (STATE_DUMP_MAGIC >> (8 * b)) & 0xFF;
+                        out[4 + b] = (static_cast<uint32_t>(size) >> (8 * b)) & 0xFF;
+                    }
+                    memcpy(out + 8, batches[i].data() + from, size);
+                    node->rpc_id(peers[i], "_sync_entities", packet);
+                }
             }
         }
         #else
         {
-            std::vector<Engine::ISyncable*> snapshot;
-            {
-                std::lock_guard<std::mutex> lock(sync_models_mutex);
-                snapshot = sync_models;
-            }
-            if (snapshot.empty() || !node || !is_connected()) return;
-
             int my_id = get_peer_id();
-            // Client delta batch: [sender u32][VSST magic u32][payload_bytes u32][entries]
-            sync_batch_buf.resize(12 + (int)snapshot.size() * Engine::ISyncable::SYNC_PACKET_MAX);
-            int cursor = 12;
-
+            constexpr int entry_size = Engine::ISyncable::SYNC_PACKET_MAX;
+            // Client batch: [sender u32][VSST magic u32][payload_bytes u32][entries]
             auto wu32 = [&](int off, uint32_t v) {
                 sync_batch_buf[off]   =  v        & 0xFF;
                 sync_batch_buf[off+1] = (v >>  8) & 0xFF;
                 sync_batch_buf[off+2] = (v >> 16) & 0xFF;
                 sync_batch_buf[off+3] = (v >> 24) & 0xFF;
             };
-
-            for (auto model : snapshot) {
-                if (!model->is_sync_active()) continue;
-                if (model->get_sync_authority() != my_id) continue;
-                godot::Vector3 cur_pos = model->get_sync_position();
-                godot::Vector3 cur_rot = model->get_sync_rotation();
-                godot::Vector3 cur_scale = model->get_sync_scale();
-                bool moved = model->has_sync_moved(cur_pos, cur_rot, cur_scale);
-                bool was_sleeping = model->sync_sleeping;
-                if (!moved) {
-                    if (model->sync_sleeping) continue;
-                    model->sync_sleeping = true;
-                }
-                else model->sync_sleeping = false;
-                bool woke_up = was_sleeping && !model->sync_sleeping;
-                model->sync_accum += static_cast<float>(delta);
-                if (model->sync_accum < sync_interval && !model->sync_sleeping && !woke_up) continue;
-                godot::Vector3 cur_vel = (cur_pos - model->sync_last_pos) / model->sync_accum;
-                model->sync_accum    = 0.0f;
-                model->sync_last_pos = cur_pos;
-                model->sync_last_rot = cur_rot;
-                model->sync_last_scale = cur_scale;
-                model->sync_last_vel = cur_vel;
-                int written = Engine::ISyncable::encode_delta(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale, model->delta_last_pos, model->delta_last_rot, model->delta_last_vel, model->delta_last_scale);
-                cursor += written;
-            }
-
-            if (cursor > 12) {
+            int cursor = 12;
+            auto flush = [&]() {
+                if (cursor == 12) return;
                 sync_batch_buf.resize(cursor);
                 wu32(0, (uint32_t)my_id);
                 wu32(4, STATE_DUMP_MAGIC);
                 wu32(8, (uint32_t)(cursor - 12));
                 node->rpc_id(1, "_sync_client", sync_batch_buf);
+                cursor = 12;
+            };
+
+            for (auto model : snapshot) {
+                if (!model->is_sync_active()) continue;
+                if (model->get_sync_authority() != my_id) continue;
+                const bool refresh = _sync_refresh_due(model->sync_refresh, step);
+                godot::Vector3 cur_pos = model->get_sync_position();
+                godot::Vector3 cur_rot = model->get_sync_rotation();
+                godot::Vector3 cur_scale = model->get_sync_scale();
+                bool moved = model->has_sync_moved(cur_pos, cur_rot, cur_scale);
+                bool was_sleeping = model->sync_sleeping;
+                bool keepalive = false;
+                if (!moved) {
+                    if (model->sync_sleeping) {
+                        if (!refresh) continue;
+                        keepalive = true;
+                    }
+                    model->sync_sleeping = true;
+                }
+                else model->sync_sleeping = false;
+                godot::Vector3 cur_vel;
+                if (!keepalive) {
+                    bool woke_up = was_sleeping && !model->sync_sleeping;
+                    model->sync_accum += step;
+                    if (model->sync_accum < sync_interval && !model->sync_sleeping && !woke_up) continue;
+                    cur_vel = (cur_pos - model->sync_last_pos) / model->sync_accum;
+                }
+                model->sync_accum      = 0.0f;
+                model->sync_last_pos   = cur_pos;
+                model->sync_last_rot   = cur_rot;
+                model->sync_last_scale = cur_scale;
+                model->sync_last_vel   = cur_vel;
+                sync_batch_buf.resize(cursor + entry_size);
+                cursor += Engine::ISyncable::encode_full(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale);
+                if (cursor >= 12 + SYNC_ENTRIES_PER_PACKET * entry_size) flush();
             }
+            flush();
         }
         #endif
     }
