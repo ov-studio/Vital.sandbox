@@ -56,8 +56,9 @@ namespace Vital::Engine {
         display -> last_frame.texture = godot::RID();
         display -> last_frame.rid = godot::RID();
     }
+}
 
-
+namespace Vital::Engine {
     // Getters //
     godot::Vector2 Display::get_resolution() {
         return Engine::Core::get_display_server() -> window_get_size();
