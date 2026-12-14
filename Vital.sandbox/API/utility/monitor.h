@@ -194,7 +194,7 @@ namespace Vital::Sandbox::API {
 
                     godot::Performance::get_singleton() -> add_custom_monitor(
                         Tool::to_godot_string(key),
-                        godot::Callable(Vital::Engine::Monitor::get_singleton(), "dispatch"),
+                        godot::Callable(Vital::Engine::Monitor::get_singleton(), "on_dispatch"),
                         args,
                         format
                     );
