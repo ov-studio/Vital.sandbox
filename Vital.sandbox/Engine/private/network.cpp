@@ -1000,7 +1000,7 @@ namespace Vital::Engine {
             // actually happens.
             child_node->reparent(target, false);
         }
-        Engine::Dimension::apply(child_node); // inheritance may have changed
+        Engine::World::apply(child_node); // inheritance may have changed
 
         // Switch sync coordinate space for every ISyncable type (Model,
         // Physics_Body subtypes, or anything added later).
