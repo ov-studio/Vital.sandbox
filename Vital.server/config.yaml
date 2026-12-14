@@ -61,7 +61,8 @@ sync:
   # Capped to physics_tick_rate. Default: tracks physics_tick_rate.
   #rate: 30
 
-  # Players only receive movement of entities within this distance (world units) of an entity they sync.
+  # Players receive full-rate movement of entities within this distance (world units) of an entity they sync.
+  # Entities further away are still updated about once a second (every 5s if unmoved).
   # A player who syncs nothing receives everything. 0 disables filtering. Default: 500
   interest_radius: 500
 
