@@ -21,7 +21,6 @@
 // Vital: Engine: Display //
 /////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class Display : public godot::Object, public Tool::Base<Display> {
         GDCLASS(Display, godot::Object)
