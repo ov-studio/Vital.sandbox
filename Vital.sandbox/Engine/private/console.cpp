@@ -780,7 +780,7 @@ namespace Vital::Engine {
     #if defined(VSDK_Client)
     void Console::on_message(godot::String message) {
         rapidjson::Document document;
-        auto action = webview -> parse(message, document);
+        auto action = webview -> parse_action(message, document);
         if (action.empty()) return;
         if (action == "ready") ready();
         else if (action == "clear") clear(true);

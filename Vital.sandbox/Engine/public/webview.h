@@ -132,7 +132,7 @@ namespace Vital::Engine {
             void emit(const std::string& input);
             void emit(const rapidjson::Document& document);
             void signal(const std::string& type, Payload payload = std::monostate{});
-            std::string parse(const godot::String& message, rapidjson::Document& document);
+            std::string parse_action(const godot::String& message, rapidjson::Document& document);
 
 
             // Events //

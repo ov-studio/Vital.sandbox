@@ -354,7 +354,7 @@ namespace Vital::Engine {
         it -> second(payload);
     }
 
-    std::string Webview::parse(const godot::String& message, rapidjson::Document& document) {
+    std::string Webview::parse_action(const godot::String& message, rapidjson::Document& document) {
         document.Parse(Tool::to_std_string(message).c_str());
         if (document.HasParseError() || !document.IsObject() || !document.HasMember("action") || !document["action"].IsString()) return "";
         return document["action"].GetString();
