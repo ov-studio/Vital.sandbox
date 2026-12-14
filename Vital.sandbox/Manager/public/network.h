@@ -402,9 +402,7 @@ namespace Vital::Manager {
                 if (peer_id < 0) net_node -> rpc(godot::StringName(method), args...);
                 else net_node -> rpc_id(peer_id, godot::StringName(method), args...);
             }
-
         public:
-
             void poll(double delta = 0.0);
             void sync_tick(double delta);
     };
