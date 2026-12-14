@@ -14,7 +14,7 @@
 
 #pragma once
 #include <Vital.sandbox/Engine/public/model.h>
-#include <Vital.sandbox/Engine/public/dimension.h>
+#include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Manager/public/asset.h>
 #include <Vital.sandbox/Manager/public/network.h>
 #include <Vital.sandbox/Manager/public/resource.h>
@@ -716,7 +716,7 @@ namespace Vital::Engine {
         sync_last_pos  = get_global_position();
         sync_last_rot  = get_rotation_degrees();
         if (!sync_registered) Manager::Network::get_singleton()->enqueue_syncable_registration(this);
-        Engine::Dimension::set_node_visible(this, true);
+        Engine::World::set_node_visible(this, true);
         Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
     }
     #endif
