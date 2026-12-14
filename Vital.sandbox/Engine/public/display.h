@@ -29,10 +29,6 @@ namespace Vital::Engine {
         public:
             static constexpr const char* Name = "Display.engine";
         private:
-            // Last frame: GPU-only copy of the root viewport taken in frame_post_draw.
-            // last_frame_texture is a stable RenderingServer texture RID (main thread owned),
-            // its content is swapped with texture_replace so shader bindings never go stale.
-            // last_frame_rid/last_frame_size are render thread only.
             godot::RID viewport_rid;
             godot::RID copy_target;
             godot::RID last_frame_rid;
