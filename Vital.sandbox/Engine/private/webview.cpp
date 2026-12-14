@@ -354,6 +354,12 @@ namespace Vital::Engine {
         it -> second(payload);
     }
 
+    std::string Webview::parse(const godot::String& message, rapidjson::Document& document) {
+        document.Parse(Tool::to_std_string(message).c_str());
+        if (document.HasParseError() || !document.IsObject() || !document.HasMember("action") || !document["action"].IsString()) return "";
+        return document["action"].GetString();
+    }
+
 
     // Events //
     void Webview::on_preload(godot::String url) {

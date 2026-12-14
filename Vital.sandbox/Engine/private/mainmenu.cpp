@@ -766,9 +766,8 @@ namespace Vital::Engine {
     // Events //
     void MainMenu::on_message(godot::String message) {
         rapidjson::Document document;
-        document.Parse(Tool::to_std_string(message).c_str());
-        if (document.HasParseError() || !document.IsObject() || !document.HasMember("action") || !document["action"].IsString()) return;
-        std::string action = document["action"].GetString();
+        auto action = webview -> parse(message, document);
+        if (action.empty()) return;
         if (action == "ready") ready();
         else if (action == "hide") hide();
         else if (action == "drag") {
