@@ -763,40 +763,24 @@ namespace Vital::Manager {
 
         // 4b. Dimension and interior (_sync_dimension / _sync_interior that arrived before this entity registered).
         //     assign, not set: a replayed parent must not wipe a child's own override.
-        {
-            int dimension = 0;
+        for (int axis = 0; axis < 2; axis++) {
+            int value = 0;
             bool found = false;
             {
-                std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-                auto it = pending_dimension_syncs.find(nid);
-                if (it != pending_dimension_syncs.end()) {
-                    dimension = it->second;
-                    pending_dimension_syncs.erase(it);
+                std::lock_guard<std::mutex> lock(pending_world_mutex);
+                auto it = pending_world_syncs[axis].find(nid);
+                if (it != pending_world_syncs[axis].end()) {
+                    value = it->second;
+                    pending_world_syncs[axis].erase(it);
                     found = true;
                 }
             }
             if (found) {
-                auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-                if (dim_node) Engine::World::assign_dimension(dim_node, dimension);
-            }
-        }
-
-        // 4c. Interior (_sync_interior that arrived before this entity registered), same rules as 4b.
-        {
-            int interior = 0;
-            bool found = false;
-            {
-                std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-                auto it = pending_interior_syncs.find(nid);
-                if (it != pending_interior_syncs.end()) {
-                    interior = it->second;
-                    pending_interior_syncs.erase(it);
-                    found = true;
+                auto world_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
+                if (world_node) {
+                    if (axis == 0) Engine::World::assign_dimension(world_node, value);
+                    else Engine::World::assign_interior(world_node, value);
                 }
-            }
-            if (found) {
-                auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-                if (dim_node) Engine::World::assign_interior(dim_node, interior);
             }
         }
 
@@ -994,9 +978,8 @@ namespace Vital::Manager {
             pending_blendshape_syncs.clear();
         }
         {
-            std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-            pending_dimension_syncs.clear();
-            pending_interior_syncs.clear();
+            std::lock_guard<std::mutex> lock(pending_world_mutex);
+            for (auto& pending : pending_world_syncs) pending.clear();
         }
         {
             std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
@@ -1076,9 +1059,8 @@ namespace Vital::Manager {
             pending_blendshape_syncs.erase(nid);
         }
         {
-            std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-            pending_dimension_syncs.erase(nid);
-            pending_interior_syncs.erase(nid);
+            std::lock_guard<std::mutex> lock(pending_world_mutex);
+            for (auto& pending : pending_world_syncs) pending.erase(nid);
         }
         {
             std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
@@ -1156,14 +1138,9 @@ namespace Vital::Manager {
         pending_blendshape_syncs[net_id].push_back({ component, blend_shape, value });
     }
 
-    void Network::defer_dimension_sync(uint32_t net_id, int dimension) {
-        std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-        pending_dimension_syncs[net_id] = dimension;
-    }
-
-    void Network::defer_interior_sync(uint32_t net_id, int interior) {
-        std::lock_guard<std::mutex> lock(pending_dimension_mutex);
-        pending_interior_syncs[net_id] = interior;
+    void Network::defer_world_sync(uint32_t net_id, int value, bool interior) {
+        std::lock_guard<std::mutex> lock(pending_world_mutex);
+        pending_world_syncs[interior ? 1 : 0][net_id] = value;
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
