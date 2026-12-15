@@ -106,10 +106,9 @@ namespace Vital::Engine {
     }
 
     // Entering the tree resets a body to the default space, so this runs again after reparents
-    void World::Internal::apply_space(godot::CollisionObject3D* object, int dimension, int interior) {
+    void World::Internal::set_space(godot::CollisionObject3D* object, godot::RID space) {
         if (!object -> is_inside_tree()) return;
         auto server = godot::PhysicsServer3D::get_singleton();
-        auto space = get_space(dimension, interior);
         auto rid = object -> get_rid();
         if (godot::Object::cast_to<godot::Area3D>(object)) {
             if (server -> area_get_space(rid) != space) server -> area_set_space(rid, space);
