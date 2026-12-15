@@ -148,15 +148,13 @@ namespace Vital::Sandbox::API {
                 });
             }
             if constexpr (node_type == Type::Spatial || node_type == Type::Camera) {
-                vm_module::bind_method<Instance>(vm, "get_dimension", [](auto vm, auto self, auto& id) -> int {
-                    vm -> push_value(Vital::Engine::World::get_dimension(self -> get_node()));
-                    return 1;
-                });
-
-                vm_module::bind_method<Instance>(vm, "get_interior", [](auto vm, auto self, auto& id) -> int {
-                    vm -> push_value(Vital::Engine::World::get_interior(self -> get_node()));
-                    return 1;
-                });
+                for (auto interior : {false, true}) {
+                    vm_module::bind_method<Instance>(vm, interior ? "get_interior" : "get_dimension", [interior](auto vm, auto self, auto& id) -> int {
+                        auto node = self -> get_node();
+                        vm -> push_value(interior ? Vital::Engine::World::get_interior(node) : Vital::Engine::World::get_dimension(node));
+                        return 1;
+                    });
+                }
             }
             {
                 vm_module::bind_method<Instance>(vm, "get_parent", [](auto vm, auto self, auto& id) -> int {
