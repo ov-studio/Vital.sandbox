@@ -240,39 +240,32 @@ namespace Vital::Sandbox::API {
                 });
             }
             if constexpr ((node_type == Type::Spatial || node_type == Type::Camera) && !child_entity) {
-                API::Syncable::bind_method<Instance>(vm, "set_dimension", [](auto vm, auto self, auto& id) -> int {
-                    vm_args(vm, id, "(dimension)", true)
-                        .require(2, &Machine::is_number)
-                        .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
+                for (auto interior : {false, true}) {
+                    std::string axis = interior ? "interior" : "dimension";
+                    API::Syncable::bind_method<Instance>(vm, "set_" + axis, [interior, axis](auto vm, auto self, auto& id) -> int {
+                        vm_args(vm, id, "(" + axis + ")", true)
+                            .require(2, &Machine::is_number)
+                            .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
 
-                    auto node = self -> get_node();
-                    auto dimension = vm -> get_int(2);
-                    if constexpr (node_type == Type::Camera) Vital::Engine::World::set_camera_dimension(node, dimension);
-                    else {
-                        if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "cannot set the dimension of an attached entity, it follows its parent");
-                        Vital::Engine::World::set_dimension(node, dimension);
-                        if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) syncable -> sync_dimension(dimension);
-                    }
-                    vm -> push_value(true);
-                    return 1;
-                });
-
-                API::Syncable::bind_method<Instance>(vm, "set_interior", [](auto vm, auto self, auto& id) -> int {
-                    vm_args(vm, id, "(interior)", true)
-                        .require(2, &Machine::is_number)
-                        .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
-
-                    auto node = self -> get_node();
-                    auto interior = vm -> get_int(2);
-                    if constexpr (node_type == Type::Camera) Vital::Engine::World::set_camera_interior(node, interior);
-                    else {
-                        if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "cannot set the interior of an attached entity, it follows its parent");
-                        Vital::Engine::World::set_interior(node, interior);
-                        if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) syncable -> sync_interior(interior);
-                    }
-                    vm -> push_value(true);
-                    return 1;
-                });
+                        auto node = self -> get_node();
+                        auto value = vm -> get_int(2);
+                        if constexpr (node_type == Type::Camera) {
+                            if (interior) Vital::Engine::World::set_camera_interior(node, value);
+                            else Vital::Engine::World::set_camera_dimension(node, value);
+                        }
+                        else {
+                            if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("cannot set the {} of an attached entity, it follows its parent", axis));
+                            if (interior) Vital::Engine::World::set_interior(node, value);
+                            else Vital::Engine::World::set_dimension(node, value);
+                            if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) {
+                                if (interior) syncable -> sync_interior(value);
+                                else syncable -> sync_dimension(value);
+                            }
+                        }
+                        vm -> push_value(true);
+                        return 1;
+                    });
+                }
             }
             if constexpr (node_type == Type::Spatial) {
                 vm_module::bind_method<Instance>(vm, "set_visible", [](auto vm, auto self, auto& id) -> int {
