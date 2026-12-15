@@ -761,7 +761,7 @@ namespace Vital::Manager {
             }
         }
 
-        // 4b. Dimension (_sync_dimension that arrived before this entity registered).
+        // 4b. Dimension and interior (_sync_dimension / _sync_interior that arrived before this entity registered).
         //     assign, not set: a replayed parent must not wipe a child's own override.
         {
             int dimension = 0;
