@@ -108,6 +108,7 @@ namespace Vital::Engine {
                 static void write_f32(godot::PackedByteArray& buffer, int offset, float value);
                 static void write_u16(godot::PackedByteArray& buffer, int offset, uint16_t value);
                 static void write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value);
+                static void send_world_sync(const char* method, uint32_t net_id, int value);
             };
         protected:
             inline static uint32_t next_net_id = 1;
