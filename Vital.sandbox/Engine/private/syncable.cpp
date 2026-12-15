@@ -59,6 +59,13 @@ namespace Vital::Engine {
         buffer[offset+3] = (value >> 24) & 0xFF;
     }
 
+    void ISyncable::Internal::send_world_sync(const char* method, uint32_t net_id, int value) {
+        #if !defined(VSDK_Client)
+            Manager::Network::rpc(true, method, (int)net_id, value);
+        #else
+            Manager::Network::rpc_id(false, 1, method, (int)net_id, value);
+        #endif
+    }
 }
 
 namespace Vital::Engine {
