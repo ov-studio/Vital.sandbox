@@ -184,7 +184,6 @@ namespace Vital::Engine {
     }
 
     bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
-        constexpr float MOVE_EPSILON = 0.001f;
         return (
             (pos - sync_last_pos).length() > MOVE_EPSILON || 
             (rot - sync_last_rot).length() > MOVE_EPSILON || 
