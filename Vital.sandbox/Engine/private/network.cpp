@@ -634,11 +634,11 @@ namespace Vital::Engine {
     //     their parent), applies, then relays to every client.
     //     The owner receives its own echo too; applying the same value again is idempotent.
     void Network::_sync_dimension(int net_id, int dimension) {
-        sync_world(net_id, dimension, false);
+        sync_world(net_id, dimension, true);
     }
 
     void Network::_sync_interior(int net_id, int interior) {
-        sync_world(net_id, interior, true);
+        sync_world(net_id, interior, false);
     }
 
     void Network::sync_world(int net_id, int value, bool interior) {
