@@ -250,7 +250,7 @@ namespace Vital::Engine {
     }
 
     // Attached = parented to another entity. Only root entities (direct Core children) own a
-    // dimension; attached ones always follow their parent, so a child can never split from it.
+    // dimension / interior; attached ones always follow their parent, so a child can never split from it.
     bool World::is_attached(godot::Node* node) {
         auto parent = node ? node -> get_parent() : nullptr;
         return parent && parent != Vital::Engine::Core::get_singleton();
