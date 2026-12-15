@@ -163,9 +163,6 @@ namespace Vital::Engine {
             void apply_parent(godot::Node* parent_node);
             #endif
         public:
-            virtual godot::Node3D* get_sync_node() = 0;
-
-
             // Managers //
             virtual void destroy_sync() = 0;
             virtual void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) = 0;
@@ -185,6 +182,7 @@ namespace Vital::Engine {
 
 
             // Getters //
+            virtual godot::Node3D* get_sync_node() = 0;
             virtual Type get_sync_type() const = 0;
             virtual std::string get_sync_name() const { return ""; }
             virtual uint32_t get_net_id() const { return net_id; }
