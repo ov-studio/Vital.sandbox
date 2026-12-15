@@ -176,7 +176,7 @@ namespace Vital::Manager {
 
     #if !defined(VSDK_Client)
     bool Asset::start_http_server() {
-        if (http_server.is_running()) return true;
+        if (is_http_server_running()) return true;
 
         http_server.get("/asset", [this](const httplib::Request& req, httplib::Response& res) {
             if (!req.has_param("path")) { res.status = 400; res.set_content("Missing path", "text/plain"); return; }
@@ -259,7 +259,7 @@ namespace Vital::Manager {
         http_server.stop();
     }
 
-    bool Asset::is_http_running() const {
+    bool Asset::is_http_server_running() const {
         return http_server.is_running();
     }
 
