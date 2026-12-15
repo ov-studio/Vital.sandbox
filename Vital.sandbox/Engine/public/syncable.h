@@ -100,7 +100,7 @@ namespace Vital::Engine {
                 static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
                 #endif
 
-                
+
                 // Helpers //
                 static float read_f32(const godot::PackedByteArray& buffer, int offset);
                 static uint16_t read_u16(const godot::PackedByteArray& buffer, int offset);
