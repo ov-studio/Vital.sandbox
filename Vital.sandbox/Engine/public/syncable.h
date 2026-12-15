@@ -83,19 +83,19 @@ namespace Vital::Engine {
         private:
             struct Internal {
                 // Constants //
-                static constexpr uint16_t MASK_TRANSFORM        = 0x003F;      // position and rotation, always present
-                static constexpr uint16_t MASK_PX               = 1 << 0;      // position X present
-                static constexpr uint16_t MASK_PY               = 1 << 1;      // position Y present
-                static constexpr uint16_t MASK_PZ               = 1 << 2;      // position Z present
-                static constexpr uint16_t MASK_RX               = 1 << 3;      // rotation X present
-                static constexpr uint16_t MASK_RY               = 1 << 4;      // rotation Y present
-                static constexpr uint16_t MASK_RZ               = 1 << 5;      // rotation Z present
-                static constexpr uint16_t MASK_VX               = 1 << 6;      // velocity X present
-                static constexpr uint16_t MASK_VY               = 1 << 7;      // velocity Y present
-                static constexpr uint16_t MASK_VZ               = 1 << 8;      // velocity Z present
-                static constexpr uint16_t MASK_SX               = 1 << 9;      // scale X present
-                static constexpr uint16_t MASK_SY               = 1 << 10;     // scale Y present
-                static constexpr uint16_t MASK_SZ               = 1 << 11;     // scale Z present
+                static constexpr uint16_t MASK_TRANSFORM   = 0x003F;      // position and rotation, always present
+                static constexpr uint16_t MASK_PX          = 1 << 0;      // position X present
+                static constexpr uint16_t MASK_PY          = 1 << 1;      // position Y present
+                static constexpr uint16_t MASK_PZ          = 1 << 2;      // position Z present
+                static constexpr uint16_t MASK_RX          = 1 << 3;      // rotation X present
+                static constexpr uint16_t MASK_RY          = 1 << 4;      // rotation Y present
+                static constexpr uint16_t MASK_RZ          = 1 << 5;      // rotation Z present
+                static constexpr uint16_t MASK_VX          = 1 << 6;      // velocity X present
+                static constexpr uint16_t MASK_VY          = 1 << 7;      // velocity Y present
+                static constexpr uint16_t MASK_VZ          = 1 << 8;      // velocity Z present
+                static constexpr uint16_t MASK_SX          = 1 << 9;      // scale X present
+                static constexpr uint16_t MASK_SY          = 1 << 10;     // scale Y present
+                static constexpr uint16_t MASK_SZ          = 1 << 11;     // scale Z present
                 #if !defined(VSDK_Client)
                 static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
                 #endif
