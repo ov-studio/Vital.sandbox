@@ -75,9 +75,9 @@ namespace Vital::Manager {
             std::mutex pending_blendshape_mutex;
 
             // dimension / interior: net_id → last value received before the entity registered.
-            std::unordered_map<uint32_t, int> pending_dimension_syncs;
-            std::unordered_map<uint32_t, int> pending_interior_syncs;
-            std::mutex pending_dimension_mutex;
+            // Index 0 = dimension, 1 = interior (see defer_world_sync).
+            std::array<std::unordered_map<uint32_t, int>, 2> pending_world_syncs;
+            std::mutex pending_world_mutex;
 
             // anim_layer: net_id → list of (layer, mode, name, loop, speed, weight, blend_time) entries.
             // anim_layer_filter: net_id → list of (layer, enabled, bone_paths) entries.
@@ -268,8 +268,7 @@ namespace Vital::Manager {
 
             // Buffers a _sync_dimension / _sync_interior for a net_id not yet registered (last write wins);
             // replay_pending_syncs() applies it once the entity registers.
-            void defer_dimension_sync(uint32_t net_id, int dimension);
-            void defer_interior_sync(uint32_t net_id, int interior);
+            void defer_world_sync(uint32_t net_id, int value, bool interior);
 
             // Buffers an animation-layer sync/filter for a net_id not yet registered
             // (e.g. the state-dump RPCs sent to a late-joiner in send_full_state_to_peer
