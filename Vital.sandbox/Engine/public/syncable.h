@@ -206,14 +206,10 @@ namespace Vital::Engine {
 
 
             // Misc //
-            static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
-            // One entity's transform: [id u32][mask u16][sender ms u16][f32 per present component]. Entries stand alone, so a lost packet can't affect later ones
-            // Returns the bytes written (at most SYNC_PACKET_MAX), 0 if a value isn't finite
-            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
-            // Returns the bytes read, -1 if the entry is malformed. Left out velocity is 0 and left out scale is 1
-            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
-            // Send time for entries created on this machine, counted in physics ticks
             static uint16_t clock_stamp();
+            static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
+            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
+            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
     };
 
 
