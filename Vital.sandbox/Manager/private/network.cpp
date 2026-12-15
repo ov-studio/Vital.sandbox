@@ -1219,15 +1219,6 @@ namespace Vital::Manager {
         return ep->get_statistic(godot::ENetPacketPeer::PEER_ROUND_TRIP_TIME);
     }
 
-    double Network::get_peer_last_rtt(int peer_id) const {
-        #if !defined(VSDK_Client)
-        if (!is_peer_valid(peer_id)) return -1.0;
-        #endif
-        auto ep = _enet_peer_for(peer, peer_id);
-        if (!ep.is_valid()) return -1.0;
-        return ep->get_statistic(godot::ENetPacketPeer::PEER_LAST_ROUND_TRIP_TIME);
-    }
-
     double Network::get_peer_packet_loss(int peer_id) const {
         #if !defined(VSDK_Client)
         if (!is_peer_valid(peer_id)) return -1.0;
