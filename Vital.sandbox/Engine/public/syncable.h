@@ -97,7 +97,7 @@ namespace Vital::Engine {
                 static constexpr uint16_t MASK_SY          = 1 << 10;     // scale Y present
                 static constexpr uint16_t MASK_SZ          = 1 << 11;     // scale Z present
                 #if !defined(VSDK_Client)
-                static constexpr uint32_t FORCE_SYNC_MAGIC      = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
+                static constexpr uint32_t FORCE_SYNC_MAGIC = 0x56535354u; // 'VSST' — magic prefix that marks a force-transform broadcast packet
                 #endif
 
 
