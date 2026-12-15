@@ -82,6 +82,10 @@ namespace Vital::Engine {
         #endif
     }
 
+    godot::RID World::Internal::get_default_space() {
+        return Vital::Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
+    }
+
     // Physics space of a world (dimension 0 + interior 0 = the default world space)
     godot::RID World::Internal::get_space(int dimension, int interior) {
         auto default_space = get_default_space();
