@@ -298,14 +298,8 @@ namespace Vital::Engine {
         if (written <= 0) return;
         
         buf.resize(8 + written);
-        auto wu32 = [&](int off, uint32_t v) {
-            buf[off]   =  v        & 0xFF;
-            buf[off+1] = (v >>  8) & 0xFF;
-            buf[off+2] = (v >> 16) & 0xFF;
-            buf[off+3] = (v >> 24) & 0xFF;
-        };
-        wu32(0, Internal::FORCE_SYNC_MAGIC);
-        wu32(4, (uint32_t)written);
+        Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
+        Internal::write_u32(buf, 4, (uint32_t)written);
 
         Manager::Network::get_singleton() -> broadcast_sync(buf);
         if (sync_authority > 1) {
