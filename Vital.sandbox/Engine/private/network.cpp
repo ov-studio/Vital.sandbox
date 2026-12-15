@@ -646,8 +646,8 @@ namespace Vital::Engine {
         if (!mgr) return;
         Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
         auto set_world = [&](godot::Node* node) {
-            if (interior) Engine::World::set_interior(node, value);
-            else Engine::World::set_dimension(node, value);
+            if (is_dimension) Engine::World::set_dimension(node, value);
+            else Engine::World::set_interior(node, value);
         };
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
