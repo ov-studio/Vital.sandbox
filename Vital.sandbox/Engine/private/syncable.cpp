@@ -384,8 +384,6 @@ namespace Vital::Engine {
 
 
     // Misc //
-
-
     uint16_t ISyncable::clock_stamp() {
         auto engine = godot::Engine::get_singleton();
         return static_cast<uint16_t>(engine -> get_physics_frames() * 1000 / engine -> get_physics_ticks_per_second());
@@ -435,5 +433,4 @@ namespace Vital::Engine {
         out_scale = godot::Vector3(values[9], values[10], values[11]);
         return cursor - offset;
     }
-
 }
