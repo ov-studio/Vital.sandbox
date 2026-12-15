@@ -271,7 +271,7 @@ namespace Vital::Engine {
         return Internal::get_axis(node, Internal::META_INTERIOR);
     }
 
-    // Read-only lookup for queries: never creates a space, an unused dimension has none (= nothing in it)
+    // Read-only lookup for queries: never creates a space, an unused world has none (= nothing in it)
     godot::RID World::find_space(int dimension, int interior) {
         if (dimension < 0 || dimension > LIMIT || interior < 0 || interior > LIMIT || Internal::space_key(dimension, interior) == 0) {
             return Vital::Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
