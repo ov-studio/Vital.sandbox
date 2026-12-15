@@ -641,25 +641,25 @@ namespace Vital::Engine {
         sync_world(net_id, interior, false);
     }
 
-    void Network::sync_world(int net_id, int value, bool is_dimension) {
+    void Network::sync_world(int net_id, int value, bool dimension) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
         Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
         auto set_world = [&](godot::Node* node) {
-            if (is_dimension) Engine::World::set_dimension(node, value);
+            if (dimension) Engine::World::set_dimension(node, value);
             else Engine::World::set_interior(node, value);
         };
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
-            mgr->defer_world_sync((uint32_t)net_id, value, is_dimension);
+            mgr->defer_world_sync((uint32_t)net_id, value, dimension);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
         if (node) set_world(node);
         #else
-        const char* axis = is_dimension ? "dimension" : "interior";
-        const char* method = is_dimension ? "_sync_dimension" : "_sync_interior";
+        const char* axis = dimension ? "dimension" : "interior";
+        const char* method = dimension ? "_sync_dimension" : "_sync_interior";
         if (!entity) return;
         auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
         int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;

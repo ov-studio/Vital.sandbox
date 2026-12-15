@@ -148,10 +148,10 @@ namespace Vital::Sandbox::API {
                 });
             }
             if constexpr (node_type == Type::Spatial || node_type == Type::Camera) {
-                for (auto is_dimension : {true, false}) {
-                    vm_module::bind_method<Instance>(vm, is_dimension ? "get_dimension" : "get_interior", [is_dimension](auto vm, auto self, auto& id) -> int {
+                for (auto dimension : {true, false}) {
+                    vm_module::bind_method<Instance>(vm, dimension ? "get_dimension" : "get_interior", [dimension](auto vm, auto self, auto& id) -> int {
                         auto node = self -> get_node();
-                        vm -> push_value(is_dimension ? Vital::Engine::World::get_dimension(node) : Vital::Engine::World::get_interior(node));
+                        vm -> push_value(dimension ? Vital::Engine::World::get_dimension(node) : Vital::Engine::World::get_interior(node));
                         return 1;
                     });
                 }
@@ -238,9 +238,9 @@ namespace Vital::Sandbox::API {
                 });
             }
             if constexpr ((node_type == Type::Spatial || node_type == Type::Camera) && !child_entity) {
-                for (auto is_dimension : {true, false}) {
-                    std::string axis = is_dimension ? "dimension" : "interior";
-                    API::Syncable::bind_method<Instance>(vm, "set_" + axis, [is_dimension, axis](auto vm, auto self, auto& id) -> int {
+                for (auto dimension : {true, false}) {
+                    std::string axis = dimension ? "dimension" : "interior";
+                    API::Syncable::bind_method<Instance>(vm, "set_" + axis, [dimension, axis](auto vm, auto self, auto& id) -> int {
                         vm_args(vm, id, "(" + axis + ")", true)
                             .require(2, &Machine::is_number)
                             .validate(2, [](Machine* vm, int idx) { return Vital::Engine::World::is_valid(vm -> get_double(idx)); }, fmt::format("out of range [0 - {}]", Vital::Engine::World::LIMIT));
@@ -248,15 +248,15 @@ namespace Vital::Sandbox::API {
                         auto node = self -> get_node();
                         auto value = vm -> get_int(2);
                         if constexpr (node_type == Type::Camera) {
-                            if (is_dimension) Vital::Engine::World::set_camera_dimension(node, value);
+                            if (dimension) Vital::Engine::World::set_camera_dimension(node, value);
                             else Vital::Engine::World::set_camera_interior(node, value);
                         }
                         else {
                             if (Vital::Engine::World::is_attached(node)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("cannot set the {} of an attached entity, it follows its parent", axis));
-                            if (is_dimension) Vital::Engine::World::set_dimension(node, value);
+                            if (dimension) Vital::Engine::World::set_dimension(node, value);
                             else Vital::Engine::World::set_interior(node, value);
                             if (auto syncable = dynamic_cast<Vital::Engine::ISyncable*>(node)) {
-                                if (is_dimension) syncable -> sync_dimension(value);
+                                if (dimension) syncable -> sync_dimension(value);
                                 else syncable -> sync_interior(value);
                             }
                         }

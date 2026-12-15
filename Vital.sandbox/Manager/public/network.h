@@ -268,7 +268,7 @@ namespace Vital::Manager {
 
             // Buffers a _sync_dimension / _sync_interior for a net_id not yet registered (last write wins);
             // replay_pending_syncs() applies it once the entity registers.
-            void defer_world_sync(uint32_t net_id, int value, bool is_dimension);
+            void defer_world_sync(uint32_t net_id, int value, bool dimension);
 
             // Buffers an animation-layer sync/filter for a net_id not yet registered
             // (e.g. the state-dump RPCs sent to a late-joiner in send_full_state_to_peer
