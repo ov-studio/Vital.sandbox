@@ -645,18 +645,18 @@ namespace Vital::Engine {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
         Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        auto set_world = [&](godot::Node* node) {
+            if (interior) Engine::World::set_interior(node, value);
+            else Engine::World::set_dimension(node, value);
+        };
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
-            if (interior) mgr->defer_interior_sync((uint32_t)net_id, value);
-            else mgr->defer_dimension_sync((uint32_t)net_id, value);
+            mgr->defer_world_sync((uint32_t)net_id, value, interior);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-        if (node) {
-            if (interior) Engine::World::set_interior(node, value);
-            else Engine::World::set_dimension(node, value);
-        }
+        if (node) set_world(node);
         #else
         const char* axis = interior ? "interior" : "dimension";
         const char* method = interior ? "_sync_interior" : "_sync_dimension";
@@ -683,8 +683,7 @@ namespace Vital::Engine {
             mgr->report_violation(sender, axis, "attached", (uint32_t)net_id);
             return;
         }
-        if (interior) Engine::World::set_interior(node, value);
-        else Engine::World::set_dimension(node, value);
+        set_world(node);
         Manager::Network::rpc(false, method, net_id, value);
         #endif
     }
