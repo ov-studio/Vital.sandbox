@@ -196,7 +196,7 @@ namespace Vital::Engine {
         if (!core) return;
         #if defined(VSDK_Client)
         auto viewer = Internal::get_viewer();
-        if (!Internal::refreshed || viewer.active != Internal::last_viewer.active || viewer.dimension != Internal::last_viewer.dimension || viewer.interior != Internal::last_viewer.interior || viewer.camera != Internal::last_viewer.camera) {
+        if (!Internal::refreshed || !(viewer == Internal::last_viewer)) {
             Internal::refreshed = true;
             Internal::last_viewer = viewer;
             dirty = false;
@@ -219,7 +219,7 @@ namespace Vital::Engine {
             auto viewport = core ? core -> get_viewport() : nullptr;
             auto world = viewport ? viewport -> get_world_3d() : godot::Ref<godot::World3D>();
             if (world.is_valid()) Internal::release(core, world -> get_space());
-            for (auto& [dimension, space] : Internal::spaces) server -> free_rid(space);
+            for (auto& [key, space] : Internal::spaces) server -> free_rid(space);
         }
         Internal::spaces.clear();
         Internal::refreshed = false;
