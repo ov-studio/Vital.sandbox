@@ -195,7 +195,7 @@ namespace Vital::Engine {
     }
 
     // Called every frame from Core::_process and right after the active camera changes.
-    // Client: full re-apply when the active camera, or its dimension, changes (incl. none).
+    // Client: full re-apply when the active camera, or its dimension / interior, changes (incl. none).
     // Both: newly added Core children get gated / moved into their physics space.
     void World::refresh() {
         auto core = Vital::Engine::Core::get_singleton();
