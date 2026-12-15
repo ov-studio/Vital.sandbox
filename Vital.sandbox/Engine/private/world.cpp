@@ -126,30 +126,30 @@ namespace Vital::Engine {
         if (node_3d && !godot::Object::cast_to<godot::Camera3D>(node)) {
             auto scope = has_dimension(node) || has_interior(node) || node -> get_parent() == Vital::Engine::Core::get_singleton();
             if (scope && !visible) {
-                if (!node_3d -> has_meta(Internal::META_FORCE_HIDDEN)) {
-                    node_3d -> set_meta(Internal::META_USER_VISIBLE, node_3d -> is_visible());
-                    node_3d -> set_meta(Internal::META_FORCE_HIDDEN, true);
+                if (!node_3d -> has_meta(META_FORCE_HIDDEN)) {
+                    node_3d -> set_meta(META_USER_VISIBLE, node_3d -> is_visible());
+                    node_3d -> set_meta(META_FORCE_HIDDEN, true);
                 }
                 node_3d -> set_visible(false);
             }
-            else if (node_3d -> has_meta(Internal::META_FORCE_HIDDEN)) {
-                node_3d -> set_visible((bool)node_3d -> get_meta(Internal::META_USER_VISIBLE));
-                node_3d -> remove_meta(Internal::META_FORCE_HIDDEN);
-                node_3d -> remove_meta(Internal::META_USER_VISIBLE);
+            else if (node_3d -> has_meta(META_FORCE_HIDDEN)) {
+                node_3d -> set_visible((bool)node_3d -> get_meta(META_USER_VISIBLE));
+                node_3d -> remove_meta(META_FORCE_HIDDEN);
+                node_3d -> remove_meta(META_USER_VISIBLE);
             }
         }
         if (auto player = godot::Object::cast_to<godot::AudioStreamPlayer3D>(node)) {
             if (!visible) {
-                if (!player -> has_meta(Internal::META_FORCE_MUTED)) {
-                    player -> set_meta(Internal::META_USER_VOLUME, player -> get_volume_linear());
-                    player -> set_meta(Internal::META_FORCE_MUTED, true);
+                if (!player -> has_meta(META_FORCE_MUTED)) {
+                    player -> set_meta(META_USER_VOLUME, player -> get_volume_linear());
+                    player -> set_meta(META_FORCE_MUTED, true);
                 }
                 player -> set_volume_linear(0.0f);
             }
-            else if (player -> has_meta(Internal::META_FORCE_MUTED)) {
-                player -> set_volume_linear((float)player -> get_meta(Internal::META_USER_VOLUME));
-                player -> remove_meta(Internal::META_FORCE_MUTED);
-                player -> remove_meta(Internal::META_USER_VOLUME);
+            else if (player -> has_meta(META_FORCE_MUTED)) {
+                player -> set_volume_linear((float)player -> get_meta(META_USER_VOLUME));
+                player -> remove_meta(META_FORCE_MUTED);
+                player -> remove_meta(META_USER_VOLUME);
             }
         }
         #endif
