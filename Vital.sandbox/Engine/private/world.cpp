@@ -162,16 +162,7 @@ namespace Vital::Engine {
     // first, since freeing a space under live objects is physics-backend dependent. Anything that
     // survives is re-gated and re-spaced on the next refresh, spaces get recreated on demand.
     void World::Internal::release(godot::Node* node, godot::RID default_space) {
-        auto server = godot::PhysicsServer3D::get_singleton();
-        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) {
-            if (object -> is_inside_tree()) {
-                auto rid = object -> get_rid();
-                if (godot::Object::cast_to<godot::Area3D>(object)) {
-                    if (server -> area_get_space(rid) != default_space) server -> area_set_space(rid, default_space);
-                }
-                else if (server -> body_get_space(rid) != default_space) server -> body_set_space(rid, default_space);
-            }
-        }
+        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, default_space);
         for (int i = 0; i < node -> get_child_count(); i++) release(node -> get_child(i), default_space);
     }
 
