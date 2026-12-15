@@ -39,7 +39,7 @@ namespace Vital::Engine {
         friend class Network;
         friend class Model;
         public:
-            static constexpr int   SYNC_PACKET_MAX      = 54;     // max bytes per delta entry (pos+rot+vel+scale)
+            static constexpr int   SYNC_PACKET_MAX      = 56;     // largest entry (pos+rot+vel+scale)
             static constexpr float SYNC_VEL_EPSILON     = 0.01f;  // velocity this close to 0 is left out of an entry
             static constexpr float SYNC_SCALE_EPSILON   = 0.001f; // scale this close to 1 is left out of an entry
             static constexpr float MOVE_EPSILON         = 0.001f; // has_sync_moved() cutoff — pos(m)/rot(deg)/scale delta magnitude below which a transform counts as unchanged
@@ -49,7 +49,6 @@ namespace Vital::Engine {
             static constexpr float SNAP_THRESHOLD       = 5.0f;   // units — teleport if gap exceeds this
             static constexpr float VEL_THRESHOLD        = 0.05f;  // units/sec — "moving" cutoff
             static constexpr float RESYNC_GAP_THRESHOLD = 0.5f;   // seconds — inter-packet silence that signals a stream gap; resets buffer and jitter state
-            static constexpr float BUFFER_DELAY_MIN     = 0.033f; // floor — keeps real bracketing snapshot; must stay >= interp_step (1/sync_rate) or the renderer falls into the extrapolation branch on every tick.
             static constexpr float BUFFER_DELAY_MAX     = 0.30f;  // default ceiling (300ms) — overridable
             static constexpr float JITTER_MARGIN        = 1.5f;   // default stddev multiplier — overridable
             static constexpr int   JITTER_WINDOW        = 16;     // more samples for stable estimate
@@ -71,7 +70,7 @@ namespace Vital::Engine {
                 godot::Vector3 pos;
                 godot::Vector3 rot;
                 godot::Vector3 vel;
-                float time = -1.0f;
+                double time = -1.0;
             };
 
             #if !defined(VSDK_Client)
@@ -128,10 +127,14 @@ namespace Vital::Engine {
             godot::Vector3 sync_far_pos;
             int snap_head = 0;
             int snap_count = 0;
-            float snap_clock = 0.0f;
+            double snap_play = -1.0;        // playback clock: follows frame deltas, corrected toward the steady clock
+            double sync_remote_time = 0.0;  // sender time of the newest snapshot, seconds since the last resync
+            double sync_clock_offset = 0.0; // local time = sender time + offset
+            uint16_t sync_rx_stamp = 0;     // sender timestamp (ms) of the update being applied, relayed by the server
+            uint16_t sync_last_stamp = 0;
+            float target_delay = BUFFER_DELAY;
             float interp_step = 1.0f / 20.0f;
             bool interp_ready = false;
-            float jitter_last_arrival = -1.0f;
             double real_arrival_time = -1.0;
             float jitter_intervals[JITTER_WINDOW] = {};
             int jitter_idx = 0;
@@ -206,11 +209,13 @@ namespace Vital::Engine {
 
             // Misc //
             static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
-            // One entity's transform: [id u32][mask u16][f32 per present component]. Entries stand alone, so a lost packet can't affect later ones
+            // One entity's transform: [id u32][mask u16][sender ms u16][f32 per present component]. Entries stand alone, so a lost packet can't affect later ones
             // Returns the bytes written (at most SYNC_PACKET_MAX), 0 if a value isn't finite
-            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
+            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
             // Returns the bytes read, -1 if the entry is malformed. Left out velocity is 0 and left out scale is 1
-            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
+            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
+            // Send time for entries created on this machine, counted in physics ticks
+            static uint16_t clock_stamp();
     };
 
     
