@@ -240,6 +240,7 @@ namespace Vital::Sandbox::API {
             if constexpr ((node_type == Type::Spatial || node_type == Type::Camera) && !child_entity) {
                 for (auto dimension : {true, false}) {
                     std::string axis = dimension ? "dimension" : "interior";
+                    
                     API::Syncable::bind_method<Instance>(vm, "set_" + axis, [dimension, axis](auto vm, auto self, auto& id) -> int {
                         vm_args(vm, id, "(" + axis + ")", true)
                             .require(2, &Machine::is_number)
