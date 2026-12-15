@@ -212,7 +212,6 @@ namespace Vital::Engine {
             static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
     };
 
-
     // Net id of the replicated entity `node` is parented under, 0 if it has none (local, unparented or the parent isn't syncable).
     // Shared by everything that needs it (collision shapes, vehicle wheels, ...) instead of each re-implementing the parent lookup.
     inline uint32_t get_parent_net_id(const godot::Node* node) {
