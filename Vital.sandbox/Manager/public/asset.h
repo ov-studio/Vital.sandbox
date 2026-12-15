@@ -102,7 +102,7 @@ namespace Vital::Manager {
             #if !defined(VSDK_Client)
             bool start_http_server();
             void stop_http_server();
-            bool is_http_running() const;
+            bool is_http_server_running() const;
             #endif
 
 
