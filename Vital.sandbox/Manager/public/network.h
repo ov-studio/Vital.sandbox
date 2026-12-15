@@ -288,7 +288,6 @@ namespace Vital::Manager {
             // ENet peer stats (ms / ratio). Returns -1 if peer is unknown or not connected.
             // Backed by ENetPacketPeer::get_statistic — zero extra traffic.
             double get_peer_rtt(int peer_id) const;            // mean RTT (PEER_ROUND_TRIP_TIME), in ms
-            double get_peer_last_rtt(int peer_id) const;       // last sample (PEER_LAST_ROUND_TRIP_TIME), in ms
             double get_peer_packet_loss(int peer_id) const;    // loss ratio (PEER_PACKET_LOSS), normalized to 0.0-1.0
 
             #if defined(VSDK_Client)
