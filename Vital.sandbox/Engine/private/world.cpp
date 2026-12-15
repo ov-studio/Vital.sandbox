@@ -154,7 +154,7 @@ namespace Vital::Engine {
             }
         }
         #endif
-        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) apply_space(object, dimension, interior);
+        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, get_space(dimension, interior));
         for (int i = 0; i < node -> get_child_count(); i++) apply(node -> get_child(i), viewer);
     }
 
