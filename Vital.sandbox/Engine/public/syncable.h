@@ -39,6 +39,7 @@ namespace Vital::Engine {
         friend class Network;
         friend class Model;
         public:
+            // Constants //
             static constexpr int   SYNC_PACKET_MAX      = 56;     // largest entry (pos+rot+vel+scale)
             static constexpr float SYNC_VEL_EPSILON     = 0.01f;  // velocity this close to 0 is left out of an entry
             static constexpr float SYNC_SCALE_EPSILON   = 0.001f; // scale this close to 1 is left out of an entry
