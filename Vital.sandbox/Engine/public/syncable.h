@@ -111,14 +111,27 @@ namespace Vital::Engine {
                 static void send_world_sync(const char* method, uint32_t net_id, int value);
             };
         protected:
+            // Identity //
             inline static uint32_t next_net_id = 1;
-            
             int sync_authority = 1; // Engine-side owner: 1 = server (Godot's server peer id), N = client peer N. Scripts see the server as 0
             uint32_t net_id = 0;
             uint32_t sync_parent_net_id = 0;
             bool sync_registered = false;
+
+
+            // Send //
             bool sync_sleeping = false;
             float sync_accum = 0.0f;
+            godot::Vector3 sync_last_pos;
+            godot::Vector3 sync_last_rot;
+            godot::Vector3 sync_last_vel;
+            godot::Vector3 sync_last_scale = godot::Vector3(1, 1, 1);
+            #if !defined(VSDK_Client)
+            std::optional<PendingForceTransform> pending_force_transform;
+            #endif
+
+
+            // Relay //
             float sync_refresh = 0.0f;
             float sync_idle = 0.0f;
             bool sync_dirty = false;
@@ -126,6 +139,10 @@ namespace Vital::Engine {
             bool sync_far_due = false;
             int sync_far_age = 0;
             godot::Vector3 sync_far_pos;
+
+
+            // Interpolation //
+            Snapshot snap_buf[SNAPSHOT_COUNT];
             int snap_head = 0;
             int snap_count = 0;
             double snap_play = -1.0;        // playback clock: follows frame deltas, corrected toward the steady clock
@@ -133,22 +150,14 @@ namespace Vital::Engine {
             double sync_clock_offset = 0.0; // local time = sender time + offset
             uint16_t sync_rx_stamp = 0;     // sender timestamp (ms) of the update being applied, relayed by the server
             uint16_t sync_last_stamp = 0;
-            float target_delay = BUFFER_DELAY;
             float interp_step = 1.0f / 20.0f;
             bool interp_ready = false;
             double real_arrival_time = -1.0;
+            float target_delay = BUFFER_DELAY;
+            float adaptive_delay = BUFFER_DELAY;
             float jitter_intervals[JITTER_WINDOW] = {};
             int jitter_idx = 0;
             int jitter_count = 0;
-            float adaptive_delay = BUFFER_DELAY;
-            godot::Vector3 sync_last_pos;
-            godot::Vector3 sync_last_rot;
-            godot::Vector3 sync_last_vel;
-            godot::Vector3 sync_last_scale = godot::Vector3(1, 1, 1);
-            Snapshot snap_buf[SNAPSHOT_COUNT];
-            #if !defined(VSDK_Client)
-            std::optional<PendingForceTransform> pending_force_transform;
-            #endif
 
 
             // Instantiators //
