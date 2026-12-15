@@ -46,10 +46,10 @@ namespace Vital::Engine {
             static constexpr int   SYNC_RATE            = 60;     // default sync rate in Hz
             static constexpr int   SNAPSHOT_COUNT       = 32;     // ~530ms of history at 60Hz — headroom above BUFFER_DELAY_MAX so a big adaptive buffer still has real snapshots behind it.
             static constexpr float BUFFER_DELAY         = 0.100f; // seed — ~6 packets at 60Hz; starts wide enough for high-latency links before adaptation kicks in
+            static constexpr float BUFFER_DELAY_MAX     = 0.30f;  // default ceiling (300ms) — overridable
             static constexpr float SNAP_THRESHOLD       = 5.0f;   // units — teleport if gap exceeds this
             static constexpr float VEL_THRESHOLD        = 0.05f;  // units/sec — "moving" cutoff
             static constexpr float RESYNC_GAP_THRESHOLD = 0.5f;   // seconds — inter-packet silence that signals a stream gap; resets buffer and jitter state
-            static constexpr float BUFFER_DELAY_MAX     = 0.30f;  // default ceiling (300ms) — overridable
             static constexpr float JITTER_MARGIN        = 1.5f;   // default stddev multiplier — overridable
             static constexpr int   JITTER_WINDOW        = 16;     // more samples for stable estimate
 
