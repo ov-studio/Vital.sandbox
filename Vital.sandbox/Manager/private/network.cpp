@@ -1138,9 +1138,9 @@ namespace Vital::Manager {
         pending_blendshape_syncs[net_id].push_back({ component, blend_shape, value });
     }
 
-    void Network::defer_world_sync(uint32_t net_id, int value, bool interior) {
+    void Network::defer_world_sync(uint32_t net_id, int value, bool is_dimension) {
         std::lock_guard<std::mutex> lock(pending_world_mutex);
-        pending_world_syncs[interior ? 1 : 0][net_id] = value;
+        pending_world_syncs[is_dimension ? 0 : 1][net_id] = value;
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
