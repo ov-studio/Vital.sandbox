@@ -260,22 +260,21 @@ namespace Vital::Engine {
         for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
     }
 
-    void ISyncable::sync_dimension(int dimension) {
-        if (!is_replicated()) return;
+    // Server broadcasts to everyone, a client reports to the server (which validates and relays)
+    static void send_world_sync(const char* method, uint32_t net_id, int value) {
         #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_sync_dimension", (int)net_id, dimension);
+        Manager::Network::rpc(true, method, (int)net_id, value);
         #else
-        Manager::Network::rpc_id(false, 1, "_sync_dimension", (int)net_id, dimension);
+        Manager::Network::rpc_id(false, 1, method, (int)net_id, value);
         #endif
     }
 
+    void ISyncable::sync_dimension(int dimension) {
+        if (is_replicated()) send_world_sync("_sync_dimension", net_id, dimension);
+    }
+
     void ISyncable::sync_interior(int interior) {
-        if (!is_replicated()) return;
-        #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_sync_interior", (int)net_id, interior);
-        #else
-        Manager::Network::rpc_id(false, 1, "_sync_interior", (int)net_id, interior);
-        #endif
+        if (is_replicated()) send_world_sync("_sync_interior", net_id, interior);
     }
 
     #if !defined(VSDK_Client)
