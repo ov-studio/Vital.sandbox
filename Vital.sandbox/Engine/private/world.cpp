@@ -154,7 +154,7 @@ namespace Vital::Engine {
         for (int i = 0; i < node -> get_child_count(); i++) apply(node -> get_child(i), viewer);
     }
 
-    // Session end (disconnect / shutdown): frees every dimension physics space and resets the
+    // Session end (disconnect / shutdown): frees every world physics space and resets the
     // refresh tracking. Objects still inside a dimension space are moved back to the default one
     // first, since freeing a space under live objects is physics-backend dependent. Anything that
     // survives is re-gated and re-spaced on the next refresh, spaces get recreated on demand.
