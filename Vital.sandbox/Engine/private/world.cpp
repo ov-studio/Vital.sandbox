@@ -291,12 +291,12 @@ namespace Vital::Engine {
         Internal::set_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    // Same as set, but leaves descendants' overrides alone (deferred network replay).
+    // Same as set_dimension, but leaves descendants' overrides alone (deferred network replay).
     void World::assign_dimension(godot::Node* node, int dimension) {
         Internal::assign_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    // Interior counterparts of set / assign: same rules, independent axis.
+    // Interior counterparts of set_dimension / assign_dimension: same rules, independent axis.
     void World::set_interior(godot::Node* node, int interior) {
         Internal::set_axis(node, Internal::META_INTERIOR, interior);
     }
