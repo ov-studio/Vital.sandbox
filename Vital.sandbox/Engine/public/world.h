@@ -51,6 +51,10 @@ namespace Vital::Engine {
                     int dimension = 0;
                     int interior = 0;
                     uint64_t camera = 0;
+
+                    bool operator==(const Viewer& other) const {
+                        return (active == other.active) && (dimension == other.dimension) && (interior == other.interior) && (camera == other.camera);
+                    }
                 };
 
 
@@ -78,8 +82,9 @@ namespace Vital::Engine {
                 static uint32_t space_key(int dimension, int interior);
                 static Viewer get_viewer();
                 static bool is_visible(int dimension, int interior, const Viewer& viewer);
+                static godot::RID get_default_space();
                 static godot::RID get_space(int dimension, int interior);
-                static void apply_space(godot::CollisionObject3D* object, int dimension, int interior);
+                static void set_space(godot::CollisionObject3D* object, godot::RID space);
                 static void apply(godot::Node* node, const Viewer& viewer);
                 static void release(godot::Node* node, godot::RID default_space);
                 static void sync_children(godot::Node* core, const Viewer& viewer, bool apply_new = true);
