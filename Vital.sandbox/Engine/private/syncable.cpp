@@ -64,61 +64,55 @@ namespace Vital::Engine {
 namespace Vital::Engine {
     // Helpers //
     void ISyncable::sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel) {
-        double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (!interp_ready) {
-            snap_clock = BUFFER_DELAY;
-            real_arrival_time = now;
-            jitter_last_arrival = snap_clock;
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        const double arrival_gap = now - real_arrival_time;
+        const double sent_gap = static_cast<int16_t>(static_cast<uint16_t>(sync_rx_stamp - sync_last_stamp)) / 1000.0;
+        // Start over on the first snapshot, after silence, or when the sender's clock changed
+        const bool resync = !interp_ready || arrival_gap > RESYNC_GAP_THRESHOLD || std::abs(sent_gap - arrival_gap) > RESYNC_GAP_THRESHOLD;
+        const Snapshot* newest = snap_count > 0 ? &snap_buf[(snap_head + SNAPSHOT_COUNT - 1) % SNAPSHOT_COUNT] : nullptr;
+        double time = now;
+
+        if (resync) {
+            snap_head = 0;
+            snap_count = 0;
+            jitter_idx = 0;
+            jitter_count = 0;
+            sync_remote_time = 0.0;
+            sync_clock_offset = now;
+            target_delay = adaptive_delay = 2.0f * interp_step;
             interp_ready = true;
         }
         else {
-            float interval = (real_arrival_time >= 0.0) ? static_cast<float>(now - real_arrival_time) : 0.0f;
-            if (interval > RESYNC_GAP_THRESHOLD) {
-                snap_count = 0;
-                snap_head  = 0;
-                jitter_idx = 0;
-                jitter_count = 0;
-                adaptive_delay = BUFFER_DELAY;
-                snap_clock = BUFFER_DELAY;
-                real_arrival_time = now;
-                jitter_last_arrival = snap_clock;
-                Snapshot& slot = snap_buf[snap_head];
-                slot.pos = pos;
-                slot.rot = rot;
-                slot.vel = vel;
-                slot.time = snap_clock - adaptive_delay;
-                snap_head = (snap_head + 1) % SNAPSHOT_COUNT;
-                snap_count = 1;
-                return;
-            }
+            if (sent_gap <= 0.0) return; // repeat of a snapshot that is already buffered
+            sync_remote_time += sent_gap;
+            // Snapshots are placed by when they were sent, so uneven arrival doesn't become uneven movement.
+            // The offset follows the fastest arrivals at once and slower ones gradually
+            const double sample = now - sync_remote_time;
+            if (sample < sync_clock_offset) sync_clock_offset = sample;
+            else sync_clock_offset += (sample - sync_clock_offset) * 0.02;
+            time = sync_remote_time + sync_clock_offset;
+            if (newest) time = std::max(time, newest -> time + 0.001);
 
-            if (interval > 0.0f) {
-                jitter_intervals[jitter_idx] = interval;
-                jitter_idx = (jitter_idx + 1) % JITTER_WINDOW;
-                if (jitter_count < JITTER_WINDOW) jitter_count++;
-
-                float mean = 0.0f;
-                for (int i = 0; i < jitter_count; i++) mean += jitter_intervals[i];
-                mean /= (float)jitter_count;
-                float variance = 0.0f;
-                for (int i = 0; i < jitter_count; i++) {
-                    float d = jitter_intervals[i] - mean;
-                    variance += d * d;
-                }
-                float stddev = (jitter_count > 1) ? std::sqrt(variance / (float)(jitter_count - 1)) : 0.0f;
-                float target = std::clamp(interp_step + sync_config.jitter_margin * stddev, BUFFER_DELAY_MIN, sync_config.buffer_delay_max);
-                if (target > adaptive_delay) adaptive_delay = target;
-                else adaptive_delay = adaptive_delay * 0.95f + target * 0.05f;
-            }
-            real_arrival_time = now;
-            jitter_last_arrival = snap_clock;
+            jitter_intervals[jitter_idx] = static_cast<float>(sample - sync_clock_offset);
+            jitter_idx = (jitter_idx + 1) % JITTER_WINDOW;
+            if (jitter_count < JITTER_WINDOW) jitter_count++;
+            float mean = 0.0f, variance = 0.0f;
+            for (int i = 0; i < jitter_count; i++) mean += jitter_intervals[i];
+            mean /= (float)jitter_count;
+            for (int i = 0; i < jitter_count; i++) variance += (jitter_intervals[i] - mean) * (jitter_intervals[i] - mean);
+            const float stddev = (jitter_count > 1) ? std::sqrt(variance / (float)(jitter_count - 1)) : 0.0f;
+            // Two send intervals keep a snapshot ahead of the render time even when one is skipped
+            const float floor_delay = 2.0f * interp_step;
+            target_delay = std::clamp(floor_delay + mean + sync_config.jitter_margin * stddev, floor_delay, std::max(floor_delay, sync_config.buffer_delay_max));
         }
 
+        sync_last_stamp = sync_rx_stamp;
+        real_arrival_time = now;
         Snapshot& slot = snap_buf[snap_head];
         slot.pos = pos;
         slot.rot = rot;
         slot.vel = vel;
-        slot.time = snap_clock - adaptive_delay;
+        slot.time = time;
         snap_head = (snap_head + 1) % SNAPSHOT_COUNT;
         if (snap_count < SNAPSHOT_COUNT) snap_count++;
     }
@@ -126,8 +120,15 @@ namespace Vital::Engine {
     void ISyncable::interp_process(double delta, godot::Vector3& out_pos, godot::Vector3& out_rot) {
         if (!interp_ready || snap_count == 0) return;
 
-        snap_clock += static_cast<float>(delta);
-        float render_time = snap_clock - adaptive_delay;
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        snap_play += delta;
+        if (snap_play < 0.0 || std::abs(now - snap_play) > 0.1) snap_play = now;
+        else snap_play += (now - snap_play) * 0.05;
+        // The delay changes slowly: a jump in it would show as a jump in position
+        const float step = static_cast<float>(delta);
+        adaptive_delay += std::clamp(target_delay - adaptive_delay, -0.05f * step, 0.25f * step);
+        const double render_time = snap_play - adaptive_delay;
+
         const Snapshot* before = nullptr;
         const Snapshot* after  = nullptr;
         for (int i = 0; i < snap_count; i++) {
@@ -143,27 +144,27 @@ namespace Vital::Engine {
             out_rot = after -> rot;
             return;
         }
-        
+
         if (!after) {
+            // Ran out of snapshots: carry on at the last velocity for a short while
             if (before -> vel.length() > VEL_THRESHOLD) {
-                float cap = interp_step;
-                float extra = std::min(render_time - before -> time, cap);
-                float t = cap > 0.0f ? std::clamp(extra / cap, 0.0f, 1.0f) : 0.0f;
-                float ease = 1.0f - t * 0.5f;
-                out_pos = before -> pos + before -> vel * extra * ease;
+                const float extra = std::min(static_cast<float>(render_time - before -> time), std::max(3.0f * interp_step, 0.1f));
+                out_pos = before -> pos + before -> vel * extra;
             }
             else out_pos = before -> pos;
             out_rot = before -> rot;
             return;
         }
 
-        float span = after -> time - before -> time;
-        if (span <= 0.0f) { out_pos = after -> pos; out_rot = after -> rot; return; }
-        float t = std::clamp((render_time - before -> time) / span, 0.0f, 1.0f);
+        double from = before -> time;
+        // An entity that was at rest sent nothing in between: don't start moving it early
+        if (before -> vel.length() <= VEL_THRESHOLD && after -> time - from > 3.0 * interp_step) from = after -> time - interp_step;
+        const double span = after -> time - from;
+        const float t = span > 0.0 ? std::clamp(static_cast<float>((render_time - from) / span), 0.0f, 1.0f) : 1.0f;
         if (before -> pos.distance_to(after -> pos) > sync_config.snap_threshold) {
             out_pos = after -> pos;
             out_rot = after -> rot;
-        } 
+        }
         else {
             out_pos = before -> pos.lerp(after -> pos, t);
             static constexpr float DEG2RAD = 3.14159265358979323846f / 180.0f;
@@ -248,9 +249,8 @@ namespace Vital::Engine {
     void ISyncable::reset_sync_state() {
         snap_head = 0;
         snap_count = 0;
-        snap_clock = 0.0f;
+        snap_play = -1.0;
         interp_ready = false;
-        jitter_last_arrival = -1.0f;
         real_arrival_time = -1.0;
         jitter_idx = 0;
         jitter_count = 0;
@@ -297,7 +297,7 @@ namespace Vital::Engine {
         sync_sleeping = false;
         sync_accum = 0.0f;
         buf.resize(8 + SYNC_PACKET_MAX);
-        int written = encode_entry(buf, 8, net_id, cur_pos, cur_rot, cur_vel, cur_scale);
+        int written = encode_entry(buf, 8, net_id, clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
         if (written <= 0) return;
         
         buf.resize(8 + written);
@@ -387,7 +387,12 @@ namespace Vital::Engine {
     // Misc //
 
 
-    int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
+    uint16_t ISyncable::clock_stamp() {
+        auto engine = godot::Engine::get_singleton();
+        return static_cast<uint16_t>(engine -> get_physics_frames() * 1000 / engine -> get_physics_ticks_per_second());
+    }
+
+    int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
         if (!pos.is_finite() || !rot.is_finite() || !vel.is_finite() || !scale.is_finite()) return 0;
         uint16_t mask = Internal::MASK_TRANSFORM;
         if (std::abs(vel.x) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VX;
@@ -399,7 +404,8 @@ namespace Vital::Engine {
 
         Internal::write_u32(buffer, offset, id);
         Internal::write_u16(buffer, offset + 4, mask);
-        int cursor = offset + 6;
+        Internal::write_u16(buffer, offset + 6, stamp);
+        int cursor = offset + 8;
         const float values[] = { pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, vel.x, vel.y, vel.z, scale.x, scale.y, scale.z };
         for (int i = 0; i < 12; i++) {
             if (!(mask & (1 << i))) continue;
@@ -409,12 +415,13 @@ namespace Vital::Engine {
         return cursor - offset;
     }
 
-    int ISyncable::decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
-        if (offset + 6 > buf_size) return -1;
+    int ISyncable::decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
+        if (offset + 8 > buf_size) return -1;
         out_id = Internal::read_u32(buffer, offset);
         const uint16_t mask = Internal::read_u16(buffer, offset + 4);
         if ((mask & Internal::MASK_TRANSFORM) != Internal::MASK_TRANSFORM) return -1; // position and rotation have no default
-        int cursor = offset + 6;
+        out_stamp = Internal::read_u16(buffer, offset + 6);
+        int cursor = offset + 8;
         float values[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1 };
         for (int i = 0; i < 12; i++) {
             if (!(mask & (1 << i))) continue;
