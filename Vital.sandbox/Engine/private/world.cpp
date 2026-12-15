@@ -58,7 +58,7 @@ namespace Vital::Engine {
         return ((uint32_t)dimension << 16) | (uint32_t)interior;
     }
 
-    // Currently active camera + its dimension
+    // Currently active camera + its dimension and interior
     World::Internal::Viewer World::Internal::get_viewer() {
         Viewer viewer;
         #if defined(VSDK_Client)
