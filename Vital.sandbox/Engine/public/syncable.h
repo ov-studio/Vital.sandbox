@@ -218,7 +218,7 @@ namespace Vital::Engine {
             static uint16_t clock_stamp();
     };
 
-    
+
     // Net id of the replicated entity `node` is parented under, 0 if it has none (local, unparented or the parent isn't syncable).
     // Shared by everything that needs it (collision shapes, vehicle wheels, ...) instead of each re-implementing the parent lookup.
     inline uint32_t get_parent_net_id(const godot::Node* node) {
