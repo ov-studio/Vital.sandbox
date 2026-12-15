@@ -277,11 +277,11 @@ namespace Vital::Engine {
     }
 
     void ISyncable::sync_dimension(int dimension) {
-        if (is_replicated()) send_world_sync("_sync_dimension", net_id, dimension);
+        if (is_replicated()) Internal::send_world_sync("_sync_dimension", net_id, dimension);
     }
 
     void ISyncable::sync_interior(int interior) {
-        if (is_replicated()) send_world_sync("_sync_interior", net_id, interior);
+        if (is_replicated()) Internal::send_world_sync("_sync_interior", net_id, interior);
     }
 
     #if !defined(VSDK_Client)
