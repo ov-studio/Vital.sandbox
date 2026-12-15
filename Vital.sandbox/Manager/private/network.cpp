@@ -1348,9 +1348,10 @@ namespace Vital::Manager {
         int end    = 8 + (int)payload_bytes;
         while (offset < end) {
             uint32_t net_id = 0;
+            uint16_t stamp = 0;
             godot::Vector3 pos, rot, vel, scale;
 
-            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, pos, rot, vel, scale);
+            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, pos, rot, vel, scale);
             if (consumed < 0) break;
             offset += consumed;
 
@@ -1362,6 +1363,7 @@ namespace Vital::Manager {
             if (!model) defer_transform_sync(net_id, pos, rot, vel, scale);
             #endif
             if (!model || own) continue;
+            model->sync_rx_stamp = stamp;
             model->apply_sync(pos, rot, vel, scale);
         }
     }
@@ -1387,8 +1389,9 @@ namespace Vital::Manager {
         int end    = 12 + (int)payload_bytes;
         while (offset < end) {
             uint32_t net_id = 0;
+            uint16_t stamp = 0;
             godot::Vector3 pos, rot, vel, scale;
-            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, pos, rot, vel, scale);
+            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, pos, rot, vel, scale);
             if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
             auto it = sync_id_map.find(net_id);
@@ -1400,6 +1403,7 @@ namespace Vital::Manager {
             if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
 
             if (authorized) {
+                model->sync_rx_stamp = stamp;
                 model->apply_sync(pos, rot, vel, scale);
                 model->sync_last_pos   = pos;
                 model->sync_last_rot   = rot;
@@ -1566,7 +1570,7 @@ namespace Vital::Manager {
             // Always zero velocity in state dump — continuous _sync_entities corrects
             // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
             godot::Vector3 vel;
-            int written = Engine::ISyncable::encode_entry(buf, cursor, model->get_net_id(), pos, rot, vel, scale);
+            int written = Engine::ISyncable::encode_entry(buf, cursor, model->get_net_id(), Engine::ISyncable::clock_stamp(), pos, rot, vel, scale);
             cursor += written;
         }
         buf.resize(cursor);
@@ -2186,7 +2190,8 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
         {
             // 1. Collect what has to go out this tick
-            struct Update { Engine::ISyncable* model; godot::Vector3 pos, rot, vel, scale; };
+            struct Update { Engine::ISyncable* model; godot::Vector3 pos, rot, vel, scale; uint16_t stamp; };
+            const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
             std::vector<Update> updates;
             for (auto model : snapshot) {
                 if (!model->is_sync_active()) continue;
@@ -2199,8 +2204,8 @@ namespace Vital::Manager {
                     const bool stale = model->sync_idle >= SYNC_STALE_UPLOAD;
                     if (!model->sync_dirty && !(refresh && stale)) continue;
                     model->sync_dirty = false;
-                    if (model->sync_received) updates.push_back({model, model->sync_last_pos, model->sync_last_rot, stale ? godot::Vector3() : model->sync_last_vel, model->sync_last_scale});
-                    else updates.push_back({model, model->get_sync_position(), model->get_sync_rotation(), godot::Vector3(), model->get_sync_scale()});
+                    if (model->sync_received) updates.push_back({model, model->sync_last_pos, model->sync_last_rot, stale ? godot::Vector3() : model->sync_last_vel, model->sync_last_scale, static_cast<uint16_t>(model->sync_rx_stamp + (stale ? static_cast<int>(model->sync_idle * 1000.0f) : 0))});
+                    else updates.push_back({model, model->get_sync_position(), model->get_sync_rotation(), godot::Vector3(), model->get_sync_scale(), now_stamp});
                     continue;
                 }
 
@@ -2213,7 +2218,7 @@ namespace Vital::Manager {
                 bool was_sleeping = model->sync_sleeping;
                 if (!moved) {
                     if (model->sync_sleeping) {
-                        if (refresh) updates.push_back({model, cur_pos, cur_rot, godot::Vector3(), cur_scale});
+                        if (refresh) updates.push_back({model, cur_pos, cur_rot, godot::Vector3(), cur_scale, now_stamp});
                         continue;
                     }
                     model->sync_sleeping = true;
@@ -2230,7 +2235,7 @@ namespace Vital::Manager {
                 model->sync_last_rot   = cur_rot;
                 model->sync_last_scale = cur_scale;
                 model->sync_last_vel   = cur_vel;
-                updates.push_back({model, cur_pos, cur_rot, cur_vel, cur_scale});
+                updates.push_back({model, cur_pos, cur_rot, cur_vel, cur_scale, now_stamp});
             }
             if (updates.empty() || connected_peers.empty()) return;
 
@@ -2274,7 +2279,7 @@ namespace Vital::Manager {
             entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
             for (size_t u = 0; u < updates.size(); u++) {
                 const Update& update = updates[u];
-                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model->get_net_id(), update.pos, update.rot, update.vel, update.scale);
+                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model->get_net_id(), update.stamp, update.pos, update.rot, update.vel, update.scale);
                 if (entry_size == 0) continue;
                 const uint8_t* bytes = entry.ptr();
                 const int owner = update.model->get_sync_authority();
@@ -2379,7 +2384,7 @@ namespace Vital::Manager {
                 model->sync_last_scale = cur_scale;
                 model->sync_last_vel   = cur_vel;
                 sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
-                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model->get_net_id(), cur_pos, cur_rot, cur_vel, cur_scale);
+                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model->get_net_id(), Engine::ISyncable::clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
                 if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + SYNC_PAYLOAD_LIMIT) flush();
             }
             flush();
