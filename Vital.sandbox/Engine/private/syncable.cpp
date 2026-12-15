@@ -51,7 +51,7 @@ namespace Vital::Engine {
         buffer[offset]   =  value       & 0xFF;
         buffer[offset+1] = (value >> 8) & 0xFF;
     }
-    
+
     void ISyncable::Internal::write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value) {
         buffer[offset]   =  value        & 0xFF;
         buffer[offset+1] = (value >>  8) & 0xFF;
