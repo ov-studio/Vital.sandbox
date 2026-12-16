@@ -25,7 +25,6 @@ namespace Vital::Sandbox {
         virtual ~vm_instance_base() = default;
         virtual void push_self(Machine* vm) = 0;
         virtual godot::Node3D* get_node_3d() { return nullptr; }
-        virtual std::shared_ptr<vm_instance_base> get_shared() { return nullptr; }
 
         template<typename NodeT>
         static bool is_node_streamed(NodeT* node) {
@@ -55,10 +54,6 @@ namespace Vital::Sandbox {
             std::string self_reference() const { return fmt::format("vm_instance:{}:{}:self", vm_module::scope_id(Derived::Owner::base_scope), id); }
             std::string value_reference(int idx) const { return fmt::format("vm_instance:{}:{}:value:{}", vm_module::scope_id(Derived::Owner::base_scope), id, idx); }
             std::string value_reference(const std::string& idx) const { return fmt::format("vm_instance:{}:{}:value:{}", vm_module::scope_id(Derived::Owner::base_scope), id, idx); }
-
-            std::shared_ptr<vm_instance_base> get_shared() override {
-                return this -> weak_from_this().lock();
-            }
 
             bool is_alive() const {
                 if constexpr (has_get_node<Derived>::value) return static_cast<bool>(static_cast<Derived*>(const_cast<vm_instance*>(this)) -> get_node());
