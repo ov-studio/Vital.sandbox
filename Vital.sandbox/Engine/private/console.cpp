@@ -704,8 +704,8 @@ namespace Vital::Engine {
                     Internal::fetch_mode_badge(mode),
                     message
                 )));
+                #endif
             }
-            #endif
         #else
             {
                 std::lock_guard<std::mutex> lock(stdout_mutex);
