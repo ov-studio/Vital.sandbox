@@ -116,6 +116,18 @@ namespace Vital::Engine {
         else if (server -> body_get_space(rid) != space) server -> body_set_space(rid, space);
     }
 
+    void World::Internal::notify(godot::Node3D* node, int dimension, int interior) {
+        auto key = space_key(dimension, interior);
+        auto previous = node -> has_meta(META_WORLD) ? (uint32_t)(int64_t)node -> get_meta(META_WORLD) : 0u;
+        if (previous == key) return;
+        node -> set_meta(META_WORLD, (int64_t)key);
+        Tool::Event::emit("entity:world_change", Tool::Stack({
+            node,
+            (int32_t)(previous >> 16), (int32_t)(previous & 0xFFFF),
+            (int32_t)dimension, (int32_t)interior
+        }));
+    }
+
     void World::Internal::apply(godot::Node* node, const Viewer& viewer) {
         if (!node) return;
         auto dimension = get_dimension(node);
