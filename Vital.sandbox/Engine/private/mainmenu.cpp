@@ -749,17 +749,17 @@ namespace Vital::Engine {
     void MainMenu::set_nickname(const std::string& value) {
         const auto first = value.find_first_not_of(" \t\r\n");
         const auto trimmed = first == std::string::npos ? std::string() : value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
-        std::string old_name, new_name;
+        std::string previous_nick, current_nick;
         {
             std::lock_guard lock(mutex);
             const bool loaded = settings.nickname.has_value();
-            old_name = (loaded && !settings.nickname -> empty()) ? *settings.nickname : Tool::get_username();
+            previous_nick = (loaded && !settings.nickname -> empty()) ? *settings.nickname : Tool::get_username();
             settings.nickname = trimmed;
-            new_name = trimmed.empty() ? Tool::get_username() : trimmed;
+            current_nick = trimmed.empty() ? Tool::get_username() : trimmed;
             if (!loaded) return;
         }
-        if (old_name == new_name) return;
-        Manager::Sandbox::get_singleton() -> signal("peer:nickname_change", Tool::StackValue(old_name), Tool::StackValue(new_name));
+        if (previous_nick == current_nick) return;
+        Manager::Sandbox::get_singleton() -> signal("peer:nickname_change", Tool::StackValue(previous_nick), Tool::StackValue(current_nick));
     }
 
 
