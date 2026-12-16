@@ -120,6 +120,7 @@ namespace Vital::Engine {
         if (!node) return;
         auto dimension = get_dimension(node);
         auto interior = get_interior(node);
+        if (auto entity = godot::Object::cast_to<godot::Node3D>(node)) notify(entity, dimension, interior);
         #if defined(VSDK_Client)
         auto visible = is_visible(dimension, interior, viewer);
         auto node_3d = godot::Object::cast_to<godot::Node3D>(node);
