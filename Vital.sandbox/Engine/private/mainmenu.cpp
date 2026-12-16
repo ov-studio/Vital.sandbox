@@ -759,7 +759,7 @@ namespace Vital::Engine {
             if (!loaded) return;
         }
         if (old_name == new_name) return;
-        Manager::Sandbox::get_singleton() -> signal("peer:nickname:change", Tool::StackValue(old_name), Tool::StackValue(new_name));
+        Manager::Sandbox::get_singleton() -> signal("peer:nickname_change", Tool::StackValue(old_name), Tool::StackValue(new_name));
     }
 
 
