@@ -59,6 +59,7 @@ namespace Vital::Engine {
 
 
                 // Constants //
+                static constexpr const char* META_WORLD = "vsdk_world";
                 static constexpr const char* META_DIMENSION = "vsdk_dimension";
                 static constexpr const char* META_INTERIOR = "vsdk_interior";
                 static constexpr const char* META_FORCE_HIDDEN = "vsdk_force_hidden";
@@ -85,6 +86,7 @@ namespace Vital::Engine {
                 static godot::RID get_default_space();
                 static godot::RID get_space(int dimension, int interior);
                 static void set_space(godot::CollisionObject3D* object, godot::RID space);
+                static void notify(godot::Node3D* node, int dimension, int interior);
                 static void apply(godot::Node* node, const Viewer& viewer);
                 static void release(godot::Node* node, godot::RID default_space);
                 static void sync_children(godot::Node* core, const Viewer& viewer, bool apply_new = true);
