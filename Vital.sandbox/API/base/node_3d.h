@@ -40,6 +40,28 @@ namespace Vital::Sandbox::API {
             }
             #endif
         }
+    
+        static void bind_world_events() {
+            static Tool::Event::Handle world_binding;
+            world_binding.bind("entity:world_change", [](Tool::Stack args) {
+                if (args.array.size() < 5 || !args.array[0].is_raw_ptr<godot::Node3D>()) return;
+                std::shared_ptr<vm_instance_base> entity;
+                {
+                    std::lock_guard<std::mutex> lock(vm_registry_mutex);
+                    auto it = vm_node_registry.find(args.array[0].as_raw_ptr<godot::Node3D>());
+                    if (it == vm_node_registry.end()) return;
+                    entity = it -> second -> get_shared();
+                }
+                if (!entity) return;
+                auto previous_dimension = args.array[1].as<int32_t>();
+                auto previous_interior = args.array[2].as<int32_t>();
+                auto current_dimension = args.array[3].as<int32_t>();
+                auto current_interior = args.array[4].as<int32_t>();
+                auto sandbox = Manager::Sandbox::get_singleton();
+                if (previous_dimension != current_dimension) sandbox -> signal("entity:dimension_change", Tool::StackValue(entity), Tool::StackValue(previous_dimension), Tool::StackValue(current_dimension));
+                if (previous_interior != current_interior) sandbox -> signal("entity:interior_change", Tool::StackValue(entity), Tool::StackValue(previous_interior), Tool::StackValue(current_interior));
+            });
+        }
 
         static void reparent_safe(Vital::Engine::Core* core, godot::Node3D* node, godot::Node* target) {
             if (!core || !node) return;
@@ -85,6 +107,7 @@ namespace Vital::Sandbox::API {
         static void init(Machine* vm) {
             using entity_type = typename Instance::Owner::base_class;
 
+            bind_world_events();
             static Tool::Event::Handle unspawned_binding;
             unspawned_binding.bind("entity:unspawn", [](Tool::Stack args) {
                 if (args.array.empty() || !args.array[0].is_raw_ptr<entity_type>()) return;
