@@ -2,6 +2,7 @@ from Bootstrap.utils import *
 from Bootstrap.download import *
 
 TARGET_MAJOR_VERSION = 4
+GODOT_API_VERSION = "4.8"
 
 class Godot:
     def __init__(self, env):
@@ -89,56 +90,7 @@ class Godot:
         return None
 
     def _get_version(self, script_dir):
-        godot_cpp_dir = os.path.join(script_dir, "Vital.sandbox", "Vendor", "godot-cpp")
-
-        version_file = os.path.join(godot_cpp_dir, "version.py")
-        if os.path.exists(version_file):
-            ns = {}
-            with open(version_file) as f:
-                exec(f.read(), ns)
-            major = ns.get("major", 4)
-            minor = ns.get("minor", 0)
-            patch = ns.get("patch", 0)
-            status = ns.get("status", "stable")
-            for part in str(status).split("-"):
-                if part in ("stable", "rc", "beta", "alpha", "dev"):
-                    status = part
-                    break
-            return f"{major}.{minor}.{patch}-{status}" if patch else f"{major}.{minor}-{status}"
-
-        try:
-            result = subprocess.run(
-                ["git", "-C", godot_cpp_dir, "describe", "--tags", "--exact-match"],
-                capture_output=True, text=True
-            )
-            if result.returncode == 0:
-                tag = result.stdout.strip().lstrip("v")
-                if tag.startswith("godot-"):
-                    tag = tag[len("godot-"):]
-                if tag:
-                    return tag
-        except Exception:
-            pass
-
-        major_filter = TARGET_MAJOR_VERSION
-        try:
-            result = subprocess.run(
-                ["git", "-C", godot_cpp_dir, "rev-parse", "--abbrev-ref", "HEAD"],
-                capture_output=True, text=True
-            )
-            if result.returncode == 0:
-                branch = result.stdout.strip()
-                if branch and branch[0].isdigit():
-                    major_filter = int(branch.split(".")[0])
-        except Exception:
-            pass
-
-        latest = self._fetch_latest_stable_version(major_filter)
-        if latest:
-            log_warn(f"Could not detect Godot version from godot-cpp — using latest stable {major_filter}.x release {latest}")
-            return latest
-
-        Throw_Error("Could not detect Godot version from godot-cpp and failed to fetch latest release from GitHub")
+        return f"{GODOT_API_VERSION}-stable"
 
     def get_version(self, script_dir=None):
         if script_dir is None:
