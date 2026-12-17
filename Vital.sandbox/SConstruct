@@ -47,7 +47,7 @@ elif os_info["type"] == "Linux":
 
 
 # Sandbox
-env = SConscript("Vendor/godot-cpp/SConstruct", {"env": env.Clone(), "api_version": "4.8"})
+env = SConscript("Vendor/godot-cpp/SConstruct", {"env": env.Clone(), "api_version": GODOT_API_VERSION})
 vendor_exclude = [
     "Vendor/godot-cpp"
 ]
