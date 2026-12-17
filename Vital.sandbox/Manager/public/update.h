@@ -29,8 +29,8 @@ namespace Vital::Manager {
         friend class Tool::Base<Update>;
         public:
             static constexpr const char* Name = "Update.manager";
-            static constexpr const char* sandbox_releases = "https://github.com/ov-studio/Vital.sandbox/releases";
-            static constexpr const char* kit_releases = "https://github.com/ov-studio/Vital.kit/releases";
+            static constexpr const char* sandbox_releases = "https://github.com/" VSDK_REPO "/releases";
+            static constexpr const char* kit_releases = "https://github.com/" VSDK_KIT_REPO "/releases";
 
             struct Release {
                 std::string tag, asset_name, asset_url, digest;
@@ -50,7 +50,7 @@ namespace Vital::Manager {
             };
         private:
             // Constants //
-            static constexpr const char* sandbox_repo = "ov-studio/Vital.sandbox";
+            static constexpr const char* sandbox_repo = VSDK_REPO;
             #if !defined(VSDK_Client)
             static constexpr int check_interval_ms = 6*60*60*1000; // GitHub API is rate limited per IP
             #endif

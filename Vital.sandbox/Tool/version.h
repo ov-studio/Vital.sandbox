@@ -16,6 +16,12 @@
 #include <Vital.sandbox/Vital/pch.h>
 
 // Injected by CI from git tag — do not edit manually
+#ifndef VSDK_REPO
+#define VSDK_REPO "ov-studio/Vital.sandbox"
+#endif
+#ifndef VSDK_KIT_REPO
+#define VSDK_KIT_REPO "ov-studio/Vital.kit"
+#endif
 #ifndef VSDK_VERSION_MAJOR
 #define VSDK_VERSION_MAJOR 0
 #endif
