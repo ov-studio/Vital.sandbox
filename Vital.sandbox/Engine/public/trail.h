@@ -27,6 +27,8 @@
 ///////////////////////////
 
 namespace Vital::Engine {
+    // Thin wrapper around Godot's built-in Trail3D (Godot 4.8+): keeps the sandbox API and adds
+    // teleport breaks, hidden/distance culling and texture/shader materials on top of it
     class Trail : public godot::Node3D, public Engine::Entity<Trail> {
         GDCLASS(Trail, godot::Node3D)
         private:
@@ -34,17 +36,16 @@ namespace Vital::Engine {
             godot::Ref<godot::Gradient> gradient;
             godot::Ref<godot::Texture2D> texture;
             godot::Ref<godot::ShaderMaterial> custom;
-            godot::Ref<godot::ShaderMaterial> cache[2][4];
-            godot::BaseMaterial3D::BlendMode blend_mode = godot::BaseMaterial3D::BLEND_MODE_MIX;
+            godot::Ref<godot::ShaderMaterial> textured;
             double lifetime = 0.5;
             float width = 0.1f;
             godot::Color color_from = godot::Color(1, 1, 1, 1);
             godot::Color color_to = godot::Color(1, 1, 1, 0);
             godot::Vector3 last_position;
             bool has_last = false;
-            bool active = true; 
-            bool enabled = true;
-            bool applied = true;
+            bool active = true;   // false while hidden or culled by distance
+            bool enabled = true;  // the user's emitting state
+            bool applied = true;  // what Trail3D currently has
 
 
             // Instantiators //
@@ -60,7 +61,6 @@ namespace Vital::Engine {
             void apply_material();
             void apply_emitting();
             void set_active(bool state);
-            godot::Ref<godot::ShaderMaterial> make_material(const char* blend, bool textured);
         public:
             // Hooks //
             void _process(double delta) override;
@@ -83,7 +83,6 @@ namespace Vital::Engine {
             float get_width() const;
             godot::Color get_color_from() const;
             godot::Color get_color_to() const;
-            godot::BaseMaterial3D::BlendMode get_blend_mode() const;
             godot::Trail3D::LimitMode get_limit_mode() const;
             float get_max_length() const;
             float get_current_length() const;
@@ -97,7 +96,6 @@ namespace Vital::Engine {
             void set_lifetime(double seconds);
             void set_width(float size);
             void set_colors(const godot::Color& from, const godot::Color& to);
-            void set_blend_mode(godot::BaseMaterial3D::BlendMode mode);
             void set_emitting(bool state);
             void set_limit_mode(godot::Trail3D::LimitMode mode);
             void set_max_length(float length);

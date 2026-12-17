@@ -30,10 +30,12 @@ namespace Vital::Engine {
         constexpr float MIN_SECTION_LENGTH = 0.02f;  // Distance between sections
         constexpr bool HEAD_AT_END = true;           // Trail3D curve/gradient offset 1 = node (newest), 0 = tail. Flip if the fade looks inverted
 
-        // Trail3D's own billboard shader (see its `material` docs) with the blend mode and an optional texture swapped in
-        constexpr const char* BLEND_SHADER = R"(shader_type spatial;
-render_mode %BLEND%, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
-%UNIFORM%
+        // Trail3D's own billboard shader (see its `material` docs) with a texture multiplied in
+        constexpr const char* TEXTURED_SHADER = R"(shader_type spatial;
+render_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
+
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
+
 void vertex() {
     if (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {
         vec3 p = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -50,13 +52,11 @@ void vertex() {
 }
 
 void fragment() {
-    %FRAGMENT%
+    vec4 tex = texture(albedo_texture, UV);
+    ALBEDO = COLOR.rgb * tex.rgb;
+    ALPHA = COLOR.a * tex.a;
 }
 )";
-        constexpr const char* PLAIN_UNIFORM = "";
-        constexpr const char* PLAIN_FRAGMENT = "ALBEDO = COLOR.rgb;\n    ALPHA = COLOR.a;";
-        constexpr const char* TEXTURED_UNIFORM = "\nuniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;\n";
-        constexpr const char* TEXTURED_FRAGMENT = "vec4 tex = texture(albedo_texture, UV);\n    ALBEDO = COLOR.rgb * tex.rgb;\n    ALPHA = COLOR.a * tex.a;";
     }
 
     // Utilities //
@@ -82,20 +82,8 @@ void fragment() {
         line -> set_color_gradient(gradient);
     }
 
-    godot::Ref<godot::ShaderMaterial> Trail::make_material(const char* blend, bool textured) {
-        godot::Ref<godot::Shader> shader;
-        shader.instantiate();
-        shader -> set_code(godot::String(BLEND_SHADER)
-            .replace("%BLEND%", blend)
-            .replace("%UNIFORM%", textured ? TEXTURED_UNIFORM : PLAIN_UNIFORM)
-            .replace("%FRAGMENT%", textured ? TEXTURED_FRAGMENT : PLAIN_FRAGMENT));
-        godot::Ref<godot::ShaderMaterial> material;
-        material.instantiate();
-        material -> set_shader(shader);
-        return material;
-    }
-
-    // A user shader wins, then a texture, then the blend mode: MIX/ADD use Trail3D's built-in materials, the rest need a shader
+    // A user shader wins, then a texture, otherwise Trail3D's built-in material.
+    // Blending (add, sub, mul) is up to the shader
     void Trail::apply_material() {
         if (custom.is_valid()) {
             line -> set_material(custom);
@@ -103,24 +91,20 @@ void fragment() {
             return;
         }
 
-        const bool textured = texture.is_valid();
-        int index = 0;
-        const char* blend = "blend_mix";
-        switch (blend_mode) {
-            case godot::BaseMaterial3D::BLEND_MODE_ADD: index = 1; blend = "blend_add"; break;
-            case godot::BaseMaterial3D::BLEND_MODE_SUB: index = 2; blend = "blend_sub"; break;
-            case godot::BaseMaterial3D::BLEND_MODE_MUL: index = 3; blend = "blend_mul"; break;
-            default: break;
-        }
-        if (!textured && index < 2) {
-            line -> set_material_mode(index == 1 ? godot::LineBase3D::MATERIAL_MODE_ADD : godot::LineBase3D::MATERIAL_MODE_MIX);
+        if (texture.is_null()) {
+            line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_MIX);
             return;
         }
 
-        auto& material = cache[textured ? 1 : 0][index];
-        if (material.is_null()) material = make_material(blend, textured);
-        if (textured) material -> set_shader_parameter("albedo_texture", texture);
-        line -> set_material(material);
+        if (textured.is_null()) {
+            godot::Ref<godot::Shader> shader;
+            shader.instantiate();
+            shader -> set_code(TEXTURED_SHADER);
+            textured.instantiate();
+            textured -> set_shader(shader);
+        }
+        textured -> set_shader_parameter("albedo_texture", texture);
+        line -> set_material(textured);
         line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_CUSTOM);
     }
 
@@ -234,10 +218,6 @@ void fragment() {
         return color_to;
     }
 
-    godot::BaseMaterial3D::BlendMode Trail::get_blend_mode() const {
-        return blend_mode;
-    }
-
     godot::Trail3D::LimitMode Trail::get_limit_mode() const {
         return line -> get_limit_mode();
     }
@@ -281,11 +261,6 @@ void fragment() {
         color_from = from;
         color_to = to;
         apply_colors();
-    }
-
-    void Trail::set_blend_mode(godot::BaseMaterial3D::BlendMode mode) {
-        blend_mode = mode;
-        apply_material();
     }
 
     void Trail::set_emitting(bool state) {

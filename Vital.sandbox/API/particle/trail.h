@@ -35,13 +35,6 @@ namespace Vital::Sandbox::API {
         inline static constexpr bool has_streamed = true;
         using base_class = Vital::Engine::Trail;
 
-        inline static const std::vector<std::pair<std::string, godot::BaseMaterial3D::BlendMode>> blend_mode_registry = {
-            { "MIX", godot::BaseMaterial3D::BLEND_MODE_MIX },
-            { "ADD", godot::BaseMaterial3D::BLEND_MODE_ADD },
-            { "SUB", godot::BaseMaterial3D::BLEND_MODE_SUB },
-            { "MUL", godot::BaseMaterial3D::BLEND_MODE_MUL }
-        };
-
         inline static const std::vector<std::pair<std::string, godot::Trail3D::LimitMode>> limit_mode_registry = {
             { "LIFETIME",   godot::Trail3D::LIMIT_MODE_LIFETIME   },
             { "MAX_LENGTH", godot::Trail3D::LIMIT_MODE_MAX_LENGTH }
@@ -101,11 +94,6 @@ namespace Vital::Sandbox::API {
                 vm -> push_value(self -> trail -> get_color_from());
                 vm -> push_value(self -> trail -> get_color_to());
                 return 2;
-            });
-
-            vm_module::bind_method<Instance>(vm, "get_blend_mode", [](auto vm, auto self, auto& id) -> int {
-                vm -> push_value(static_cast<int>(self -> trail -> get_blend_mode()));
-                return 1;
             });
 
             vm_module::bind_method<Instance>(vm, "is_emitting", [](auto vm, auto self, auto& id) -> int {
@@ -181,16 +169,6 @@ namespace Vital::Sandbox::API {
                 auto from = vm -> get_color(2);
                 auto to = vm -> is_color(3) ? vm -> get_color(3) : godot::Color(from.r, from.g, from.b, 0.0f);
                 self -> trail -> set_colors(from, to);
-                vm -> push_value(true);
-                return 1;
-            });
-
-            vm_module::bind_method<Instance>(vm, "set_blend_mode", [](auto vm, auto self, auto& id) -> int {
-                vm_args(vm, id, "(mode)", true)
-                    .require_enum(2, blend_mode_registry);
-
-                auto mode = static_cast<godot::BaseMaterial3D::BlendMode>(vm -> get_int(2));
-                self -> trail -> set_blend_mode(mode);
                 vm -> push_value(true);
                 return 1;
             });
@@ -317,7 +295,6 @@ namespace Vital::Sandbox::API {
         static void inject(Machine* vm) {
             API::Node_3D::inject<Instance, API::Node_3D::Type::Spatial>(vm);
             
-            vm -> scope_set_enum(base_scope, "blend_mode", blend_mode_registry);
             vm -> scope_set_enum(base_scope, "limit_mode", limit_mode_registry);
             vm -> scope_set_enum(base_scope, "alignment", alignment_registry);
             vm -> scope_set_enum(base_scope, "tiling_mode", tiling_mode_registry);
