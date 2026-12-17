@@ -57,7 +57,7 @@ namespace Vital::Manager {
             #if !defined(VSDK_Client)
             static constexpr int check_interval_ms = 6*60*60*1000; // GitHub API is rate limited per IP
             inline static std::mutex mutex;
-            inline static std::string announced_sandbox; // Last versions already warned about, guarded by mutex
+            inline static std::string announced_sandbox;
             inline static std::string announced_kit;
             inline static std::atomic<bool> checking { false };
             inline static Tool::Timer* timer = nullptr;
