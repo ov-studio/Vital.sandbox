@@ -23,9 +23,8 @@
 // Vital: Engine: GPU_Particles //
 ///////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
-    // Internal //
+    // Helpers //
     float GPU_Particles::Internal::get_reference_clip() {
         static uint64_t frame = UINT64_MAX;
         static float clip = 0.0f;
