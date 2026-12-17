@@ -49,6 +49,12 @@ namespace Vital::Manager {
             void input(godot::Ref<godot::InputEvent> event);
             #endif
 
+
+            // Getters //
+            Vital::Sandbox::Machine* get_vm();
+
+            
+            // Misc //
             template<typename... Args>
             void signal(const std::string& name, Args&&... args) {
                 static_assert((std::is_same_v<std::decay_t<Args>, Tool::StackValue> && ...), "Sandbox::signal() expects StackValue arguments");
@@ -63,9 +69,5 @@ namespace Vital::Manager {
                     }));
                 });
             }
-
-
-            // Getters //
-            Vital::Sandbox::Machine* get_vm();
     };
 }
