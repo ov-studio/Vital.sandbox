@@ -93,6 +93,17 @@ namespace Vital::Sandbox::API {
         };
         inline static vm_registry<Instance> registry;
 
+        static void wire_handlers(const std::shared_ptr<Instance>& instance) {
+            std::weak_ptr<Instance> weak = instance;
+            for (const auto& type : base_class::signal_registry) {
+                instance -> particles -> set_handler(type, [weak, signal = fmt::format("particle:{}", type)]() {
+                    auto self = weak.lock();
+                    if (!Instance::find_unlocked(self)) return;
+                    Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self));
+                });
+            }
+        }
+
         static void init(Machine* vm) {
             API::Node_3D::init<Instance, API::Node_3D::Type::Spatial>(vm);
         }
@@ -105,14 +116,7 @@ namespace Vital::Sandbox::API {
             API::bind(vm, base_scope, "create", [](auto vm, auto& id) -> int {
                 auto instance = Instance::init(vm);
                 instance -> particles = base_class::create();
-                std::weak_ptr<Instance> weak = instance;
-                for (const auto& type : base_class::signal_registry) {
-                    instance -> particles -> set_handler(type, [weak, signal = fmt::format("particle:{}", type)]() {
-                        auto self = weak.lock();
-                        if (!self || !Instance::find_unlocked(self) || !self -> is_alive()) return;
-                        Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self));
-                    });
-                }
+                wire_handlers(instance);
                 instance -> store(true);
                 return 1;
             });
