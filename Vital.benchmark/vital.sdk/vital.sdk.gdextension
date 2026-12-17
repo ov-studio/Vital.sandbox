@@ -1,6 +1,6 @@
 [configuration]
 entry_symbol = "vsdk_entrypoint"
-compatibility_minimum = "4.1"
+compatibility_minimum = "4.8"
 
 
 [libraries]
