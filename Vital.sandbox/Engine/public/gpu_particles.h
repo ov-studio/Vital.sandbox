@@ -89,11 +89,11 @@ namespace Vital::Engine {
 
 
             // Checkers //
-            static bool has_world_collision();
             bool is_trail_mode() const;
             bool is_billboard() const;
             bool has_draw_shader() const;
             bool has_mesh() const;
+            static bool has_world_collision();
 
 
             // Getters //

@@ -170,10 +170,6 @@ namespace Vital::Engine {
 
 
     // Checkers //
-    bool GPU_Particles::has_world_collision() {
-        return Internal::world_collider != nullptr;
-    }
-
     bool GPU_Particles::is_trail_mode() const {
         return trail_mode;
     }
@@ -188,6 +184,10 @@ namespace Vital::Engine {
 
     bool GPU_Particles::has_mesh() const {
         return !meshes.empty();
+    }
+
+    bool GPU_Particles::has_world_collision() {
+        return Internal::world_collider != nullptr;
     }
 
 
