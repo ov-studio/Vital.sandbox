@@ -49,39 +49,36 @@ namespace Vital::Engine {
             std::function<void()> finished_handler;
             bool was_emitting = false;     // Last observed emitting state, used to detect emission starts
 
-            // Helpers //
-            void notify_emit();
-            void notify_finished();
-            void apply_billboard();
-            void apply_draw_passes();
-            void apply_material();
-            void sync_distance();
+            struct Internal {
+                // Constants //
+                static constexpr uint32_t EMITTER_LAYER_MASK = 1u << 19;
+                static constexpr uint32_t WORLD_COLLIDER_MASK = (1u << 19) - 1u;
+                inline static godot::GPUParticlesCollisionHeightField3D* world_collider = nullptr;
+                inline static godot::Vector3 world_collider_size = godot::Vector3(48, 60, 48);
+                inline static int world_collider_resolution = 1024;
 
-            // World collision: one height field collider shared by every emitter. It follows the camera and
-            // rasterizes the visible level from above, so no baking and no map setup is needed
-            inline static godot::GPUParticlesCollisionHeightField3D* world_collider = nullptr;
-            inline static godot::Vector3 world_collider_size = godot::Vector3(48, 60, 48);
-            inline static int world_collider_resolution = 1024;
-            static void update_world_collider();
+
+                // Helpers //
+                static float get_reference_clip();
+                static void update_world_collider();
+                static void sync_distance(GPU_Particles* particles);
+                static void notify_emit(GPU_Particles* particles);
+                static void apply_billboard(GPU_Particles* particles);
+                static void apply_draw_passes(GPU_Particles* particles);
+                static void apply_material(GPU_Particles* particles);
+            };
 
 
             // Instantiators //
             GPU_Particles() = default;
             ~GPU_Particles() override = default;
-            
+
             static void _bind_methods() {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_finished"), &GPU_Particles::on_finished);
             }
         public:
             // Hooks //
             void _process(double delta) override;
-
-
-            // Events //
-            // on_finished is the target of Godot's GPUParticles3D "finished" signal
-            void on_finished();
-            void set_emit_handler(std::function<void()> handler);
-            void set_finished_handler(std::function<void()> handler);
 
 
             // Managers //
@@ -92,23 +89,13 @@ namespace Vital::Engine {
             void burst();
 
 
-            // World collision (shared collider, see update_world_collider) //
-            // size: x/z = metres covered around the camera, y = height of the volume centred on the camera
-            // resolution: height map size in pixels (256, 512, 1024, 2048, 4096 or 8192)
-            static void set_world_collision(bool state, const godot::Vector3& size, int resolution);
-            static bool has_world_collision();
-
-            // Per emitter: collide with the world collider, spawn another emitter's particles on contact
-            void set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction);
-            void attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency);
-            void detach_sub_emitter();
-
-
             // Checkers //
+            static bool has_world_collision();
             bool is_trail_mode() const;
             bool is_billboard() const;
             bool has_draw_shader() const;
             bool has_mesh() const;
+
 
             // Getters //
             godot::Ref<godot::ParticleProcessMaterial> get_process_params() const;
@@ -119,28 +106,30 @@ namespace Vital::Engine {
             // Setters //
             void set_draw_size(const godot::Vector2& size);
             void set_billboard(bool state);
-
-            // Layer: nil = drawn by the main camera, a rendertarget (3D enabled) = drawn only into that rendertarget
             void set_layer(Engine::Rendertarget* rendertarget = nullptr);
-
-            // Material: a texture (image / svg / path / rendertarget) is shown through the
-            // built-in material, a SPATIAL shader replaces the built-in material entirely
             void set_material(Engine::Texture* texture);
             void set_material(Engine::Rendertarget* rendertarget);
             void set_material(Engine::Shader* shader);
             void set_material(const std::string& path);
             void set_material(const godot::Ref<godot::Texture2D>& texture);
             void reset_material();
-
-            // Mesh: replaces the quad with the meshes of a model (up to MAX_DRAW_PASSES)
             void set_mesh(Engine::Model* model, const std::string& component = "");
             void reset_mesh();
-
             void set_color_ramp(const godot::Color& from, const godot::Color& to);
             void reset_color_ramp();
             void set_scale_curve(float from, float to);
             void reset_scale_curve();
             void set_trail(bool state, double lifetime);
+            static void set_world_collision(bool state, const godot::Vector3& size, int resolution);
+            void set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction);
+            void attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency);
+            void detach_sub_emitter();
+            void set_emit_handler(std::function<void()> handler);
+            void set_finished_handler(std::function<void()> handler);
+
+
+            // Events //
+            void on_finished();
     };
 }
 #endif
