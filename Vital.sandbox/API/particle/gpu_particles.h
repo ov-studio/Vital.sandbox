@@ -106,15 +106,13 @@ namespace Vital::Sandbox::API {
                 auto instance = Instance::init(vm);
                 instance -> particles = base_class::create();
                 std::weak_ptr<Instance> weak = instance;
-                auto wire = [weak](const char* name) {
-                    return [weak, name]() {
+                for (const auto& type : base_class::signal_registry) {
+                    instance -> particles -> set_handler(type, [weak, signal = fmt::format("particle:{}", type)]() {
                         auto self = weak.lock();
                         if (!self || !Instance::find_unlocked(self) || !self -> is_alive()) return;
-                        Manager::Sandbox::get_singleton() -> signal(name, Tool::StackValue(self));
-                    };
-                };
-                instance -> particles -> set_emit_handler(wire("particle:emit"));
-                instance -> particles -> set_finished_handler(wire("particle:finish"));
+                        Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self));
+                    });
+                }
                 instance -> store(true);
                 return 1;
             });
