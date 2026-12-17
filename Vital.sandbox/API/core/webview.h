@@ -55,8 +55,6 @@ namespace Vital::Sandbox::API {
 
         static void wire_handlers(std::shared_ptr<Instance> instance) {
             for (const auto& type : base_class::signal_registry) {
-                if (!Instance::find_unlocked(instance)) continue;
-
                 instance -> webview -> set_handler(type, [instance, type](base_class::Payload payload) {
                     if (!Instance::find_unlocked(instance)) return;
                     auto webview = Tool::StackValue(instance);
