@@ -118,18 +118,18 @@ namespace Vital::Engine {
             void set_trail(bool state, double lifetime);
             static void set_world_collision(bool state, const godot::Vector3& size, int resolution);
             void set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction);
+            void set_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency);
             void set_handler(const std::string& type, std::function<void()> handler);
             void reset_material();
             void reset_mesh();
             void reset_color_ramp();
             void reset_scale_curve();
+            void reset_sub_emitter();
             void reset_handler(const std::string& type);
 
 
             // Misc //
             void signal(const std::string& type);
-            void attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency);
-            void detach_sub_emitter();
 
 
             // Events //
