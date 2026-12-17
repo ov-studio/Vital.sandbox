@@ -110,7 +110,6 @@ namespace Vital::Engine {
     // Managers //
     GPU_Particles* GPU_Particles::create() {
         auto particles = memnew(GPU_Particles);
-
         particles -> quad.instantiate();
         particles -> quad -> set_size(godot::Vector2(1, 1));
         particles -> material.instantiate();
@@ -119,28 +118,23 @@ namespace Vital::Engine {
         particles -> material -> set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
         particles -> material -> set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
         Internal::apply_billboard(particles);
+        
         particles -> quad -> set_material(particles -> material);
-
         particles -> process.instantiate();
         particles -> process -> set_direction(godot::Vector3(0, 1, 0));
         particles -> process -> set_spread(25.0f);
         particles -> process -> set_param_min(godot::ParticleProcessMaterial::PARAM_INITIAL_LINEAR_VELOCITY, 1.0f);
         particles -> process -> set_param_max(godot::ParticleProcessMaterial::PARAM_INITIAL_LINEAR_VELOCITY, 2.0f);
         particles -> process -> set_gravity(godot::Vector3(0, 0, 0));
-
+        
         particles -> set_draw_passes(1);
         particles -> set_draw_pass_mesh(0, particles -> quad);
         particles -> set_process_material(particles -> process);
-
         particles -> set_visibility_aabb(godot::AABB(godot::Vector3(-10, -10, -10), godot::Vector3(20, 20, 20)));
         particles -> set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-
         particles -> set_layer_mask(Internal::EMITTER_LAYER_MASK);
-
         particles -> set_process(true);
-
         particles -> connect("finished", godot::Callable(particles, "on_finished"));
-
         Engine::Core::get_singleton() -> add_child(particles);
         return particles;
     }
