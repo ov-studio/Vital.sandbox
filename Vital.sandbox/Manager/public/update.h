@@ -64,16 +64,19 @@ namespace Vital::Manager {
             #endif
 
 
-            // Helpers //
-            static void log(const std::string& mode, const std::string& message);
-            static const char* get_system();
-            static bool is_safe_name(const std::string& value);
-            static std::string to_native(std::string path);
-            static std::filesystem::path get_directory();
-            static void write_pending(const std::string& tag, const std::string& file);
-            static bool launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending);
+            // Internals //
+            struct Internal {
+                // Helpers //
+                static std::string to_native(std::string path);
+                static bool is_safe_name(const std::string& value);
+                static const char* get_system();
+                static std::filesystem::path get_directory();
+                static void set_pending(const std::string& tag, const std::string& file);
+                static void log(const std::string& mode, const std::string& message);
+                static bool launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending);
+            };
         public:
-            // Helpers //
+            // Checkers //
             static bool is_outdated(const std::string& local, const std::string& remote);
             static bool is_dev_build();
 
