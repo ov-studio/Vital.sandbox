@@ -125,6 +125,11 @@ namespace Vital::Sandbox::API {
         }
 
         static void bind(Machine* vm) {
+            API::bind(vm, base_scope, "is_using_debanding", [](auto vm, auto& id) -> int {
+                vm -> push_value(base_class::get_scene_root() -> is_using_debanding());
+                return 1;
+            });
+
             API::bind(vm, base_scope, "get_mode", [](auto vm, auto& id) -> int {
                 vm -> push_value(get_mode());
                 return 1;
@@ -152,11 +157,6 @@ namespace Vital::Sandbox::API {
 
             API::bind(vm, base_scope, "get_texture_mipmap_bias", [](auto vm, auto& id) -> int {
                 vm -> push_value(base_class::get_scene_root() -> get_texture_mipmap_bias());
-                return 1;
-            });
-
-            API::bind(vm, base_scope, "get_use_debanding", [](auto vm, auto& id) -> int {
-                vm -> push_value(base_class::get_scene_root() -> is_using_debanding());
                 return 1;
             });
 
