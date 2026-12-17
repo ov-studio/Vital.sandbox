@@ -204,16 +204,18 @@ namespace Vital::Manager {
     Update::Pending Update::get_pending() {
         std::ifstream in(Internal::get_directory() / "pending.json", std::ios::binary);
         if (!in) return {};
+        
         std::string raw{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
         rapidjson::Document doc;
         doc.Parse(raw.c_str());
         if (doc.HasParseError() || !doc.IsObject()) return {};
         if (!doc.HasMember("tag") || !doc["tag"].IsString() || !doc.HasMember("file") || !doc["file"].IsString()) return {};
+
         Pending out{ doc["tag"].GetString(), doc["file"].GetString() };
         std::error_code ec;
         if (out.tag == Tool::Version::SDK.to_string()) {
             in.close();
-            std::filesystem::remove_all(Internal::get_directory(), ec); // update was applied: drop the leftovers
+            std::filesystem::remove_all(Internal::get_directory(), ec);
             return {};
         }
         if (!Internal::is_safe_name(out.file) || !std::filesystem::exists(Internal::get_directory() / out.file, ec)) return {};
