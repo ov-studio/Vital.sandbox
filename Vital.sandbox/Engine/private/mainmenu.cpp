@@ -209,9 +209,7 @@ namespace Vital::Engine {
                     double linear = std::clamp(settings["volume"].GetDouble(), 0.0, 1.0);
                     int idx = as -> get_bus_index(godot::StringName("Master"));
                     if (idx < 0) idx = 0;
-                    const float db = (linear <= 0.0001)
-                        ? -80.0f
-                        : godot::Math::linear2db(static_cast<float>(linear));
+                    const float db = (linear <= 0.0001) ? -80.0f : godot::Math::linear_to_db(static_cast<float>(linear));
                     as -> set_bus_volume_db(idx, db);
                 }
             }
