@@ -78,14 +78,20 @@ namespace Vital::Manager {
             static bool is_dev_build();
 
 
+            // Getters //
+            static Release get_release();
+            static Status get_status();
+            static Pending get_pending();
+
+
             // Managers //
-            static Release fetch_release();
-            static Status fetch_status();
-            static Pending read_pending();
             static uint64_t download(const Release& release, const std::function<void(uint64_t)>& progress = nullptr);
             static bool extract(const std::string& file);
             static bool restart(const std::string& file);
             static void apply();
+
+
+            // Misc //
             #if !defined(VSDK_Client)
             static void watch();
             static void halt();
