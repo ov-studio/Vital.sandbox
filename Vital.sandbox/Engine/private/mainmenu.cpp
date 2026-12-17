@@ -257,7 +257,7 @@ namespace Vital::Engine {
         void load_staged() {
             if (staged_loaded) return;
             staged_loaded = true;
-            const auto pending = Manager::Update::read_pending();
+            const auto pending = Manager::Update::get_pending();
             staged_tag = pending.tag;
             staged_file = pending.file;
         }
@@ -448,7 +448,7 @@ namespace Vital::Engine {
 
             // Vital.sandbox: running version (to_string, e.g. v1.2.3) vs latest release tag.
             // Vital.kit: cached kit version vs latest release tag (same source Kit::ensure uses).
-            const auto status = Manager::Update::fetch_status();
+            const auto status = Manager::Update::get_status();
             const auto& release = status.release;
             if (!release.tag.empty() || !status.kit_tag.empty()) reached = true;
             if (status.sandbox_old) {
