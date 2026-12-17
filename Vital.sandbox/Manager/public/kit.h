@@ -27,7 +27,7 @@ namespace Vital::Manager {
         public:
             static constexpr const char* Name = "Kit.manager";
         private:
-            static constexpr std::string_view toolkit_repo = "ov-studio/Vital.kit";
+            static constexpr std::string_view toolkit_repo = VSDK_KIT_REPO;
             static constexpr std::string_view toolkit_base = "cache";
             static constexpr std::string_view toolkit_name = "Vital.kit";
             static constexpr zip_uint64_t extract_max_ratio = 200;
