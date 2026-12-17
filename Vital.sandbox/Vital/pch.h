@@ -232,6 +232,10 @@
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/curve.hpp>
+#include <godot_cpp/classes/gradient.hpp>
+#include <godot_cpp/classes/trail3d.hpp>
 
 
 // Godot: Textures & Images //
