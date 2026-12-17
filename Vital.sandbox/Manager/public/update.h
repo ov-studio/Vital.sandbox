@@ -28,7 +28,8 @@
 // Shared by both sides: the main menu drives it step by step, the `update` console command runs all of it at once.
 // The server additionally warns in its console whenever a newer release is out
 namespace Vital::Manager {
-    class Update {
+    class Update : public Tool::Base<Update> {
+        friend class Tool::Base<Update>;
         public:
             static constexpr const char* Name = "Update.manager";
             static constexpr const char* sandbox_releases = "https://github.com/ov-studio/Vital.sandbox/releases";
@@ -72,7 +73,6 @@ namespace Vital::Manager {
                 static const char* get_system();
                 static std::filesystem::path get_directory();
                 static void set_pending(const std::string& tag, const std::string& file);
-                static void log(const std::string& mode, const std::string& message);
                 static bool launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending);
             };
         public:

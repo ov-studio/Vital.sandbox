@@ -58,7 +58,7 @@ namespace Vital::Tool {
             inline void ready() {}
             inline void reset() {}
             inline void teardown() {}
-            inline void log(const std::string& mode, const std::string& message) const {
+            inline static void log(const std::string& mode, const std::string& message) {
                 Tool::print(mode, fmt::format("{}: {}", Derived::Name, message));
             }
     };

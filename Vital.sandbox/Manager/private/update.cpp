@@ -65,10 +65,6 @@ namespace Vital::Manager {
         if (out) out << buffer.GetString();
     }
 
-    void Update::Internal::log(const std::string& mode, const std::string& message) {
-        Tool::print(mode, fmt::format("{}: {}", Name, message));
-    }
-
     bool Update::Internal::launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending) {
         auto* os = godot::OS::get_singleton();
         const std::string exe = Internal::to_native(Tool::to_std_string(os -> get_executable_path()));
@@ -291,25 +287,25 @@ namespace Vital::Manager {
 
     void Update::apply() {
         if (is_dev_build()) {
-            Internal::log("warn", "this is a development build, nothing to update");
+            log("warn", "this is a development build, nothing to update");
             return;
         }
         if (applying.exchange(true)) {
-            Internal::log("warn", "an update is already in progress");
+            log("warn", "an update is already in progress");
             return;
         }
 
-        Internal::log("sbox", "checking for updates...");
+        log("sbox", "checking for updates...");
         Tool::Thread::create([](Tool::Thread*) {
             auto fail = [](const std::string& message) {
-                Internal::log("error", fmt::format("update failed ~ {}", message));
+                log("error", fmt::format("update failed ~ {}", message));
                 applying.store(false);
             };
             const Status status = get_status();
             const Release& release = status.release;
             if (release.tag.empty() && status.kit_tag.empty()) return fail("could not reach GitHub");
             if (!status.sandbox_old && !status.kit_old) {
-                Internal::log("sbox", fmt::format("already up to date ~ {}", status.current));
+                log("sbox", fmt::format("already up to date ~ {}", status.current));
                 applying.store(false);
                 return;
             }
@@ -321,22 +317,22 @@ namespace Vital::Manager {
 
                 const Pending pending = get_pending();
                 if (pending.tag != release.tag || pending.file != release.asset_name) {
-                    Internal::log("sbox", fmt::format("downloading {}...", release.tag));
+                    log("sbox", fmt::format("downloading {}...", release.tag));
                     try {
                         int step = 0;
                         download(release, [&](uint64_t received) {
                             const int now = release.size > 0 ? static_cast<int>(std::min<uint64_t>(received * 4 / release.size, 4)) : 0;
                             if (now <= step) return;
                             step = now;
-                            Internal::log("sbox", fmt::format("downloading {} ~ {}%", release.tag, step * 25));
+                            log("sbox", fmt::format("downloading {} ~ {}%", release.tag, step * 25));
                         });
                     }
                     catch (const std::exception& ex) { return fail(ex.what()); }
                 }
-                Internal::log("sbox", "extracting update...");
+                log("sbox", "extracting update...");
                 if (!extract(file)) return fail("extraction failed, run `update` again");
             }
-            Internal::log("sbox", status.sandbox_old ? fmt::format("restarting into {}...", release.tag) : fmt::format("restarting to apply Vital.kit {}...", status.kit_tag));
+            log("sbox", status.sandbox_old ? fmt::format("restarting into {}...", release.tag) : fmt::format("restarting to apply Vital.kit {}...", status.kit_tag));
             if (!restart(file)) return fail("could not start the updater");
         });
     }
@@ -374,8 +370,8 @@ namespace Vital::Manager {
                     kit_notice = fmt::format("new Vital.kit version available ~ {} (running {}), it is applied on the next restart", status.kit_tag, status.kit_local);
                 }
             }
-            if (!sandbox_notice.empty()) Internal::log("warn", sandbox_notice);
-            if (!kit_notice.empty()) Internal::log("warn", kit_notice);
+            if (!sandbox_notice.empty()) log("warn", sandbox_notice);
+            if (!kit_notice.empty()) log("warn", kit_notice);
             checking.store(false);
         });
     }
