@@ -15,11 +15,10 @@
 #include <Vital.sandbox/Manager/public/update.h>
 
 
-////////////////////////////
+/////////////////////////////
 // Vital: Manager: Update //
-////////////////////////////
+/////////////////////////////
 
-// TODO: Improve
 namespace Vital::Manager {
     // Helpers //
     std::string Update::Internal::to_native(std::string path) {
@@ -352,7 +351,7 @@ namespace Vital::Manager {
 
     void Update::check() {
         if (is_dev_build() || applying.load() || checking.exchange(true)) return;
-        
+
         Tool::Thread::create([](Tool::Thread*) {
             const Status status = get_status();
             get_pending();

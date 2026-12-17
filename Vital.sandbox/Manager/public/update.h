@@ -20,13 +20,10 @@
 #include <Vital.sandbox/Tool/version.h>
 
 
-////////////////////////////
+/////////////////////////////
 // Vital: Manager: Update //
-////////////////////////////
+/////////////////////////////
 
-// TODO: Improve
-// Shared by both sides: the main menu drives it step by step, the `update` console command runs all of it at once.
-// The server additionally warns in its console whenever a newer release is out
 namespace Vital::Manager {
     class Update : public Tool::Base<Update> {
         friend class Tool::Base<Update>;
