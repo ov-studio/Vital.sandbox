@@ -346,7 +346,7 @@ namespace Vital::Engine {
             }
             return;
         }
-        // Height map sizes Godot offers: 256 << 0 ... 256 << 5
+
         int step = 0;
         while (step < 5 && (256 << step) < resolution) step++;
         Internal::world_collider_resolution = 256 << step;
