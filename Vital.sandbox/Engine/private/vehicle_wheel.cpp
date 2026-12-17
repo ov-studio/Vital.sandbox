@@ -59,8 +59,8 @@ namespace Vital::Engine {
             auto mesh = wheel -> debug_wheel.mesh.ptr();
             mesh -> clear_surfaces();
             mesh -> surface_begin(godot::Mesh::PRIMITIVE_LINES, wheel -> debug_material);
-            for (int i = 0; i < segments; i++) debug_line(mesh, rim((float)i / segments * Math_TAU), rim((float)(i + 1) / segments * Math_TAU), ring_color);
-            for (int i = 0; i < spokes; i++) debug_line(mesh, godot::Vector3(), rim((float)i / spokes * Math_TAU), i == 0 ? debug_spoke_color : ring_color);
+            for (int i = 0; i < segments; i++) debug_line(mesh, rim((float)i / segments * godot::Math::TAU), rim((float)(i + 1) / segments * godot::Math::TAU), ring_color);
+            for (int i = 0; i < spokes; i++) debug_line(mesh, godot::Vector3(), rim((float)i / spokes * godot::Math::TAU), i == 0 ? debug_spoke_color : ring_color);
             debug_line(mesh, godot::Vector3(-axle_half, 0, 0), godot::Vector3(axle_half, 0, 0), debug_axle_color);
             mesh -> surface_end();
         }
