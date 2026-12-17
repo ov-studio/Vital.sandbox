@@ -221,6 +221,7 @@ namespace Vital::Engine {
             set_layer_mask(Internal::EMITTER_LAYER_MASK);
             return;
         }
+
         rendertarget -> enable_3d();
         set_layer_mask(1u << rendertarget -> get_layer_bit());
     }
@@ -261,6 +262,7 @@ namespace Vital::Engine {
 
     void GPU_Particles::set_mesh(Engine::Model* model, const std::string& component) {
         if (!model) return;
+
         std::vector<godot::Ref<godot::Mesh>> collected;
         if (!component.empty()) {
             auto node = model -> find_mesh_node(model, component);
