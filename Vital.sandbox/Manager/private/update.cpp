@@ -337,8 +337,6 @@ namespace Vital::Manager {
         });
     }
 
-
-    // Misc //
     #if !defined(VSDK_Client)
     void Update::watch() {
         if (timer || is_dev_build()) return;
@@ -354,6 +352,7 @@ namespace Vital::Manager {
 
     void Update::check() {
         if (is_dev_build() || applying.load() || checking.exchange(true)) return;
+        
         Tool::Thread::create([](Tool::Thread*) {
             const Status status = get_status();
             get_pending();

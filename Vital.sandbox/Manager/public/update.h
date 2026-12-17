@@ -92,9 +92,6 @@ namespace Vital::Manager {
             static bool extract(const std::string& file);
             static bool restart(const std::string& file);
             static void apply();
-
-
-            // Misc //
             #if !defined(VSDK_Client)
             static void watch();
             static void halt();
