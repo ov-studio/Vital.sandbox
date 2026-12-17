@@ -363,6 +363,19 @@ namespace Vital::Engine {
         process -> set_collision_friction(godot::Math::clamp(friction, 0.0f, 1.0f));
     }
 
+    void GPU_Particles::set_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency) {
+        if (!target || target == this) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "sub-emitter must be another emitter");
+        amount = std::max(amount, 1);
+        process -> set_sub_emitter_mode(mode);
+        process -> set_sub_emitter_frequency(std::max(frequency, 0.01f));
+        process -> set_sub_emitter_amount_at_start(amount);
+        process -> set_sub_emitter_amount_at_end(amount);
+        process -> set_sub_emitter_amount_at_collision(amount);
+        process -> set_sub_emitter_keep_velocity(false);
+        target -> set_emitting(false);
+        godot::GPUParticles3D::set_sub_emitter(get_path_to(target));
+    }
+
     void GPU_Particles::set_handler(const std::string& type, std::function<void()> handler) {
         handlers[type] = std::move(handler);
     }
@@ -390,6 +403,11 @@ namespace Vital::Engine {
         process -> set_param_texture(godot::ParticleProcessMaterial::PARAM_SCALE, godot::Ref<godot::Texture2D>());
     }
 
+    void GPU_Particles::reset_sub_emitter() {
+        process -> set_sub_emitter_mode(godot::ParticleProcessMaterial::SUB_EMITTER_DISABLED);
+        godot::GPUParticles3D::set_sub_emitter(godot::NodePath());
+    }
+
     void GPU_Particles::reset_handler(const std::string& type) {
         handlers.erase(type);
     }
@@ -401,24 +419,6 @@ namespace Vital::Engine {
         auto it = handlers.find(type);
         if (it == handlers.end() || !it -> second) return;
         it -> second();
-    }
-
-    void GPU_Particles::attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency) {
-        if (!target || target == this) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "sub-emitter must be another emitter");
-        amount = std::max(amount, 1);
-        process -> set_sub_emitter_mode(mode);
-        process -> set_sub_emitter_frequency(std::max(frequency, 0.01f));
-        process -> set_sub_emitter_amount_at_start(amount);
-        process -> set_sub_emitter_amount_at_end(amount);
-        process -> set_sub_emitter_amount_at_collision(amount);
-        process -> set_sub_emitter_keep_velocity(false);
-        target -> set_emitting(false);
-        godot::GPUParticles3D::set_sub_emitter(get_path_to(target));
-    }
-
-    void GPU_Particles::detach_sub_emitter() {
-        process -> set_sub_emitter_mode(godot::ParticleProcessMaterial::SUB_EMITTER_DISABLED);
-        godot::GPUParticles3D::set_sub_emitter(godot::NodePath());
     }
 
 
