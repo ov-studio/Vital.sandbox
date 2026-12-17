@@ -52,12 +52,12 @@ namespace Vital::Manager {
             };
         private:
             static constexpr const char* sandbox_repo = "ov-studio/Vital.sandbox";
-            inline static std::atomic<bool> busy { false };         // One download at a time
-            inline static std::atomic<bool> applying { false };     // One `update` command at a time
+            inline static std::atomic<bool> busy { false };
+            inline static std::atomic<bool> applying { false };
             #if !defined(VSDK_Client)
-            static constexpr int check_interval_ms = 6 * 60 * 60 * 1000;    // GitHub API is rate limited per IP
+            static constexpr int check_interval_ms = 6*60*60*1000; // GitHub API is rate limited per IP
             inline static std::mutex mutex;
-            inline static std::string announced_sandbox;                    // Last versions already warned about, guarded by mutex
+            inline static std::string announced_sandbox; // Last versions already warned about, guarded by mutex
             inline static std::string announced_kit;
             inline static std::atomic<bool> checking { false };
             inline static Tool::Timer* timer = nullptr;
