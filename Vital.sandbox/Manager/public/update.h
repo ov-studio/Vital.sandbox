@@ -34,18 +34,16 @@ namespace Vital::Manager {
             static constexpr const char* sandbox_releases = "https://github.com/ov-studio/Vital.sandbox/releases";
             static constexpr const char* kit_releases = "https://github.com/ov-studio/Vital.kit/releases";
 
-            // Latest Vital.sandbox release, with the zip made for this side (client/server) and operating system
             struct Release {
                 std::string tag, asset_name, asset_url, digest;
                 uint64_t size = 0;
             };
 
-            // A download kept in <install>/updates by an earlier session
             struct Pending {
-                std::string tag, file;
+                std::string tag;
+                std::string file;
             };
 
-            // Running versions against the latest releases of Vital.sandbox and Vital.kit
             struct Status {
                 Release release;
                 std::string current, kit_tag, kit_local;
