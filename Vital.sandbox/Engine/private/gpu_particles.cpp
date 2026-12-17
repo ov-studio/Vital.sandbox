@@ -25,28 +25,25 @@
 
 // TODO: Improve
 namespace Vital::Engine {
-    namespace {
-        // Far plane of the active camera (already includes the draw distance), looked up once per frame for all emitters
-        float get_reference_clip() {
-            static uint64_t frame = UINT64_MAX;
-            static float clip = 0.0f;
-            const uint64_t current = godot::Engine::get_singleton() -> get_process_frames();
-            if (current != frame) {
-                frame = current;
-                auto* camera = Engine::Camera::get_active();
-                clip = camera ? camera -> get_far() : 0.0f;
-            }
-            return clip;
+    // Internal //
+    // Far plane of the active camera (already includes the draw distance), looked up once per frame for all emitters
+    float GPU_Particles::Internal::get_reference_clip() {
+        static uint64_t frame = UINT64_MAX;
+        static float clip = 0.0f;
+        const uint64_t current = godot::Engine::get_singleton() -> get_process_frames();
+        if (current != frame) {
+            frame = current;
+            auto* camera = Engine::Camera::get_active();
+            clip = camera ? camera -> get_far() : 0.0f;
         }
+        return clip;
     }
 
-
-    // Helpers //
     // Keeps the shared height field collider around the camera, once per frame. The collider re-renders the level from
     // above every time it moves, so it moves in coarse steps (2 m sideways, 4 m up and down, a small part of its size)
     // instead of following the camera texel by texel: that would redraw the whole level almost every frame while walking.
     // It also keeps the collision surface from shimmering
-    void GPU_Particles::update_world_collider() {
+    void GPU_Particles::Internal::update_world_collider() {
         if (!world_collider) return;
         static uint64_t frame = UINT64_MAX;
         const uint64_t current = godot::Engine::get_singleton() -> get_process_frames();
@@ -67,7 +64,7 @@ namespace Vital::Engine {
 
     // Particle distance setting: past (camera far x multiplier) Godot stops rendering the emitter.
     // At 100% the range is switched off, so the far plane stays the only limit.
-    void GPU_Particles::sync_distance() {
+    void GPU_Particles::Internal::sync_distance(GPU_Particles* particles) {
         const float mult = Engine::MainMenu::get_particle_distance();
         float range = 0.0f;
         if (mult < 1.0f) {
@@ -75,79 +72,59 @@ namespace Vital::Engine {
             if (clip <= 0.0f) return;
             range = clip*mult;
         }
-        if (range == distance_range) return;
-        distance_range = range;
-        set_visibility_range_end(range);
+        if (range == particles -> distance_range) return;
+        particles -> distance_range = range;
+        particles -> set_visibility_range_end(range);
     }
 
-    // Signals //
     // An emission cycle started: fires "particle:emit"
-    void GPU_Particles::notify_emit() {
-        was_emitting = true;
-        if (emit_handler) emit_handler();
+    void GPU_Particles::Internal::notify_emit(GPU_Particles* particles) {
+        particles -> was_emitting = true;
+        if (particles -> emit_handler) particles -> emit_handler();
     }
 
-    // Every particle of a one-shot cycle is gone: fires "particle:finish"
-    void GPU_Particles::notify_finished() {
-        if (finished_handler) finished_handler();
-    }
-
-    void GPU_Particles::apply_billboard() {
+    void GPU_Particles::Internal::apply_billboard(GPU_Particles* particles) {
         // Trail meshes orient themselves from the particle transform, so
         // material billboarding is forced off while trail mode is active
-        material -> set_billboard_mode((billboard && !trail_mode) ? godot::BaseMaterial3D::BILLBOARD_PARTICLES : godot::BaseMaterial3D::BILLBOARD_DISABLED);
+        particles -> material -> set_billboard_mode((particles -> billboard && !particles -> trail_mode) ? godot::BaseMaterial3D::BILLBOARD_PARTICLES : godot::BaseMaterial3D::BILLBOARD_DISABLED);
     }
 
-
-    void GPU_Particles::apply_draw_passes() {
+    void GPU_Particles::Internal::apply_draw_passes(GPU_Particles* particles) {
         // Trail wins over custom meshes, which win over the default quad
-        if (trail_mode) {
-            set_draw_passes(1);
-            set_draw_pass_mesh(0, ribbon);
+        if (particles -> trail_mode) {
+            particles -> set_draw_passes(1);
+            particles -> set_draw_pass_mesh(0, particles -> ribbon);
         }
-        else if (!meshes.empty()) {
-            set_draw_passes((int32_t)meshes.size());
-            for (int i = 0; i < (int)meshes.size(); i++) set_draw_pass_mesh(i, meshes[i]);
+        else if (!particles -> meshes.empty()) {
+            particles -> set_draw_passes((int32_t)particles -> meshes.size());
+            for (int i = 0; i < (int)particles -> meshes.size(); i++) particles -> set_draw_pass_mesh(i, particles -> meshes[i]);
         }
         else {
-            set_draw_passes(1);
-            set_draw_pass_mesh(0, quad);
+            particles -> set_draw_passes(1);
+            particles -> set_draw_pass_mesh(0, particles -> quad);
         }
     }
 
-    void GPU_Particles::apply_material() {
+    void GPU_Particles::Internal::apply_material(GPU_Particles* particles) {
         // Quad and ribbon carry the built-in material themselves. Custom meshes keep
         // their own materials unless a texture was set, then the built-in material is forced
-        if (draw_shader.is_valid()) set_material_override(draw_shader);
-        else if (!trail_mode && !meshes.empty() && textured) set_material_override(material);
-        else set_material_override(godot::Ref<godot::Material>());
+        if (particles -> draw_shader.is_valid()) particles -> set_material_override(particles -> draw_shader);
+        else if (!particles -> trail_mode && !particles -> meshes.empty() && particles -> textured) particles -> set_material_override(particles -> material);
+        else particles -> set_material_override(godot::Ref<godot::Material>());
     }
+}
 
-
+namespace Vital::Engine {
     // Hooks //
     void GPU_Particles::_process(double) {
-        sync_distance();
-        update_world_collider();
+        Internal::sync_distance(this);
+        Internal::update_world_collider();
 
         // Emission started by anything that bypasses emit/burst/restart_emission (set_emitting from the
         // engine, preprocess, a one-shot restarting itself): picked up on the rising edge
         const bool emitting = is_emitting();
-        if (emitting && !was_emitting) notify_emit();
+        if (emitting && !was_emitting) Internal::notify_emit(this);
         was_emitting = emitting;
-    }
-
-
-    // Events //
-    void GPU_Particles::on_finished() {
-        notify_finished();
-    }
-
-    void GPU_Particles::set_emit_handler(std::function<void()> handler) {
-        emit_handler = std::move(handler);
-    }
-
-    void GPU_Particles::set_finished_handler(std::function<void()> handler) {
-        finished_handler = std::move(handler);
     }
 
 
@@ -163,7 +140,7 @@ namespace Vital::Engine {
         particles -> material -> set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
         particles -> material -> set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
         particles -> material -> set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
-        particles -> apply_billboard();
+        Internal::apply_billboard(particles);
         particles -> quad -> set_material(particles -> material);
 
         // Process pass: emits upwards so a bare create() is visible straight away
@@ -182,10 +159,10 @@ namespace Vital::Engine {
         particles -> set_visibility_aabb(godot::AABB(godot::Vector3(-10, -10, -10), godot::Vector3(20, 20, 20)));
         particles -> set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
 
-        // Visual layer 20: still seen by the main camera, but outside of the height field collider's mask (see set_world_collision)
-        particles -> set_layer_mask(1u << 19);
+        // Visual layer 20: still seen by the main camera, but outside of the height field collider's mask (see Internal::WORLD_COLLIDER_MASK)
+        particles -> set_layer_mask(Internal::EMITTER_LAYER_MASK);
 
-        // Keeps the particle distance setting applied (see sync_distance) and watches for emission starts
+        // Keeps the particle distance setting applied (see Internal::sync_distance) and watches for emission starts
         particles -> set_process(true);
 
         // Godot's own "finished" signal: only emitted by one-shot emitters, once every particle is gone
@@ -206,79 +183,27 @@ namespace Vital::Engine {
         // Already emitting: nothing started, so no signal
         const bool running = is_emitting();
         set_emitting(true);
-        if (!running) notify_emit();
+        if (!running) Internal::notify_emit(this);
     }
 
     void GPU_Particles::restart_emission() {
         restart();
-        notify_emit();
+        Internal::notify_emit(this);
     }
 
     void GPU_Particles::burst() {
         set_one_shot(true);
         restart();
         set_emitting(true);
-        notify_emit();
-    }
-
-
-    // World collision //
-    void GPU_Particles::set_world_collision(bool state, const godot::Vector3& size, int resolution) {
-        if (!state) {
-            if (world_collider) {
-                world_collider -> queue_free();
-                world_collider = nullptr;
-            }
-            return;
-        }
-        // Height map sizes Godot offers: 256 << 0 ... 256 << 5
-        int step = 0;
-        while (step < 5 && (256 << step) < resolution) step++;
-        world_collider_resolution = 256 << step;
-        world_collider_size = godot::Vector3(std::max(size.x, 1.0f), std::max(size.y, 1.0f), std::max(size.z, 1.0f));
-        if (!world_collider) {
-            world_collider = memnew(godot::GPUParticlesCollisionHeightField3D);
-            // Layers 1-19: the level and its models. Layer 20 is where the emitters live, layers 21-31 the output proxies
-            world_collider -> set_heightfield_mask((1u << 19) - 1u);
-            world_collider -> set_follow_camera_enabled(false);
-            world_collider -> set_update_mode(godot::GPUParticlesCollisionHeightField3D::UPDATE_MODE_WHEN_MOVED);
-            Engine::Core::get_singleton() -> add_child(world_collider);
-        }
-        world_collider -> set_size(world_collider_size);
-        world_collider -> set_resolution(static_cast<godot::GPUParticlesCollisionHeightField3D::Resolution>(step));
-    }
-
-    bool GPU_Particles::has_world_collision() {
-        return world_collider != nullptr;
-    }
-
-    void GPU_Particles::set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction) {
-        process -> set_collision_mode(mode);
-        process -> set_collision_bounce(godot::Math::clamp(bounce, 0.0f, 1.0f));
-        process -> set_collision_friction(godot::Math::clamp(friction, 0.0f, 1.0f));
-    }
-
-    void GPU_Particles::attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency) {
-        if (!target || target == this) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "sub-emitter must be another emitter");
-        amount = std::max(amount, 1);
-        process -> set_sub_emitter_mode(mode);
-        process -> set_sub_emitter_frequency(std::max(frequency, 0.01f));
-        process -> set_sub_emitter_amount_at_start(amount);
-        process -> set_sub_emitter_amount_at_end(amount);
-        process -> set_sub_emitter_amount_at_collision(amount);
-        process -> set_sub_emitter_keep_velocity(false);
-        // The sub-emitter only ever emits what its parent spawns for it, never on its own
-        target -> set_emitting(false);
-        godot::GPUParticles3D::set_sub_emitter(get_path_to(target));
-    }
-
-    void GPU_Particles::detach_sub_emitter() {
-        process -> set_sub_emitter_mode(godot::ParticleProcessMaterial::SUB_EMITTER_DISABLED);
-        godot::GPUParticles3D::set_sub_emitter(godot::NodePath());
+        Internal::notify_emit(this);
     }
 
 
     // Checkers //
+    bool GPU_Particles::has_world_collision() {
+        return Internal::world_collider != nullptr;
+    }
+
     bool GPU_Particles::is_trail_mode() const {
         return trail_mode;
     }
@@ -318,7 +243,7 @@ namespace Vital::Engine {
 
     void GPU_Particles::set_layer(Engine::Rendertarget* rendertarget) {
         if (!rendertarget) {
-            set_layer_mask(1u << 19);
+            set_layer_mask(Internal::EMITTER_LAYER_MASK);
             return;
         }
         rendertarget -> enable_3d();
@@ -327,7 +252,7 @@ namespace Vital::Engine {
 
     void GPU_Particles::set_billboard(bool state) {
         billboard = state;
-        apply_billboard();
+        Internal::apply_billboard(this);
     }
 
     void GPU_Particles::set_material(const godot::Ref<godot::Texture2D>& texture) {
@@ -335,7 +260,7 @@ namespace Vital::Engine {
         draw_shader.unref();
         textured = texture.is_valid();
         material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, texture);
-        apply_material();
+        Internal::apply_material(this);
     }
 
     void GPU_Particles::set_material(Engine::Texture* texture) {
@@ -353,7 +278,7 @@ namespace Vital::Engine {
         if (!shader) return;
         if (shader -> get_mode() != Engine::Shader::Mode::Spatial) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "shader must be created with the SPATIAL mode");
         draw_shader = shader -> create_surface_material(godot::Ref<godot::Material>());
-        apply_material();
+        Internal::apply_material(this);
     }
 
     void GPU_Particles::set_material(const std::string& path) {
@@ -369,7 +294,7 @@ namespace Vital::Engine {
         draw_shader.unref();
         textured = false;
         material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, godot::Ref<godot::Texture2D>());
-        apply_material();
+        Internal::apply_material(this);
     }
 
     void GPU_Particles::set_mesh(Engine::Model* model, const std::string& component) {
@@ -391,17 +316,17 @@ namespace Vital::Engine {
         if (trail_mode) set_trail(false, 0.0);
         meshes = collected;
         billboard = false;
-        apply_billboard();
-        apply_draw_passes();
-        apply_material();
+        Internal::apply_billboard(this);
+        Internal::apply_draw_passes(this);
+        Internal::apply_material(this);
     }
 
     void GPU_Particles::reset_mesh() {
         meshes.clear();
         billboard = true;
-        apply_billboard();
-        apply_draw_passes();
-        apply_material();
+        Internal::apply_billboard(this);
+        Internal::apply_draw_passes(this);
+        Internal::apply_material(this);
     }
 
     void GPU_Particles::set_color_ramp(const godot::Color& from, const godot::Color& to) {
@@ -449,9 +374,9 @@ namespace Vital::Engine {
             }
             trail_mode = true;
             material -> set_flag(godot::BaseMaterial3D::FLAG_PARTICLE_TRAILS_MODE, true);
-            apply_billboard();
-            apply_draw_passes();
-            apply_material();
+            Internal::apply_billboard(this);
+            Internal::apply_draw_passes(this);
+            Internal::apply_material(this);
             set_transform_align(godot::GPUParticles3D::TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY);
             set_trail_lifetime(lifetime);
             set_trail_enabled(true);
@@ -460,11 +385,76 @@ namespace Vital::Engine {
             set_trail_enabled(false);
             trail_mode = false;
             material -> set_flag(godot::BaseMaterial3D::FLAG_PARTICLE_TRAILS_MODE, false);
-            apply_billboard();
-            apply_draw_passes();
-            apply_material();
+            Internal::apply_billboard(this);
+            Internal::apply_draw_passes(this);
+            Internal::apply_material(this);
             set_transform_align(godot::GPUParticles3D::TRANSFORM_ALIGN_DISABLED);
         }
+    }
+
+    void GPU_Particles::set_world_collision(bool state, const godot::Vector3& size, int resolution) {
+        if (!state) {
+            if (Internal::world_collider) {
+                Internal::world_collider -> queue_free();
+                Internal::world_collider = nullptr;
+            }
+            return;
+        }
+        // Height map sizes Godot offers: 256 << 0 ... 256 << 5
+        int step = 0;
+        while (step < 5 && (256 << step) < resolution) step++;
+        Internal::world_collider_resolution = 256 << step;
+        Internal::world_collider_size = godot::Vector3(std::max(size.x, 1.0f), std::max(size.y, 1.0f), std::max(size.z, 1.0f));
+        if (!Internal::world_collider) {
+            Internal::world_collider = memnew(godot::GPUParticlesCollisionHeightField3D);
+            // Layers 1-19: the level and its models. Layer 20 is where the emitters live, layers 21-31 the output proxies
+            Internal::world_collider -> set_heightfield_mask(Internal::WORLD_COLLIDER_MASK);
+            Internal::world_collider -> set_follow_camera_enabled(false);
+            Internal::world_collider -> set_update_mode(godot::GPUParticlesCollisionHeightField3D::UPDATE_MODE_WHEN_MOVED);
+            Engine::Core::get_singleton() -> add_child(Internal::world_collider);
+        }
+        Internal::world_collider -> set_size(Internal::world_collider_size);
+        Internal::world_collider -> set_resolution(static_cast<godot::GPUParticlesCollisionHeightField3D::Resolution>(step));
+    }
+
+    void GPU_Particles::set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction) {
+        process -> set_collision_mode(mode);
+        process -> set_collision_bounce(godot::Math::clamp(bounce, 0.0f, 1.0f));
+        process -> set_collision_friction(godot::Math::clamp(friction, 0.0f, 1.0f));
+    }
+
+    void GPU_Particles::attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency) {
+        if (!target || target == this) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "sub-emitter must be another emitter");
+        amount = std::max(amount, 1);
+        process -> set_sub_emitter_mode(mode);
+        process -> set_sub_emitter_frequency(std::max(frequency, 0.01f));
+        process -> set_sub_emitter_amount_at_start(amount);
+        process -> set_sub_emitter_amount_at_end(amount);
+        process -> set_sub_emitter_amount_at_collision(amount);
+        process -> set_sub_emitter_keep_velocity(false);
+        // The sub-emitter only ever emits what its parent spawns for it, never on its own
+        target -> set_emitting(false);
+        godot::GPUParticles3D::set_sub_emitter(get_path_to(target));
+    }
+
+    void GPU_Particles::detach_sub_emitter() {
+        process -> set_sub_emitter_mode(godot::ParticleProcessMaterial::SUB_EMITTER_DISABLED);
+        godot::GPUParticles3D::set_sub_emitter(godot::NodePath());
+    }
+
+    void GPU_Particles::set_emit_handler(std::function<void()> handler) {
+        emit_handler = std::move(handler);
+    }
+
+    void GPU_Particles::set_finished_handler(std::function<void()> handler) {
+        finished_handler = std::move(handler);
+    }
+
+
+    // Events //
+    void GPU_Particles::on_finished() {
+        // Every particle of a one-shot cycle is gone: fires "particle:finish"
+        if (finished_handler) finished_handler();
     }
 }
 #endif
