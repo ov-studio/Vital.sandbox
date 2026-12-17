@@ -82,6 +82,7 @@ namespace Vital::Engine {
             };
             #endif
         private:
+            // Internals //
             struct Internal {
                 // Constants //
                 static constexpr uint16_t MASK_TRANSFORM   = 0x003F;      // position and rotation, always present

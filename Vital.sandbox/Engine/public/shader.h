@@ -72,6 +72,8 @@ namespace Vital::Engine {
             std::vector<Output> outputs;
             godot::Ref<godot::ShaderMaterial> build_surface_clone(godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
 
+
+            // Internals //
             struct Internal {
                 struct EntryPoint {
                     std::string signature;

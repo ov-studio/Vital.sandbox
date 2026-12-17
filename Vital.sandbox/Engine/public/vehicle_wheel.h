@@ -48,6 +48,8 @@ namespace Vital::Engine {
             godot::Ref<godot::StandardMaterial3D> debug_material;
             #endif
 
+
+            // Internals //
             #if defined(VSDK_Client)
             struct Internal {
                 // Constants //

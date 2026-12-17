@@ -45,6 +45,7 @@ namespace Vital::Engine {
             static constexpr int LIMIT = 65535; // hard cap, every dimension above 0 owns a physics space
             inline static bool dirty = true;    // Core's child list changed (set by Core::_notification)
         private:
+            // Internals //
             struct Internal {
                 struct Viewer {
                     bool active = false;

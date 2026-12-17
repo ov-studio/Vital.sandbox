@@ -48,6 +48,8 @@ namespace Vital::Engine {
             std::thread log_thread;
             std::atomic<bool> log_running { false };
 
+
+            // Internals //
             struct Internal {
                 struct NativeLogEntry {
                     const char* prefix;

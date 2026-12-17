@@ -63,6 +63,7 @@ namespace Vital::Engine {
             void refresh_debug_mesh();
             #endif
         public:
+            // Internals //
             struct Internal {
                 private:
                     // Helpers //

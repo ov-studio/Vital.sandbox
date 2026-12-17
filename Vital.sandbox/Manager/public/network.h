@@ -140,6 +140,8 @@ namespace Vital::Manager {
             std::string server_ip;
             #endif
 
+
+            // Internals //
             struct Internal {
                 // Main-thread-only implementations (Godot's MultiplayerAPI is not thread-safe).
                 // Public Network APIs marshal onto the main thread before calling these.

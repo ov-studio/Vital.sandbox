@@ -28,6 +28,7 @@ namespace Vital::Engine {
         public:
             static constexpr const char* Name = "Display.engine";
         private:
+            // Internals //
             struct Internal {
                 struct LastFrame {
                     godot::RID viewport;

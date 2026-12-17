@@ -49,6 +49,8 @@ namespace Vital::Engine {
             float distance_range = 0.0f;
             bool was_emitting = false;
 
+            
+            // Internals //
             struct Internal {
                 // Constants //
                 static constexpr uint32_t EMITTER_LAYER_MASK = 1u << 19;

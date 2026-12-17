@@ -57,6 +57,8 @@ namespace Vital::Manager {
             std::vector<std::string> resource_order;
             #endif
 
+
+            // Internals //
             struct Internal {
                 private:
                     inline static std::mutex lifecycle_mutex;
