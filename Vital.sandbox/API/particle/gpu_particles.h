@@ -116,8 +116,8 @@ namespace Vital::Sandbox::API {
             API::bind(vm, base_scope, "create", [](auto vm, auto& id) -> int {
                 auto instance = Instance::init(vm);
                 instance -> particles = base_class::create();
-                wire_handlers(instance);
                 instance -> store(true);
+                wire_handlers(instance);
                 return 1;
             });
 
