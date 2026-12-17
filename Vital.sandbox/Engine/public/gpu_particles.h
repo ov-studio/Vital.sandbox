@@ -36,20 +36,17 @@ namespace Vital::Engine {
                 "finish"
             };
         private:
-            // Built-in resources. Each emitter owns its own copies so
-            // params never leak between emitters.
             godot::Ref<godot::QuadMesh> quad;
             godot::Ref<godot::RibbonTrailMesh> ribbon;
             godot::Ref<godot::StandardMaterial3D> material;
             godot::Ref<godot::ParticleProcessMaterial> process;
             godot::Ref<godot::ShaderMaterial> draw_shader;
             std::vector<godot::Ref<godot::Mesh>> meshes;
+            std::unordered_map<std::string, std::function<void()>> handlers;
             bool textured = false;
             bool billboard = true;
             bool trail_mode = false;
-            float distance_range = 0.0f; // Applied cull distance, 0 = no limit
-
-            std::unordered_map<std::string, std::function<void()>> handlers;
+            float distance_range = 0.0f;
             bool was_emitting = false;
 
             struct Internal {
