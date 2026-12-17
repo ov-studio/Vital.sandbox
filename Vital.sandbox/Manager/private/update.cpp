@@ -24,7 +24,7 @@ namespace Vital::Manager {
     // Helpers //
     std::string Update::Internal::to_native(std::string path) {
         #if defined(_WIN32)
-        std::replace(path.begin(), path.end(), '/', '\\');
+            std::replace(path.begin(), path.end(), '/', '\\');
         #endif
         return path;
     }
@@ -186,7 +186,7 @@ namespace Vital::Manager {
                 }
             }
         }
-        catch (...) { /* offline / rate limited: no update info */ }
+        catch (...) { }
         return out;
     }
 
