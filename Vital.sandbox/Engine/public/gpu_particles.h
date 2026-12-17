@@ -26,7 +26,6 @@
 // Vital: Engine: GPU_Particles //
 ///////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class GPU_Particles : public godot::GPUParticles3D, public Engine::Entity<GPU_Particles> {
         GDCLASS(GPU_Particles, godot::GPUParticles3D)
