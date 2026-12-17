@@ -54,8 +54,8 @@ namespace Vital::Sandbox::API {
                 auto autoplay = vm -> is_bool(2) ? vm -> get_bool(2) : false;
                 auto instance = Instance::init(vm);
                 instance -> audio = base_class::create(base, path, autoplay);
-                API::Audio_Player::wire_handlers(instance);
                 instance -> store(true);
+                API::Audio_Player::wire_handlers(instance);
                 return 1;
             });
         }
