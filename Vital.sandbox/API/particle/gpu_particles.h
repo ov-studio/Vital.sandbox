@@ -693,7 +693,7 @@ namespace Vital::Sandbox::API {
                 auto mode = vm -> is_number(3) ? static_cast<process_material::SubEmitterMode>(vm -> get_int(3)) : process_material::SUB_EMITTER_AT_COLLISION;
                 auto amount = vm -> is_number(4) ? vm -> get_int(4) : 1;
                 auto frequency = vm -> is_number(5) ? vm -> get_float(5) : 10.0f;
-                self -> particles -> attach_sub_emitter(target -> get_node(), mode, amount, frequency);
+                self -> particles -> set_sub_emitter(target -> get_node(), mode, amount, frequency);
                 vm -> push_value(true);
                 return 1;
             });
@@ -723,7 +723,7 @@ namespace Vital::Sandbox::API {
             });
 
             vm_module::bind_method<Instance>(vm, "reset_sub_emitter", [](auto vm, auto self, auto& id) -> int {
-                self -> particles -> detach_sub_emitter();
+                self -> particles -> reset_sub_emitter();
                 vm -> push_value(true);
                 return 1;
             });
