@@ -30,6 +30,11 @@
 namespace Vital::Engine {
     class GPU_Particles : public godot::GPUParticles3D, public Engine::Entity<GPU_Particles> {
         GDCLASS(GPU_Particles, godot::GPUParticles3D)
+        public:
+            inline static const std::vector<std::string> signal_registry = {
+                "emit",
+                "finish"
+            };
         private:
             // Built-in resources. Each emitter owns its own copies so
             // params never leak between emitters.
@@ -44,10 +49,8 @@ namespace Vital::Engine {
             bool trail_mode = false;
             float distance_range = 0.0f; // Applied cull distance, 0 = no limit
 
-            // Signals: the sandbox layer wires these (see API/particle/gpu_particles.h)
-            std::function<void()> emit_handler;
-            std::function<void()> finished_handler;
-            bool was_emitting = false;     // Last observed emitting state, used to detect emission starts
+            std::unordered_map<std::string, std::function<void()>> handlers;
+            bool was_emitting = false;
 
             struct Internal {
                 // Constants //
@@ -62,7 +65,6 @@ namespace Vital::Engine {
                 static float get_reference_clip();
                 static void update_world_collider();
                 static void sync_distance(GPU_Particles* particles);
-                static void notify_emit(GPU_Particles* particles);
                 static void apply_billboard(GPU_Particles* particles);
                 static void apply_draw_passes(GPU_Particles* particles);
                 static void apply_material(GPU_Particles* particles);
@@ -124,8 +126,12 @@ namespace Vital::Engine {
             void set_collision(godot::ParticleProcessMaterial::CollisionMode mode, float bounce, float friction);
             void attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency);
             void detach_sub_emitter();
-            void set_emit_handler(std::function<void()> handler);
-            void set_finished_handler(std::function<void()> handler);
+            void set_handler(const std::string& type, std::function<void()> handler);
+            void reset_handler(const std::string& type);
+
+
+            // Misc //
+            void signal(const std::string& type);
 
 
             // Events //
