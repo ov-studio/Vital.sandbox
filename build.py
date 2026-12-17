@@ -64,7 +64,7 @@ class Build:
                 *SCONS, "-C", godot_dir, "--clean",
                 f"target=template_{self.build_type.lower()}",
                 "use_static_cpp=no",
-                "use_static_crt=no"
+                f"api_version={GODOT_API_VERSION}"
             ])
         log_info("Compiling ...")
         process = None
@@ -73,7 +73,7 @@ class Build:
                 *SCONS, "-C", godot_dir,
                 f"target=template_{self.build_type.lower()}",
                 "use_static_cpp=no",
-                "use_static_crt=no",
+                f"api_version={GODOT_API_VERSION}",
                 f"-j{int(self.os_info['nproc'])}",
             ], start_new_session=(os.name != "nt"))
             process.wait()
@@ -106,7 +106,7 @@ class Build:
             f"build_type={self.build_type}",
             f"target=template_{self.build_type.lower()}",
             "use_static_cpp=no",
-            "use_static_crt=no",
+            f"api_version={GODOT_API_VERSION}",
             "build_library=no",
             f"debug_symbols={'yes' if self.build_type == 'Debug' else 'no'}",
             f'extra_cppdefines=VSDK_WRY_VERSION=\\"{self.wry_version}\\";VSDK_GODOT_VERSION=\\"{self.godot_version}\\"',
