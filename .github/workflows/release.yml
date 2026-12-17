@@ -47,15 +47,17 @@ jobs:
           MINOR=$(echo "$VERSION" | cut -d. -f2)
           PATCH=$(echo "$VERSION" | cut -d. -f3 | cut -d- -f1)
           LABEL=$(echo "$VERSION" | cut -s -d- -f2-)
+          REPO="${{ github.repository }}"
 
           sed -i \
             -e "s/^#define VSDK_VERSION_MAJOR.*/#define VSDK_VERSION_MAJOR $MAJOR/" \
             -e "s/^#define VSDK_VERSION_MINOR.*/#define VSDK_VERSION_MINOR $MINOR/" \
             -e "s/^#define VSDK_VERSION_PATCH.*/#define VSDK_VERSION_PATCH $PATCH/" \
             -e "s/^#define VSDK_VERSION_LABEL.*/#define VSDK_VERSION_LABEL \"$LABEL\"/" \
+            -e "s/^#define VSDK_REPO.*/#define VSDK_REPO \"$REPO\"/" \
             Vital.sandbox/Tool/version.h
 
-          echo "Injected version: $MAJOR.$MINOR.$PATCH label=\"$LABEL\""
+          echo "Injected version: $MAJOR.$MINOR.$PATCH label=\"$LABEL\" repo=\"$REPO\""
 
       # ── Restore caches (warmed from main via cache.yml) ─────────────────────
       - name: Restore Godot cache
