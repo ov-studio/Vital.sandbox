@@ -211,6 +211,11 @@ namespace Vital::Engine {
         if (ribbon.is_valid()) ribbon -> set_size(size.x);
     }
 
+    void GPU_Particles::set_billboard(bool state) {
+        billboard = state;
+        Internal::apply_billboard(this);
+    }
+
     void GPU_Particles::set_layer(Engine::Rendertarget* rendertarget) {
         if (!rendertarget) {
             set_layer_mask(Internal::EMITTER_LAYER_MASK);
@@ -218,18 +223,6 @@ namespace Vital::Engine {
         }
         rendertarget -> enable_3d();
         set_layer_mask(1u << rendertarget -> get_layer_bit());
-    }
-
-    void GPU_Particles::set_billboard(bool state) {
-        billboard = state;
-        Internal::apply_billboard(this);
-    }
-
-    void GPU_Particles::set_material(const godot::Ref<godot::Texture2D>& texture) {
-        draw_shader.unref();
-        textured = texture.is_valid();
-        material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, texture);
-        Internal::apply_material(this);
     }
 
     void GPU_Particles::set_material(Engine::Texture* texture) {
@@ -259,10 +252,10 @@ namespace Vital::Engine {
         catch (...) { std::rethrow_exception(std::current_exception()); }
     }
 
-    void GPU_Particles::reset_material() {
+    void GPU_Particles::set_material(const godot::Ref<godot::Texture2D>& texture) {
         draw_shader.unref();
-        textured = false;
-        material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, godot::Ref<godot::Texture2D>());
+        textured = texture.is_valid();
+        material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, texture);
         Internal::apply_material(this);
     }
 
@@ -290,14 +283,6 @@ namespace Vital::Engine {
         Internal::apply_material(this);
     }
 
-    void GPU_Particles::reset_mesh() {
-        meshes.clear();
-        billboard = true;
-        Internal::apply_billboard(this);
-        Internal::apply_draw_passes(this);
-        Internal::apply_material(this);
-    }
-
     void GPU_Particles::set_color_ramp(const godot::Color& from, const godot::Color& to) {
         godot::Ref<godot::Gradient> gradient;
         gradient.instantiate();
@@ -307,10 +292,6 @@ namespace Vital::Engine {
         ramp.instantiate();
         ramp -> set_gradient(gradient);
         process -> set_color_ramp(ramp);
-    }
-
-    void GPU_Particles::reset_color_ramp() {
-        process -> set_color_ramp(godot::Ref<godot::Texture2D>());
     }
 
     void GPU_Particles::set_scale_curve(float from, float to) {
@@ -325,10 +306,6 @@ namespace Vital::Engine {
         texture.instantiate();
         texture -> set_curve(curve);
         process -> set_param_texture(godot::ParticleProcessMaterial::PARAM_SCALE, texture);
-    }
-
-    void GPU_Particles::reset_scale_curve() {
-        process -> set_param_texture(godot::ParticleProcessMaterial::PARAM_SCALE, godot::Ref<godot::Texture2D>());
     }
 
     void GPU_Particles::set_trail(bool state, double lifetime) {
@@ -391,6 +368,46 @@ namespace Vital::Engine {
         process -> set_collision_friction(godot::Math::clamp(friction, 0.0f, 1.0f));
     }
 
+    void GPU_Particles::set_handler(const std::string& type, std::function<void()> handler) {
+        handlers[type] = std::move(handler);
+    }
+
+    void GPU_Particles::reset_material() {
+        draw_shader.unref();
+        textured = false;
+        material -> set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, godot::Ref<godot::Texture2D>());
+        Internal::apply_material(this);
+    }
+
+    void GPU_Particles::reset_mesh() {
+        meshes.clear();
+        billboard = true;
+        Internal::apply_billboard(this);
+        Internal::apply_draw_passes(this);
+        Internal::apply_material(this);
+    }
+
+    void GPU_Particles::reset_color_ramp() {
+        process -> set_color_ramp(godot::Ref<godot::Texture2D>());
+    }
+
+    void GPU_Particles::reset_scale_curve() {
+        process -> set_param_texture(godot::ParticleProcessMaterial::PARAM_SCALE, godot::Ref<godot::Texture2D>());
+    }
+
+    void GPU_Particles::reset_handler(const std::string& type) {
+        handlers.erase(type);
+    }
+
+
+    // Misc //
+    void GPU_Particles::signal(const std::string& type) {
+        if (type == "emit") was_emitting = true;
+        auto it = handlers.find(type);
+        if (it == handlers.end() || !it -> second) return;
+        it -> second();
+    }
+
     void GPU_Particles::attach_sub_emitter(GPU_Particles* target, godot::ParticleProcessMaterial::SubEmitterMode mode, int amount, float frequency) {
         if (!target || target == this) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "sub-emitter must be another emitter");
         amount = std::max(amount, 1);
@@ -407,23 +424,6 @@ namespace Vital::Engine {
     void GPU_Particles::detach_sub_emitter() {
         process -> set_sub_emitter_mode(godot::ParticleProcessMaterial::SUB_EMITTER_DISABLED);
         godot::GPUParticles3D::set_sub_emitter(godot::NodePath());
-    }
-
-    void GPU_Particles::set_handler(const std::string& type, std::function<void()> handler) {
-        handlers[type] = std::move(handler);
-    }
-
-    void GPU_Particles::reset_handler(const std::string& type) {
-        handlers.erase(type);
-    }
-
-
-    // Misc //
-    void GPU_Particles::signal(const std::string& type) {
-        if (type == "emit") was_emitting = true;
-        auto it = handlers.find(type);
-        if (it == handlers.end() || !it -> second) return;
-        it -> second();
     }
 
 
