@@ -127,13 +127,9 @@ namespace Vital::Engine {
             Mode get_mode() const;
             std::string get_code() const;
             godot::Ref<godot::ShaderMaterial> get_material() const;
-            godot::Ref<godot::ShaderMaterial> snapshot_draw_material();
-            godot::Ref<godot::ShaderMaterial> create_surface_material(godot::Ref<godot::Material> original);
             size_t get_output_count() const;
             std::vector<std::string> get_output_names() const;
             Rendertarget* get_output_target(size_t index) const;
-            godot::Ref<godot::ShaderMaterial> snapshot_output_material(size_t index);
-            godot::Ref<godot::ShaderMaterial> create_output_surface_material(size_t index, godot::Ref<godot::Material> original);
 
 
             // Setters //
@@ -142,6 +138,13 @@ namespace Vital::Engine {
             bool set_param_texture(const std::string& name, godot::Ref<godot::Texture2D> texture);
             bool set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture);
             bool set_output(const std::string& name, Rendertarget* rendertarget);
+
+
+            // Misc //
+            godot::Ref<godot::ShaderMaterial> snapshot_draw_material();
+            godot::Ref<godot::ShaderMaterial> snapshot_output_material(size_t index);
+            godot::Ref<godot::ShaderMaterial> create_surface_material(godot::Ref<godot::Material> original);
+            godot::Ref<godot::ShaderMaterial> create_output_surface_material(size_t index, godot::Ref<godot::Material> original);
     };
 }
 #endif
