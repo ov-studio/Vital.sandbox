@@ -29,22 +29,6 @@ namespace Vital::Engine {
     class Trail : public godot::Node3D, public Engine::Entity<Trail> {
         GDCLASS(Trail, godot::Node3D)
         private:
-            godot::Trail3D* line = nullptr;
-            godot::Ref<godot::Gradient> gradient;
-            godot::Ref<godot::Texture2D> texture;
-            godot::Ref<godot::ShaderMaterial> custom;
-            godot::Ref<godot::ShaderMaterial> textured;
-            double lifetime = 0.5;
-            float width = 0.1f;
-            godot::Color color_from = godot::Color(1, 1, 1, 1);
-            godot::Color color_to = godot::Color(1, 1, 1, 0);
-            godot::Vector3 last_position;
-            bool has_last = false;
-            bool active = true;
-            bool enabled = true;
-            bool applied = true;
-
-
             // Internals //
             struct Internal {
                 // Constants //
@@ -61,6 +45,23 @@ namespace Vital::Engine {
                 static void apply_emitting(Trail* trail);
                 static void set_active(Trail* trail, bool state);
             };
+
+
+            // Members //
+            godot::Trail3D* line = nullptr;
+            godot::Ref<godot::Gradient> gradient;
+            godot::Ref<godot::Texture2D> texture;
+            godot::Ref<godot::ShaderMaterial> custom;
+            godot::Ref<godot::ShaderMaterial> textured;
+            double lifetime = 0.5;
+            float width = 0.1f;
+            godot::Color color_from = godot::Color(1, 1, 1, 1);
+            godot::Color color_to = godot::Color(1, 1, 1, 0);
+            godot::Vector3 last_position;
+            bool has_last = false;
+            bool active = true;
+            bool enabled = true;
+            bool applied = true;
 
 
             // Instantiators //
