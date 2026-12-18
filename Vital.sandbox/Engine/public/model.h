@@ -49,14 +49,6 @@ namespace Vital::Engine {
                 { Format::GLB, "glb", { 0x67, 0x6C, 0x54, 0x46 } }
             };
         private:
-            std::string model_name;
-            int pending_authority = 1;
-            bool placeholder = false;
-            godot::Skeleton3D* skeleton = nullptr;
-            godot::AnimationPlayer* anim_player = nullptr;
-            godot::AnimationTree* anim_tree = nullptr;
-            godot::Ref<godot::AnimationNodeBlendTree> blend_tree;
-
             struct AnimLayerState {
                 std::string current_anim;
                 float speed = 1.0f;
@@ -69,12 +61,6 @@ namespace Vital::Engine {
                 bool filter_enabled = false;
                 std::vector<std::string> filter_bones;
             };
-            std::vector<AnimLayerState> anim_layers;
-
-            // Detached components — removed from the scene tree but kept alive
-            // so they can be reattached later without reloading from the GLB.
-            // Keyed by the same component path string used in find_mesh_node.
-            std::unordered_map<std::string, godot::MeshInstance3D*> detached_components;
 
             // Where each detached component lived before removal (parent + child index),
             // so re-attaching puts it back under its original parent (e.g. the Skeleton3D)
@@ -83,6 +69,22 @@ namespace Vital::Engine {
                 uint64_t parent_id = 0;
                 int index = -1;
             };
+
+            std::string model_name;
+            int pending_authority = 1;
+            bool placeholder = false;
+            godot::Skeleton3D* skeleton = nullptr;
+            godot::AnimationPlayer* anim_player = nullptr;
+            godot::AnimationTree* anim_tree = nullptr;
+            godot::Ref<godot::AnimationNodeBlendTree> blend_tree;
+
+            std::vector<AnimLayerState> anim_layers;
+
+            // Detached components — removed from the scene tree but kept alive
+            // so they can be reattached later without reloading from the GLB.
+            // Keyed by the same component path string used in find_mesh_node.
+            std::unordered_map<std::string, godot::MeshInstance3D*> detached_components;
+
             std::unordered_map<std::string, DetachedOrigin> detached_origins;
 
             // Detach `mesh` from its parent remembering the origin; returns false if it has no parent.
