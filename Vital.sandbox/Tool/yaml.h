@@ -23,9 +23,6 @@
 namespace Vital::Tool {
     class YAML {
         private:
-            ryml::Tree tree;
-            ryml::ConstNodeRef root;
-
             struct ErrorScope {
                 ryml::Callbacks prev;
 
@@ -44,6 +41,9 @@ namespace Vital::Tool {
                     ryml::set_callbacks(prev);
                 }
             };
+
+            ryml::Tree tree;
+            ryml::ConstNodeRef root;
         public:
             YAML() = default;
 
