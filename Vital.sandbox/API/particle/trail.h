@@ -80,6 +80,16 @@ namespace Vital::Sandbox::API {
         static void methods(Machine* vm) {
             API::Node_3D::methods<Instance, API::Node_3D::Type::Spatial>(vm);
 
+            vm_module::bind_method<Instance>(vm, "is_emitting", [](auto vm, auto self, auto& id) -> int {
+                vm -> push_value(self -> trail -> is_emitting());
+                return 1;
+            });
+
+            vm_module::bind_method<Instance>(vm, "is_pin_uv", [](auto vm, auto self, auto& id) -> int {
+                vm -> push_value(self -> trail -> is_pin_uv());
+                return 1;
+            });
+
             vm_module::bind_method<Instance>(vm, "get_lifetime", [](auto vm, auto self, auto& id) -> int {
                 vm -> push_value(self -> trail -> get_lifetime());
                 return 1;
@@ -94,16 +104,6 @@ namespace Vital::Sandbox::API {
                 vm -> push_value(self -> trail -> get_color_from());
                 vm -> push_value(self -> trail -> get_color_to());
                 return 2;
-            });
-
-            vm_module::bind_method<Instance>(vm, "is_emitting", [](auto vm, auto self, auto& id) -> int {
-                vm -> push_value(self -> trail -> is_emitting());
-                return 1;
-            });
-
-            vm_module::bind_method<Instance>(vm, "is_pin_uv", [](auto vm, auto self, auto& id) -> int {
-                vm -> push_value(self -> trail -> is_pin_uv());
-                return 1;
             });
 
             vm_module::bind_method<Instance>(vm, "get_limit_mode", [](auto vm, auto self, auto& id) -> int {
