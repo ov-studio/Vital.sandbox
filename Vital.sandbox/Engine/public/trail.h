@@ -27,8 +27,6 @@
 ///////////////////////////
 
 namespace Vital::Engine {
-    // Thin wrapper around Godot's built-in Trail3D (Godot 4.8+): keeps the sandbox API and adds
-    // teleport breaks, hidden/distance culling and texture/shader materials on top of it
     class Trail : public godot::Node3D, public Engine::Entity<Trail> {
         GDCLASS(Trail, godot::Node3D)
         private:
