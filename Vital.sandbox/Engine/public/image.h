@@ -45,6 +45,7 @@ namespace Vital::Engine {
                 { Format::EXR,  "exr",  { 0x76, 0x2F, 0x31, 0x01 }                         }
             };
         protected:
+            // Members //
             godot::Ref<godot::ImageTexture> texture;
 
 
