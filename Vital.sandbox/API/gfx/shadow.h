@@ -132,6 +132,14 @@ namespace Vital::Sandbox::API {
             base_class::get_rendering_server() -> canvas_set_shadow_texture_size(current.canvas_size);
         }
 
+        static void apply_contact() {
+            auto settings = godot::ProjectSettings::get_singleton();
+            if (!settings) return;
+            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/enabled", current.contact_enabled);
+            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", current.contact_length);
+            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", current.contact_thickness);
+        }
+
         static void apply_all() {
             apply_directional_atlas();
             apply_directional_quality();
