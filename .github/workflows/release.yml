@@ -59,6 +59,11 @@ jobs:
 
           echo "Injected version: $MAJOR.$MINOR.$PATCH label=\"$LABEL\" repo=\"$REPO\""
 
+      - name: Resolve godot-cpp revision
+        id: godotcpp
+        shell: bash
+        run: echo "rev=$(git rev-parse HEAD:Vital.sandbox/Vendor/godot-cpp)" >> "$GITHUB_OUTPUT"
+
       # ── Restore caches (warmed from main via cache.yml) ─────────────────────
       - name: Restore Godot cache
         uses: actions/cache/restore@v4
@@ -74,8 +79,7 @@ jobs:
             Vital.sandbox/Vendor/godot-cpp/bin
             Vital.sandbox/.build_godotcpp.debug
             Vital.sandbox/.build_godotcpp.release
-          key: godot-cpp-windows-${{ hashFiles('Vital.sandbox/Vendor/godot-cpp/gen/include/godot_cpp/core/version.hpp', 'Vital.sandbox/Bootstrap/godot.py') }}
-          restore-keys: godot-cpp-windows-
+          key: godot-cpp-windows-${{ steps.godotcpp.outputs.rev }}-${{ hashFiles('Vital.sandbox/Bootstrap/godot.py') }}
 
       - name: Restore Conan cache
         uses: actions/cache/restore@v4
@@ -165,6 +169,11 @@ jobs:
       - name: Install SCons
         run: pip install scons
 
+      - name: Resolve godot-cpp revision
+        id: godotcpp
+        shell: bash
+        run: echo "rev=$(git rev-parse HEAD:Vital.sandbox/Vendor/godot-cpp)" >> "$GITHUB_OUTPUT"
+
       - name: Restore Godot cache
         uses: actions/cache/restore@v4
         with:
@@ -179,8 +188,7 @@ jobs:
             Vital.sandbox/Vendor/godot-cpp/bin
             Vital.sandbox/.build_godotcpp.debug
             Vital.sandbox/.build_godotcpp.release
-          key: godot-cpp-windows-${{ hashFiles('Vital.sandbox/Vendor/godot-cpp/gen/include/godot_cpp/core/version.hpp', 'Vital.sandbox/Bootstrap/godot.py') }}
-          restore-keys: godot-cpp-windows-
+          key: godot-cpp-windows-${{ steps.godotcpp.outputs.rev }}-${{ hashFiles('Vital.sandbox/Bootstrap/godot.py') }}
 
       - name: Restore Conan cache
         uses: actions/cache/restore@v4
