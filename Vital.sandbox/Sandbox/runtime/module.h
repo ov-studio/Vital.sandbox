@@ -26,6 +26,7 @@ namespace Vital::Sandbox {
         private:
             using entity_type = std::string;
             using entity_collector = std::function<void(Machine*, int&, bool)>;
+
             inline static std::unordered_map<entity_type, entity_collector> entity_pool;
         public:
             inline static constexpr bool has_remote = false;
