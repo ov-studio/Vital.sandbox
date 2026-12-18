@@ -38,6 +38,7 @@ namespace Vital::Manager {
             static constexpr uint32_t STATE_DUMP_MAGIC = 0x56535354u;
             static constexpr double ENET_PEER_PACKET_LOSS_SCALE = 65536.0;
         private:
+            // Members //
             godot::Ref<godot::ENetMultiplayerPeer> peer;
             Engine::Network* node = nullptr;
 
