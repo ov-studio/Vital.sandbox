@@ -51,6 +51,7 @@ namespace Vital::Engine {
                 static constexpr double TELEPORT = 10.0;
                 static constexpr float MIN_SECTION_LENGTH = 0.02f;
                 static constexpr bool HEAD_AT_END = true;
+                static const char* const TEXTURED_SHADER;
 
 
                 // Helpers //

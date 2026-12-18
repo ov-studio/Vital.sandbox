@@ -19,41 +19,40 @@
 #include <Vital.sandbox/Engine/public/mainmenu.h>
 
 
-// TODO: Improve
 ///////////////////////////
 // Vital: Engine: Trail //
 ///////////////////////////
 
 namespace Vital::Engine {
-    namespace {
-        // Trail3D's own billboard shader (see its `material` docs) with a texture multiplied in
-        constexpr const char* TEXTURED_SHADER = R"(shader_type spatial;
-render_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
+    // Constants //
+    const char* const Trail::Internal::TEXTURED_SHADER = R"(
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
 
-uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
+        uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 
-void vertex() {
-    if (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {
-        vec3 p = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        p = VERTEX - p;
-        vec3 t = CUSTOM0.xyz;
-        vec3 binormal = normalize(cross(p, t));
-        vec3 normal = normalize(cross(t, binormal));
-        vec3 tangent = normalize(cross(binormal, normal));
-        VERTEX += CUSTOM0.w * binormal;
-        NORMAL = normal;
-        TANGENT = tangent;
-        BINORMAL = binormal;
-    }
-}
+        void vertex() {
+            if (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {
+                vec3 p = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+                p = VERTEX - p;
+                vec3 t = CUSTOM0.xyz;
+                vec3 binormal = normalize(cross(p, t));
+                vec3 normal = normalize(cross(t, binormal));
+                vec3 tangent = normalize(cross(binormal, normal));
+                VERTEX += CUSTOM0.w * binormal;
+                NORMAL = normal;
+                TANGENT = tangent;
+                BINORMAL = binormal;
+            }
+        }
 
-void fragment() {
-    vec4 tex = texture(albedo_texture, UV);
-    ALBEDO = COLOR.rgb * tex.rgb;
-    ALPHA = COLOR.a * tex.a;
-}
-)";
-    }
+        void fragment() {
+            vec4 tex = texture(albedo_texture, UV);
+            ALBEDO = COLOR.rgb * tex.rgb;
+            ALPHA = COLOR.a * tex.a;
+        }
+    )";
+
 
     // Helpers //
     void Trail::Internal::apply_shape(Trail* trail) {
