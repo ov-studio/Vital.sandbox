@@ -26,6 +26,8 @@
 namespace Vital::Engine {
     class Console : public godot::Control, public Tool::Base<Console> {
         friend class Tool::Base<Console>;
+        public:
+            static constexpr const char* Name = "Console.engine";
         private:
             // Internals //
             struct Internal {
@@ -108,9 +110,6 @@ namespace Vital::Engine {
             Console();
             ~Console();
         public:
-            static constexpr const char* Name = "Console.engine";
-
-
             // Managers //
             void init();
             void ready();
