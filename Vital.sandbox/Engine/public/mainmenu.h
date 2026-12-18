@@ -26,6 +26,8 @@ namespace Vital::Engine {
     class MainMenu : public godot::Control, public Tool::Base<MainMenu> {
         friend class Tool::Base<MainMenu>;
         public:
+            static constexpr const char* Name = "MainMenu.engine";
+            
             struct Settings {
                 Settings() {}
                 static constexpr float distance_min = 0.1f;
@@ -40,6 +42,7 @@ namespace Vital::Engine {
                 std::optional<std::string> nickname;
             };
         private:
+            // Members //
             inline static std::mutex mutex;
             inline static Settings settings;
             Engine::Webview* webview = nullptr;
@@ -52,9 +55,6 @@ namespace Vital::Engine {
             MainMenu();
             ~MainMenu();
         public:
-            static constexpr const char* Name = "MainMenu.engine";
-
-
             // Managers //
             void ready();
             void show();
