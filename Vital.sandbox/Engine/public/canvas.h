@@ -43,6 +43,7 @@ namespace Vital::Engine {
                 void free_all();
             };
         private:
+            // Members //
             Draw_Pool pool;
 
 
