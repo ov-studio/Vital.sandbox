@@ -69,6 +69,9 @@ namespace Vital::Sandbox::API {
                 godot::Viewport::SHADOW_ATLAS_QUADRANT_SUBDIV_64
             };
             int canvas_size = 2048;
+            bool contact_enabled = false;
+            int contact_length = 1;
+            float contact_thickness = 0.01f;
 
             static State capture(godot::Viewport* root) {
                 State state;
@@ -79,6 +82,9 @@ namespace Vital::Sandbox::API {
                     state.directional_quality = (int)settings -> get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", state.directional_quality);
                     state.positional_quality = (int)settings -> get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", state.positional_quality);
                     state.canvas_size = (int)settings -> get_setting("rendering/2d/shadow_atlas/size", state.canvas_size);
+                    state.contact_enabled = (bool)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/enabled", state.contact_enabled);
+                    state.contact_length = (int)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", state.contact_length);
+                    state.contact_thickness = (float)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", state.contact_thickness);
                 }
                 state.positional_size = root -> get_positional_shadow_atlas_size();
                 state.positional_16bits = root -> get_positional_shadow_atlas_16_bits();
