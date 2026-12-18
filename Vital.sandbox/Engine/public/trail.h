@@ -41,9 +41,9 @@ namespace Vital::Engine {
             godot::Color color_to = godot::Color(1, 1, 1, 0);
             godot::Vector3 last_position;
             bool has_last = false;
-            bool active = true;   // false while hidden or culled by distance
-            bool enabled = true;  // the user's emitting state
-            bool applied = true;  // what Trail3D currently has
+            bool active = true;
+            bool enabled = true;
+            bool applied = true;
 
 
             // Internals //
