@@ -25,10 +25,12 @@ namespace Vital::Engine {
     class Rendertarget : public godot::Node2D {
         GDCLASS(Rendertarget, godot::Node2D)
         protected:
+            // Members //
             inline static Rendertarget* active = nullptr;
             
             godot::SubViewport* viewport = nullptr;
         private:
+            // Members //
             inline static uint32_t layers_used = 0;
             static constexpr int LAYER_FIRST = 20;
             static constexpr int LAYER_LAST = 31;
