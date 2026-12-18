@@ -30,6 +30,7 @@ namespace Vital::Engine {
                 "finish"
             };
         private:
+            // Members //
             std::function<bool()> playing_resolver;
             std::unordered_map<std::string, std::function<void()>> handlers;
             bool was_playing = false;
