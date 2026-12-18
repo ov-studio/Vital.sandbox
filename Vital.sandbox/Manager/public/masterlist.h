@@ -28,6 +28,7 @@ namespace Vital::Manager {
         public:
             static constexpr const char* Name = "Masterlist.manager";
         private:
+            // Members //
             const Config::Server* server_config = nullptr;
             bool state = false;
             Tool::Timer* heartbeat_timer = nullptr;
