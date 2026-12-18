@@ -86,6 +86,11 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
+            vm_module::bind_method<Instance>(vm, "is_contact_shadow_enabled", [](auto vm, auto self, auto& id) -> int {
+                vm -> push_value((bool)self -> light -> get("shadow_contact_shadows_allow"));
+                return 1;
+            });
+
             vm_module::bind_method<Instance>(vm, "get_shadow_mode", [](auto vm, auto self, auto& id) -> int {
                 vm -> push_value(self -> light -> get_shadow_mode());
                 return 1;
@@ -118,6 +123,11 @@ namespace Vital::Sandbox::API {
 
             vm_module::bind_method<Instance>(vm, "get_shadow_split_3_offset", [](auto vm, auto self, auto& id) -> int {
                 vm -> push_value(self -> light -> get_param(base_class::PARAM_SHADOW_SPLIT_3_OFFSET));
+                return 1;
+            });
+
+            vm_module::bind_method<Instance>(vm, "get_contact_shadow_blur", [](auto vm, auto self, auto& id) -> int {
+                vm -> push_value(self -> light -> get_param(base_class::PARAM_CONTACT_SHADOW_BLUR));
                 return 1;
             });
 
@@ -202,6 +212,26 @@ namespace Vital::Sandbox::API {
 
                 auto offset = vm -> get_float(2);
                 self -> light -> set_param(base_class::PARAM_SHADOW_SPLIT_3_OFFSET, offset);
+                vm -> push_value(true);
+                return 1;
+            });
+
+            vm_module::bind_method<Instance>(vm, "set_contact_shadow_enabled", [](auto vm, auto self, auto& id) -> int {
+                vm_args(vm, id, "(state)", true)
+                    .require(2, &Machine::is_bool);
+
+                auto state = vm -> get_bool(2);
+                self -> light -> set("shadow_contact_shadows_allow", state);
+                vm -> push_value(true);
+                return 1;
+            });
+
+            vm_module::bind_method<Instance>(vm, "set_contact_shadow_blur", [](auto vm, auto self, auto& id) -> int {
+                vm_args(vm, id, "(blur)", true)
+                    .require(2, &Machine::is_number);
+
+                auto blur = vm -> get_float(2);
+                self -> light -> set_param(base_class::PARAM_CONTACT_SHADOW_BLUR, blur);
                 vm -> push_value(true);
                 return 1;
             });
