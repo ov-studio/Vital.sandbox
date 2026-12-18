@@ -25,6 +25,7 @@ namespace Vital::Engine {
     struct Audio_3D_Traits {
         using Base = godot::Node3D;
         using Player = godot::AudioStreamPlayer3D;
+        
         static constexpr const char* bus = "audio_3d";
         static constexpr bool unspawn = true;
     };
