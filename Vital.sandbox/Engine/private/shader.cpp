@@ -310,9 +310,9 @@ namespace Vital::Engine {
         return -1;
     }
 
-    godot::MeshInstance3D* Shader::Internal::pp_get_quad(const Shader* instance) {
-        if (!instance -> pp_quad_id.is_valid()) return nullptr;
-        return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(instance -> pp_quad_id));
+    godot::MeshInstance3D* Shader::Internal::get_postprocess_quad(const Shader* instance) {
+        if (!instance -> postprocess.quad_id.is_valid()) return nullptr;
+        return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(instance -> postprocess.quad_id));
     }
 
     // Builds a minimal full-screen quad (a QuadMesh covering [-1,1] x [-1,1] in
@@ -332,12 +332,12 @@ namespace Vital::Engine {
             std::remove(postprocess_registry.begin(), postprocess_registry.end(), instance),
             postprocess_registry.end()
         );
-        if (auto* quad = pp_get_quad(instance)) {
+        if (auto* quad = get_postprocess_quad(instance)) {
             if (auto* parent = quad->get_parent()) parent->remove_child(quad);
             quad->queue_free();
         }
-        instance -> pp_quad_id = godot::ObjectID();
-        instance -> pp_material.unref();
+        instance -> postprocess.quad_id = godot::ObjectID();
+        instance -> postprocess.material.unref();
     }
 
     void Shader::Internal::prune_surface_materials(Shader* instance) {
@@ -469,7 +469,8 @@ namespace Vital::Engine {
 
     Shader* Shader::create_from_raw(const std::string& raw, Mode mode) {
         const auto output_names = Internal::scan_outputs(raw);
-        if (!output_names.empty() && mode == Mode::Postprocess) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
+        if (!output_names.empty() && mode == Mode::Postprocess)
+            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
 
         auto instance = new Shader();
         instance -> mode = mode;
@@ -510,7 +511,9 @@ namespace Vital::Engine {
 
     void Shader::draw_postprocess() {
         if (mode != Mode::Postprocess) return;
-        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
+
+        auto* tree = godot::Object::cast_to<godot::SceneTree>(
+            godot::Engine::get_singleton()->get_main_loop());
         if (!tree) return;
         auto* root = tree->get_root();
         if (!root) return;
@@ -518,15 +521,15 @@ namespace Vital::Engine {
         // Resolved fresh every call: whatever camera is active RIGHT NOW gets the
         // effect, so camera swaps / scene restarts need no script involvement.
         auto* cam = root->get_camera_3d();
-        auto* quad = Internal::pp_get_quad(this);   // null if never created OR freed together with its old camera
+        auto* quad = Internal::get_postprocess_quad(this);   // null if never created OR freed together with its old camera
         if (!cam) {
             if (quad) quad->set_visible(false);
             return;
         }
 
-        if (!pp_material.is_valid()) {
-            pp_material.instantiate();
-            pp_material->set_shader(shader);
+        if (!postprocess.material.is_valid()) {
+            postprocess.material.instantiate();
+            postprocess.material->set_shader(shader);
             // The quad reads the screen/depth texture, which Godot only fills with OPAQUE geometry, so it is
             // sorted with the transparent objects and sits right at the near plane = the nearest of them.
             // Transparent lists draw far -> near, so by default it is drawn LAST and paints its opaque-only
@@ -534,7 +537,7 @@ namespace Vital::Engine {
             // Lowest render priority makes it draw FIRST instead: it still sees all opaque depth, and everything
             // transparent is then drawn on top of the result. The quad never writes depth (depth_draw_never), so
             // those objects keep depth testing against the real scene.
-            pp_material->set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
+            postprocess.material->set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
         }
 
         if (!quad) {
@@ -544,11 +547,11 @@ namespace Vital::Engine {
 
             quad = memnew(godot::MeshInstance3D);
             quad->set_mesh(mesh);
-            quad->set_surface_override_material(0, pp_material);
+            quad->set_surface_override_material(0, postprocess.material);
             quad->set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
             quad->set_gi_mode(godot::GeometryInstance3D::GI_MODE_DISABLED);
             quad->set_visible(false);
-            pp_quad_id = godot::ObjectID(quad->get_instance_id());
+            postprocess.quad_id = godot::ObjectID(quad->get_instance_id());
         }
 
         // Follow the active camera (also covers a new camera reusing the old address)
@@ -568,10 +571,10 @@ namespace Vital::Engine {
             if (sname == Internal::SENTINEL) continue;
             godot::Variant v = material->get_shader_parameter(name);
             if (v.get_type() != godot::Variant::NIL)
-                pp_material->set_shader_parameter(name, v);
+                postprocess.material->set_shader_parameter(name, v);
         }
 
-        pp_last_frame = godot::Engine::get_singleton()->get_process_frames();
+        postprocess.last_frame = godot::Engine::get_singleton()->get_process_frames();
         quad->set_visible(true);
     }
 
@@ -579,11 +582,11 @@ namespace Vital::Engine {
     // quad stays visible forever once the script stops calling draw_material
     // (e.g. a toggle key), so the effect could never be turned off.
     void Shader::end_frame_postprocess() {
-        if (postprocess_registry.empty()) return;
+        if (Internal::postprocess_registry.empty()) return;
         uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
-        for (auto* pp : postprocess_registry) {
-            if (!pp || pp->pp_last_frame == frame) continue;
-            auto* quad = Internal::pp_get_quad(pp);
+        for (auto* pp : Internal::postprocess_registry) {
+            if (!pp || pp->postprocess.last_frame == frame) continue;
+            auto* quad = Internal::get_postprocess_quad(pp);   // validated; safe if the camera (and quad) were freed
             if (quad && quad->is_visible()) quad->set_visible(false);
         }
     }
