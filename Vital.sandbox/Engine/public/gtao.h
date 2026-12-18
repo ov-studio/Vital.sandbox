@@ -25,6 +25,7 @@
 namespace Vital::Engine {
     class GTAO : public godot::CompositorEffect {
         GDCLASS(GTAO, godot::CompositorEffect)
+
         public:
             struct Settings {
                 int quality = 2;

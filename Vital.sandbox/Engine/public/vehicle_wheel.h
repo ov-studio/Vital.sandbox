@@ -25,6 +25,7 @@ namespace Vital::Engine {
     class Vehicle_Wheel : public godot::VehicleWheel3D, public Engine::ISyncChild {
         GDCLASS(Vehicle_Wheel, godot::VehicleWheel3D)
         friend class Network;
+
         private:
             // Internals //
             #if defined(VSDK_Client)

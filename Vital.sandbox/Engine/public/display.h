@@ -25,6 +25,7 @@ namespace Vital::Engine {
     class Display : public godot::Object, public Tool::Base<Display> {
         GDCLASS(Display, godot::Object)
         friend class Tool::Base<Display>;
+
         public:
             static constexpr const char* Name = "Display.engine";
         private:

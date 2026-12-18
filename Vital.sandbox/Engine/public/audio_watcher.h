@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Audio_Watcher : public godot::Node {
         GDCLASS(Audio_Watcher, godot::Node)
+
         public:
             inline static const std::vector<std::string> signal_registry = {
                 "start",

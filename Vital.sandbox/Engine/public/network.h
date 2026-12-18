@@ -26,6 +26,7 @@
 namespace Vital::Engine {
     class Network : public godot::Node {
         GDCLASS(Network, godot::Node)
+
         private:
             static void _bind_methods() {
                 godot::ClassDB::bind_method(godot::D_METHOD("setup_rpc"), &Network::setup_rpc);

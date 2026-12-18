@@ -31,6 +31,7 @@ namespace Vital::Engine {
     class Core : public godot::Node, public Tool::Base<Core> {
         GDCLASS(Core, godot::Node)
         friend class Tool::Base<Core>;
+
         public:
             static constexpr const char* Name = "Core.engine";
         protected:

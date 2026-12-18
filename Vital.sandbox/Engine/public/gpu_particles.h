@@ -29,6 +29,7 @@
 namespace Vital::Engine {
     class GPU_Particles : public godot::GPUParticles3D, public Engine::Entity<GPU_Particles> {
         GDCLASS(GPU_Particles, godot::GPUParticles3D)
+
         public:
             inline static const std::vector<std::string> signal_registry = {
                 "emit",

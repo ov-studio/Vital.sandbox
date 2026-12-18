@@ -29,6 +29,7 @@ namespace Vital::Engine {
         GDCLASS(Static_Body, godot::StaticBody3D)
         friend class Manager::Network;
         friend class Network;
+
         private:
             // Instantiators //
             Static_Body() = default;

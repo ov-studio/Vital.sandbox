@@ -28,6 +28,7 @@
 namespace Vital::Engine {
     class Trail : public godot::Node3D, public Engine::Entity<Trail> {
         GDCLASS(Trail, godot::Node3D)
+
         private:
             // Internals //
             struct Internal {

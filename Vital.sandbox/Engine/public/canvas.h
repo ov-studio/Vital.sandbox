@@ -29,6 +29,7 @@ namespace Vital::Engine {
     class Canvas : public godot::Node2D, public Tool::Base<Canvas> {
         GDCLASS(Canvas, godot::Node2D)
         friend class Tool::Base<Canvas>;
+
         public:
             static constexpr const char* Name = "Canvas.engine";
 

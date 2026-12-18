@@ -29,6 +29,7 @@ namespace Vital::Engine {
         GDCLASS(Vehicle_Body, godot::VehicleBody3D)
         friend class Manager::Network;
         friend class Network;
+
         private:
             // Instantiators //
             Vehicle_Body() = default;

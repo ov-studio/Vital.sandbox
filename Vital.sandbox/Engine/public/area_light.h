@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Area_Light : public godot::AreaLight3D, public Engine::Entity<Area_Light> {
         GDCLASS(Area_Light, godot::AreaLight3D)
+
         private:
             // Instantiators //
             Area_Light() = default;

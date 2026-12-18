@@ -25,6 +25,7 @@ namespace Vital::Engine {
     class Monitor : public godot::Object, public Tool::Base<Monitor> {
         GDCLASS(Monitor, godot::Object)
         friend class Tool::Base<Monitor>;
+
         public:
             static constexpr const char* Name = "Monitor.engine";
         private:

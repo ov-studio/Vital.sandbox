@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Webview : public godot::Node2D {
         GDCLASS(Webview, godot::Node2D)
+
         public:
             static constexpr int system_z_floor = 10000;
 

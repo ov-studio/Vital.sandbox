@@ -31,6 +31,7 @@ namespace Vital::Engine {
         GDCLASS(Model, godot::Node3D)
         friend class Network;
         friend class Manager::Network;
+
         public:
             static constexpr int ANIM_LAYER_SOFT_MAX = 16;
 

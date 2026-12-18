@@ -29,6 +29,7 @@ namespace Vital::Engine {
         GDCLASS(Rigid_Body, godot::RigidBody3D)
         friend class Manager::Network;
         friend class Network;
+
         private:
             // Instantiators //
             Rigid_Body() = default;

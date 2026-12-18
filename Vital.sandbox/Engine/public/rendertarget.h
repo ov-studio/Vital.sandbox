@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Rendertarget : public godot::Node2D {
         GDCLASS(Rendertarget, godot::Node2D)
+
         protected:
             // Members //
             inline static Rendertarget* active = nullptr;

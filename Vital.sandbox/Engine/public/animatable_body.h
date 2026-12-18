@@ -29,6 +29,7 @@ namespace Vital::Engine {
         GDCLASS(Animatable_Body, godot::AnimatableBody3D)
         friend class Manager::Network;
         friend class Network;
+
         private:
             // Instantiators //
             Animatable_Body() = default;
