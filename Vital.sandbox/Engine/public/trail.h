@@ -21,7 +21,6 @@
 #include <Vital.sandbox/Engine/public/shader.h>
 
 
-// TODO: Improve
 ///////////////////////////
 // Vital: Engine: Trail //
 ///////////////////////////
