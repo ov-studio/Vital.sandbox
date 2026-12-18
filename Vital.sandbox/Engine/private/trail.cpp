@@ -55,9 +55,8 @@ void fragment() {
 )";
     }
 
-    // Utilities //
-    // Full width at the node, thinning out toward the tail
-    void Trail::apply_shape() {
+    // Helpers //
+    void Trail::Internal::apply_shape(Trail* trail) {
         godot::Ref<godot::Curve> curve;
         curve.instantiate();
         if (HEAD_AT_END) {
@@ -68,88 +67,79 @@ void fragment() {
             curve -> add_point(godot::Vector2(0, 1), 0, -1);
             curve -> add_point(godot::Vector2(1, 0), -1, 0);
         }
-        line -> set_width_curve(curve);
+        trail -> line -> set_width_curve(curve);
     }
 
-    // color_from at the node, color_to at the tail
-    void Trail::apply_colors() {
-        gradient -> set_color(0, HEAD_AT_END ? color_to : color_from);
-        gradient -> set_color(1, HEAD_AT_END ? color_from : color_to);
-        line -> set_color_gradient(gradient);
+    void Trail::Internal::apply_colors(Trail* trail) {
+        trail -> gradient -> set_color(0, HEAD_AT_END ? trail -> color_to : trail -> color_from);
+        trail -> gradient -> set_color(1, HEAD_AT_END ? trail -> color_from : trail -> color_to);
+        trail -> line -> set_color_gradient(trail -> gradient);
     }
 
-    // A user shader wins, then a texture, otherwise Trail3D's built-in material.
-    // Blending (add, sub, mul) is up to the shader
-    void Trail::apply_material() {
-        if (custom.is_valid()) {
-            line -> set_material(custom);
-            line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_CUSTOM);
+    void Trail::Internal::apply_material(Trail* trail) {
+        if (trail -> custom.is_valid()) {
+            trail -> line -> set_material(trail -> custom);
+            trail -> line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_CUSTOM);
+            return;
+        }
+        if (trail -> texture.is_null()) {
+            trail -> line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_MIX);
             return;
         }
 
-        if (texture.is_null()) {
-            line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_MIX);
-            return;
-        }
-
-        if (textured.is_null()) {
+        if (trail -> textured.is_null()) {
             godot::Ref<godot::Shader> shader;
             shader.instantiate();
             shader -> set_code(TEXTURED_SHADER);
-            textured.instantiate();
-            textured -> set_shader(shader);
+            trail -> textured.instantiate();
+            trail -> textured -> set_shader(shader);
         }
-        textured -> set_shader_parameter("albedo_texture", texture);
-        line -> set_material(textured);
-        line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_CUSTOM);
+        trail -> textured -> set_shader_parameter("albedo_texture", trail -> texture);
+        trail -> line -> set_material(trail -> textured);
+        trail -> line -> set_material_mode(godot::LineBase3D::MATERIAL_MODE_CUSTOM);
     }
 
-    // Setting `emitting` to true wipes the trail, so it is only touched when the effective state changes
-    void Trail::apply_emitting() {
-        const bool state = active && enabled;
-        if (applied == state) return;
-        applied = state;
-        line -> set_emitting(state);
+    void Trail::Internal::apply_emitting(Trail* trail) {
+        const bool state = trail -> active && trail -> enabled;
+        if (trail -> applied == state) return;
+        trail -> applied = state;
+        trail -> line -> set_emitting(state);
     }
 
-    // Hidden or culled: drop the trail so no stale one shows on return
-    void Trail::set_active(bool state) {
-        if (active == state) return;
-        active = state;
-        if (!state) line -> clear();
-        has_last = false;
-        apply_emitting();
+    void Trail::Internal::set_active(Trail* trail, bool state) {
+        if (trail -> active == state) return;
+        trail -> active = state;
+        if (!state) trail -> line -> clear();
+        trail -> has_last = false;
+        apply_emitting(trail);
     }
+}
 
+namespace Vital::Engine {
     // Hooks //
     void Trail::_process(double delta) {
-        // Hidden (dimension, visibility): nothing to draw and no stale trail to show on return
         if (!is_visible_in_tree()) {
-            set_active(false);
+            Internal::set_active(this, false);
             return;
         }
-
-        // Particle distance setting: past (camera far x multiplier) from the camera the trail is skipped.
-        // At 100% there is no extra limit, the camera far plane stays the only one
         const float mult = Engine::MainMenu::get_particle_distance();
         if (mult < 1.0f) {
             auto camera = Engine::Camera::get_active();
             if (camera) {
                 const float range = camera -> get_far()*mult;
                 if (get_global_position().distance_squared_to(camera -> get_global_position()) > range*range) {
-                    set_active(false);
+                    Internal::set_active(this, false);
                     return;
                 }
             }
         }
-        set_active(true);
-
-        // Teleport: break the trail instead of stretching it across the jump
+        Internal::set_active(this, true);
         const godot::Vector3 head = get_global_position();
-        if (has_last && head.distance_to(last_position) > TELEPORT) line -> clear();
+        if (has_last && head.distance_to(last_position) > Internal::TELEPORT) line -> clear();
         last_position = head;
         has_last = true;
     }
+
 
     // Managers //
     Trail* Trail::create() {
@@ -159,14 +149,13 @@ void fragment() {
         trail -> line -> set_limit_mode(godot::Trail3D::LIMIT_MODE_LIFETIME);
         trail -> line -> set_lifetime(trail -> lifetime);
         trail -> line -> set_width(trail -> width);
-        trail -> line -> set_min_section_length(MIN_SECTION_LENGTH);
+        trail -> line -> set_min_section_length(Internal::MIN_SECTION_LENGTH);
         trail -> line -> set_mesh_alignment(godot::LineBase3D::MESH_ALIGNMENT_BILLBOARD);
         trail -> line -> set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-        trail -> apply_shape();
-        trail -> apply_colors();
-        trail -> apply_material();
+        Internal::apply_shape(trail);
+        Internal::apply_colors(trail);
+        Internal::apply_material(trail);
         trail -> add_child(trail -> line);
-
         trail -> set_process(true);
         Engine::Core::get_singleton() -> add_child(trail);
         return trail;
@@ -176,17 +165,11 @@ void fragment() {
         queue_free();
     }
 
-    // Drops the current trail, e.g. after repositioning the node
     void Trail::clear() {
         has_last = false;
         if (line) line -> clear();
     }
 
-    void Trail::reset_material() {
-        custom.unref();
-        texture.unref();
-        apply_material();
-    }
 
     // Checkers //
     bool Trail::is_emitting() const {
@@ -196,6 +179,7 @@ void fragment() {
     bool Trail::is_pin_uv() const {
         return line -> get_pin_uv();
     }
+
 
     // Getters //
     double Trail::get_lifetime() const {
@@ -242,6 +226,7 @@ void fragment() {
         return line -> get_tiling_multiplier();
     }
 
+
     // Setters //
     void Trail::set_lifetime(double seconds) {
         lifetime = std::max(0.01, seconds);
@@ -256,12 +241,12 @@ void fragment() {
     void Trail::set_colors(const godot::Color& from, const godot::Color& to) {
         color_from = from;
         color_to = to;
-        apply_colors();
+        Internal::apply_colors(this);
     }
 
     void Trail::set_emitting(bool state) {
         enabled = state;
-        apply_emitting();
+        Internal::apply_emitting(this);
     }
 
     void Trail::set_limit_mode(godot::Trail3D::LimitMode mode) {
@@ -308,7 +293,7 @@ void fragment() {
         if (shader -> get_mode() != Engine::Shader::Mode::Spatial) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "shader must be created with the SPATIAL mode");
         texture.unref();
         custom = shader -> create_surface_material(godot::Ref<godot::Material>());
-        apply_material();
+        Internal::apply_material(this);
     }
 
     void Trail::set_material(const std::string& path) {
@@ -323,7 +308,13 @@ void fragment() {
     void Trail::set_material(const godot::Ref<godot::Texture2D>& value) {
         custom.unref();
         texture = value;
-        apply_material();
+        Internal::apply_material(this);
+    }
+
+    void Trail::reset_material() {
+        custom.unref();
+        texture.unref();
+        Internal::apply_material(this);
     }
 }
 #endif
