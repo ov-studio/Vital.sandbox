@@ -59,6 +59,8 @@ namespace Vital::Engine {
                 static void free_last_frame(Display* display);
             };
 
+
+            // Members //
             Internal::LastFrame last_frame;
             godot::Ref<godot::ShaderMaterial> screen_material;
 
