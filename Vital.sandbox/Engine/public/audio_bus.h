@@ -38,6 +38,7 @@ namespace Vital::Engine {
                 { Format::MP3, "mp3", { 0x49, 0x44, 0x33 }       }
             };
         protected:
+            // Members //
             std::string bus_name;
             int bus_index = -1;
             std::vector<std::string> fx_buffer;
