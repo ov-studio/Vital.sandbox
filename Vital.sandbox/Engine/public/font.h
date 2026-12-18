@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Font : public godot::Node2D {
         private:
+            // Members //
             godot::Ref<godot::FontFile> font;
 
 
