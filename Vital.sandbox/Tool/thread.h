@@ -49,7 +49,6 @@ namespace Vital::Tool {
                     delete this;
                 });
             }
-
         public:
             static Thread* create(std::function<void(Thread*)> exec) {
                 return new Thread(std::move(exec));
