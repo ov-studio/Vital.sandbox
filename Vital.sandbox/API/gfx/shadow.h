@@ -147,6 +147,7 @@ namespace Vital::Sandbox::API {
             for (int i = 0; i < QUADRANT_COUNT; i++) apply_positional_subdiv(i);
             apply_positional_quality();
             apply_canvas();
+            apply_contact();
         }
 
         static void reset() {
