@@ -54,6 +54,11 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
+            API::bind(vm, base_scope, "is_multi_bounce_enabled", [](auto vm, auto& id) -> int {
+                vm -> push_value(base_class::get_settings().multi_bounce);
+                return 1;
+            });
+
             API::bind(vm, base_scope, "is_half_res", [](auto vm, auto& id) -> int {
                 vm -> push_value(base_class::get_settings().half_res != 0);
                 return 1;
@@ -125,6 +130,16 @@ namespace Vital::Sandbox::API {
 
                 auto state = vm -> get_bool(1);
                 base_class::set_enabled(state);
+                vm -> push_value(true);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "set_multi_bounce_enabled", [](auto vm, auto& id) -> int {
+                vm_args(vm, id, "(state)")
+                    .require(1, &Machine::is_bool);
+
+                auto state = vm -> get_bool(1);
+                base_class::update([&](auto& settings) { settings.multi_bounce = state; });
                 vm -> push_value(true);
                 return 1;
             });
