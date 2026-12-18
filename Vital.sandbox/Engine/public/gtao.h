@@ -41,6 +41,7 @@ namespace Vital::Engine {
                 float blur = 0.5f;
                 int smooth_radius = 6;
                 int half_res = 1;
+                bool multi_bounce = false;
             };
         private:
             struct Constants {
@@ -63,7 +64,7 @@ namespace Vital::Engine {
                 float intensity;
                 int32_t blur_radius;
                 int32_t full_size[2];
-                int32_t padding[2];
+                int32_t options[2];
             };
             static_assert(sizeof(Constants) == 112, "GTAO push constant block must be 112 bytes");
 
