@@ -55,17 +55,7 @@ namespace Vital::Manager {
             static constexpr int check_interval_ms = 6*60*60*1000; // GitHub API is rate limited per IP
             #endif
 
-            inline static std::atomic<bool> busy { false };
-            inline static std::atomic<bool> applying { false };
-            #if !defined(VSDK_Client)
-            inline static std::mutex mutex;
-            inline static std::string announced_sandbox;
-            inline static std::string announced_kit;
-            inline static std::atomic<bool> checking { false };
-            inline static Tool::Timer* timer = nullptr;
-            #endif
-
-
+            
             // Internals //
             struct Internal {
                 // Helpers //
@@ -76,6 +66,17 @@ namespace Vital::Manager {
                 static void set_pending(const std::string& tag, const std::string& file);
                 static bool launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending);
             };
+
+
+            inline static std::atomic<bool> busy { false };
+            inline static std::atomic<bool> applying { false };
+            #if !defined(VSDK_Client)
+            inline static std::mutex mutex;
+            inline static std::string announced_sandbox;
+            inline static std::string announced_kit;
+            inline static std::atomic<bool> checking { false };
+            inline static Tool::Timer* timer = nullptr;
+            #endif
         public:
             // Checkers //
             static bool is_outdated(const std::string& local, const std::string& remote);
