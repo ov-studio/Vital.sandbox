@@ -70,6 +70,8 @@ namespace Vital::Engine {
                 int index = -1;
             };
 
+
+            // Members //
             std::string model_name;
             int pending_authority = 1;
             bool placeholder = false;
@@ -379,6 +381,7 @@ namespace Vital::Engine {
             bool apply_material_proxy(const std::string& component, const std::string& material, int layer_bit, godot::Ref<godot::Material> proxy_material);
             void sync_material_proxies();
         private:
+            // Members //
             std::vector<std::pair<godot::ObjectID, godot::ObjectID>> proxy_pairs;
             static godot::Ref<godot::Material> get_occluder_material();
     };
