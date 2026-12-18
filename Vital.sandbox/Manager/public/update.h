@@ -52,7 +52,7 @@ namespace Vital::Manager {
             // Constants //
             static constexpr const char* sandbox_repo = VSDK_REPO;
             #if !defined(VSDK_Client)
-            static constexpr int check_interval_ms = 6*60*60*1000; // GitHub API is rate limited per IP
+            static constexpr int check_interval_ms = 6 * 60 * 60 * 1000; // GitHub API is rate limited per IP
             #endif
 
             
@@ -68,6 +68,7 @@ namespace Vital::Manager {
             };
 
 
+            // Members //
             inline static std::atomic<bool> busy { false };
             inline static std::atomic<bool> applying { false };
             #if !defined(VSDK_Client)
