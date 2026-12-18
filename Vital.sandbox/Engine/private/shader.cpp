@@ -581,7 +581,7 @@ namespace Vital::Engine {
     // Hides postprocess quads that were not drawn this frame. Without this a
     // quad stays visible forever once the script stops calling draw_material
     // (e.g. a toggle key), so the effect could never be turned off.
-    void Shader::end_frame_postprocess() {
+    void Shader::hide_stale_postprocess() {
         if (Internal::postprocess_registry.empty()) return;
         uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
         for (auto* pp : Internal::postprocess_registry) {
