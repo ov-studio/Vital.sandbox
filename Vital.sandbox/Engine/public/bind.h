@@ -50,13 +50,17 @@ namespace Vital::Engine {
                 { Type::MainMenu,   "config/mainmenu"   },
                 { Type::Screenshot, "config/screenshot" }
             }};
+
+
+            // Members //
             double refresh_timer = 0.0;
 
 
             // Instantiators //
             Bind() = default;
+            ~Bind() override = default;
 
-
+            
             // Helpers //
             static int to_virtual_key(godot::Key key);
             static int get_key_state(godot::Key key);
