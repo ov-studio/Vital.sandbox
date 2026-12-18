@@ -24,6 +24,7 @@
 namespace Vital::Sandbox {
     class Machine : public Mixin<Machine> {
         protected:
+            // Members //
             static vm_apis apis;
             inline static std::mutex mutex;
             inline static vm_machines machines;
@@ -47,6 +48,7 @@ namespace Vital::Sandbox {
                 "loadfile"
             };
         private:
+            // Members //
             bool virtualized = false;
             vm_state* state = nullptr;
             Machine* parent = nullptr;
