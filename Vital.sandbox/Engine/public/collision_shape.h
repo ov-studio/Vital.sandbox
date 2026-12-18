@@ -38,6 +38,7 @@ namespace Vital::Engine {
                 godot::Transform3D xform;
             };
         private:
+            // Members //
             #if defined(VSDK_Client)
             inline static bool debug_all  = false;
             inline static std::mutex mutex;
