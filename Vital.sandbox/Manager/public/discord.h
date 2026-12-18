@@ -66,6 +66,8 @@ namespace Vital::Manager {
                 std::shared_ptr<InfoRequest> info_request;
             };
 
+
+            // Members //
             uint64_t application_id = 0;
             Activity activity = {};
             Defaults defaults = {};
