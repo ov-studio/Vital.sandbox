@@ -26,6 +26,7 @@ namespace Vital::Engine {
         public:
             inline static const unsigned int flush_interval = 10000;
         protected:
+            // Members //
             inline static std::unordered_map<std::string, Texture*> reference_cache = {};
 
             uint64_t reference_tick = 0;
