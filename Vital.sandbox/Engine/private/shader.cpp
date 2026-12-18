@@ -469,8 +469,7 @@ namespace Vital::Engine {
 
     Shader* Shader::create_from_raw(const std::string& raw, Mode mode) {
         const auto output_names = Internal::scan_outputs(raw);
-        if (!output_names.empty() && mode == Mode::Postprocess)
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
+        if (!output_names.empty() && mode == Mode::Postprocess) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
 
         auto instance = new Shader();
         instance -> mode = mode;
