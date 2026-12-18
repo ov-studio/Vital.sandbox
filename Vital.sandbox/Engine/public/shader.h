@@ -141,10 +141,10 @@ namespace Vital::Engine {
 
 
             // Misc //
-            godot::Ref<godot::ShaderMaterial> snapshot_draw_material();
-            godot::Ref<godot::ShaderMaterial> snapshot_output_material(size_t index);
             godot::Ref<godot::ShaderMaterial> create_surface_material(godot::Ref<godot::Material> original);
             godot::Ref<godot::ShaderMaterial> create_output_surface_material(size_t index, godot::Ref<godot::Material> original);
+            godot::Ref<godot::ShaderMaterial> snapshot_draw_material();
+            godot::Ref<godot::ShaderMaterial> snapshot_output_material(size_t index);
     };
 }
 #endif
