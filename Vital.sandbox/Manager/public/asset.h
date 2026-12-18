@@ -47,6 +47,8 @@ namespace Vital::Manager {
             };
             #endif
 
+
+            // Members //
             mutable std::shared_mutex registered_assets_mutex;
             std::unordered_map<std::string, AssetEntry> registered_assets;
             #if defined(VSDK_Client)
