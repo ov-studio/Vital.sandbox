@@ -511,9 +511,7 @@ namespace Vital::Engine {
 
     void Shader::draw_postprocess() {
         if (mode != Mode::Postprocess) return;
-
-        auto* tree = godot::Object::cast_to<godot::SceneTree>(
-            godot::Engine::get_singleton()->get_main_loop());
+        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
         if (!tree) return;
         auto* root = tree->get_root();
         if (!root) return;
@@ -586,7 +584,7 @@ namespace Vital::Engine {
         uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
         for (auto* pp : postprocess_registry) {
             if (!pp || pp->pp_last_frame == frame) continue;
-            auto* quad = Internal::pp_get_quad(pp);   // validated; safe if the camera (and quad) were freed
+            auto* quad = Internal::pp_get_quad(pp);
             if (quad && quad->is_visible()) quad->set_visible(false);
         }
     }
@@ -666,7 +664,7 @@ namespace Vital::Engine {
         if (index >= outputs.size()) return godot::Ref<godot::ShaderMaterial>();
         return Internal::build_surface_clone(this, outputs[index].shader, original);
     }
-    
+
     godot::Ref<godot::ShaderMaterial> Shader::snapshot_draw_material() {
         if (mode != Mode::CanvasItem) return material;
         return draw_pool.next(shader, material);
