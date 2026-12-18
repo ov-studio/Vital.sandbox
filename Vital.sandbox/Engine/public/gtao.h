@@ -66,12 +66,13 @@ namespace Vital::Engine {
             };
             static_assert(sizeof(Constants) == 112, "GTAO push constant block must be 112 bytes");
 
+
+            // Members //
             static std::mutex mutex;
             static Settings settings;
             static bool enabled;
             static std::atomic<uint32_t> frame_index;
-
-            // Render thread state
+            
             bool ready = false;
             bool failed = false;
             bool warned_set = false;
