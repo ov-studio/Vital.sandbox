@@ -51,6 +51,7 @@ namespace Vital::Engine {
                 "message"
             };
         private:
+            // Members //
             Options options;
             godot::Control* webview = nullptr;
             std::unordered_map<std::string, std::function<void(Payload)>> handlers;
