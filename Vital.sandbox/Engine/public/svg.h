@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class SVG : public Engine::Texture {
         protected:
+            // Members //
             godot::Ref<godot::ImageTexture> texture;
 
 
