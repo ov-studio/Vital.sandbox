@@ -85,7 +85,8 @@ namespace Vital::Sandbox::API {
             { "NAVIGATION_3D_EDGE_MERGE_COUNT",       godot::Performance::NAVIGATION_3D_EDGE_MERGE_COUNT       },
             { "NAVIGATION_3D_EDGE_CONNECTION_COUNT",  godot::Performance::NAVIGATION_3D_EDGE_CONNECTION_COUNT  },
             { "NAVIGATION_3D_EDGE_FREE_COUNT",        godot::Performance::NAVIGATION_3D_EDGE_FREE_COUNT        },
-            { "NAVIGATION_3D_OBSTACLE_COUNT",         godot::Performance::NAVIGATION_3D_OBSTACLE_COUNT         }
+            { "NAVIGATION_3D_OBSTACLE_COUNT",         godot::Performance::NAVIGATION_3D_OBSTACLE_COUNT         },
+            { "RENDER_STREAMING_TEXTURE_MEM_USED",    godot::Performance::RENDER_STREAMING_TEXTURE_MEM_USED    }
         };
 
         inline static const std::vector<std::pair<std::string, int>> stat_format_registry = {
@@ -154,7 +155,8 @@ namespace Vital::Sandbox::API {
             { godot::Performance::NAVIGATION_3D_EDGE_MERGE_COUNT,       godot::Performance::MONITOR_TYPE_QUANTITY },
             { godot::Performance::NAVIGATION_3D_EDGE_CONNECTION_COUNT,  godot::Performance::MONITOR_TYPE_QUANTITY },
             { godot::Performance::NAVIGATION_3D_EDGE_FREE_COUNT,        godot::Performance::MONITOR_TYPE_QUANTITY },
-            { godot::Performance::NAVIGATION_3D_OBSTACLE_COUNT,         godot::Performance::MONITOR_TYPE_QUANTITY }
+            { godot::Performance::NAVIGATION_3D_OBSTACLE_COUNT,         godot::Performance::MONITOR_TYPE_QUANTITY },
+            { godot::Performance::RENDER_STREAMING_TEXTURE_MEM_USED,    godot::Performance::MONITOR_TYPE_MEMORY   }
         };
 
         struct Stat {
