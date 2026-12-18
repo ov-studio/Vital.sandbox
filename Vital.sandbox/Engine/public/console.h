@@ -27,28 +27,6 @@ namespace Vital::Engine {
     class Console : public godot::Control, public Tool::Base<Console> {
         friend class Tool::Base<Console>;
         private:
-            #if defined(VSDK_Client)
-            Engine::Webview* webview = nullptr;
-            std::mutex pre_ready_mutex;
-            std::atomic<bool> webview_ready { false };
-            std::vector<std::pair<std::string, std::string>> pre_ready_queue;
-            #else
-            std::mutex stdout_mutex;
-            std::thread stdin_thread;
-            std::atomic<bool> stdin_running { false };
-            std::string stdin_buffer;
-            std::vector<std::string> stdin_history;
-            int stdin_history_idx = -1;
-            #if defined(VSDK_WINDOWS)
-            DWORD stdin_original_mode = 0;
-            #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
-            struct termios stdin_termios{};
-            #endif
-            #endif
-            std::thread log_thread;
-            std::atomic<bool> log_running { false };
-
-
             // Internals //
             struct Internal {
                 struct NativeLogEntry {
@@ -101,6 +79,29 @@ namespace Vital::Engine {
                 static void input_type(Console* console, char ch);
                 #endif
             };
+
+
+            // Members //
+            #if defined(VSDK_Client)
+            Engine::Webview* webview = nullptr;
+            std::mutex pre_ready_mutex;
+            std::atomic<bool> webview_ready { false };
+            std::vector<std::pair<std::string, std::string>> pre_ready_queue;
+            #else
+            std::mutex stdout_mutex;
+            std::thread stdin_thread;
+            std::atomic<bool> stdin_running { false };
+            std::string stdin_buffer;
+            std::vector<std::string> stdin_history;
+            int stdin_history_idx = -1;
+            #if defined(VSDK_WINDOWS)
+            DWORD stdin_original_mode = 0;
+            #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
+            struct termios stdin_termios{};
+            #endif
+            #endif
+            std::thread log_thread;
+            std::atomic<bool> log_running { false };
 
 
             // Instantiators //
