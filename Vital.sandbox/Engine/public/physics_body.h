@@ -121,6 +121,7 @@ namespace Vital::Engine {
             std::optional<PendingShape> pending_shape_broadcast;
             #endif
         protected:
+            // Members //
             int pending_authority = 1;
 
 
