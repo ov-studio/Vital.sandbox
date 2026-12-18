@@ -25,7 +25,10 @@
 namespace Vital::Engine {
     class Splash : public godot::Control, public Tool::Base<Splash> {
         friend class Tool::Base<Splash>;
+        public:
+            static constexpr const char* Name = "Splash.engine";
         private:
+            // Members //
             Engine::Webview* webview = nullptr;
             godot::ColorRect* blackcover = nullptr;
             std::atomic<bool> webview_ready { false };
@@ -35,9 +38,6 @@ namespace Vital::Engine {
             Splash();
             ~Splash();
         public:
-            static constexpr const char* Name = "Splash.engine";
-
-
             // Managers //
             void ready();
             void show();
