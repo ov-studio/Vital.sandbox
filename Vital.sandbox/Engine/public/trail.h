@@ -48,19 +48,28 @@ namespace Vital::Engine {
             bool applied = true;  // what Trail3D currently has
 
 
+            // Internals //
+            struct Internal {
+                // Constants //
+                static constexpr double TELEPORT = 10.0;
+                static constexpr float MIN_SECTION_LENGTH = 0.02f;
+                static constexpr bool HEAD_AT_END = true;
+
+
+                // Helpers //
+                static void apply_shape(Trail* trail);
+                static void apply_colors(Trail* trail);
+                static void apply_material(Trail* trail);
+                static void apply_emitting(Trail* trail);
+                static void set_active(Trail* trail, bool state);
+            };
+
+
             // Instantiators //
             Trail() = default;
             ~Trail() override = default;
 
             static void _bind_methods() {}
-
-
-            // Utilities //
-            void apply_shape();
-            void apply_colors();
-            void apply_material();
-            void apply_emitting();
-            void set_active(bool state);
         public:
             // Hooks //
             void _process(double delta) override;
@@ -70,7 +79,6 @@ namespace Vital::Engine {
             static Trail* create();
             void destroy();
             void clear();
-            void reset_material();
 
 
             // Checkers //
@@ -109,6 +117,7 @@ namespace Vital::Engine {
             void set_material(Engine::Shader* shader);
             void set_material(const std::string& path);
             void set_material(const godot::Ref<godot::Texture2D>& texture);
+            void reset_material();
     };
 }
 #endif
