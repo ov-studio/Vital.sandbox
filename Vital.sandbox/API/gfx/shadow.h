@@ -179,6 +179,11 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
+            API::bind(vm, base_scope, "is_contact_shadow_enabled", [](auto vm, auto& id) -> int {
+                vm -> push_value(current.contact_enabled);
+                return 1;
+            });
+
             API::bind(vm, base_scope, "get_directional_atlas_size", [](auto vm, auto& id) -> int {
                 vm -> push_value(current.directional_size);
                 return 1;
@@ -213,6 +218,16 @@ namespace Vital::Sandbox::API {
 
             API::bind(vm, base_scope, "get_canvas_texture_size", [](auto vm, auto& id) -> int {
                 vm -> push_value(current.canvas_size);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "get_contact_shadow_length", [](auto vm, auto& id) -> int {
+                vm -> push_value(current.contact_length);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "get_contact_shadow_surface_thickness", [](auto vm, auto& id) -> int {
+                vm -> push_value(current.contact_thickness);
                 return 1;
             });
 
@@ -294,6 +309,36 @@ namespace Vital::Sandbox::API {
 
                 current.canvas_size = round_size(vm -> get_int(1));
                 apply_canvas();
+                vm -> push_value(true);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "set_contact_shadow_enabled", [](auto vm, auto& id) -> int {
+                vm_args(vm, id, "(state)")
+                    .require(1, &Machine::is_bool);
+
+                current.contact_enabled = vm -> get_bool(1);
+                apply_contact();
+                vm -> push_value(true);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "set_contact_shadow_length", [](auto vm, auto& id) -> int {
+                vm_args(vm, id, "(length)")
+                    .require_enum(1, contact_length_registry);
+
+                current.contact_length = vm -> get_int(1);
+                apply_contact();
+                vm -> push_value(true);
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "set_contact_shadow_surface_thickness", [](auto vm, auto& id) -> int {
+                vm_args(vm, id, "(value)")
+                    .require(1, &Machine::is_number);
+
+                current.contact_thickness = vm -> get_float(1);
+                apply_contact();
                 vm -> push_value(true);
                 return 1;
             });
