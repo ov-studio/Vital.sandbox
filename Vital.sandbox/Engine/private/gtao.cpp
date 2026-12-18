@@ -48,13 +48,21 @@ layout(push_constant, std430) uniform Params {
     float intensity;
     int blur_radius;
     ivec2 full_size;
-    ivec2 padding;
+    ivec2 options;
 } p;
 
 #define PI 3.1415926535897932384626433832795
 #define PI_HALF 1.5707963267948966192313216916398
 #define DEPTH_MIP_LEVELS 5
 #define OCCLUSION_TERM_SCALE 1.5
+#define MULTI_BOUNCE_ALBEDO 0.5
+
+float multi_bounce(float visibility) {
+    float a = 2.0404 * MULTI_BOUNCE_ALBEDO - 0.3324;
+    float b = -4.7951 * MULTI_BOUNCE_ALBEDO + 0.6417;
+    float c = 2.7552 * MULTI_BOUNCE_ALBEDO + 0.6903;
+    return max(visibility, ((visibility * a + b) * visibility + c) * visibility);
+}
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -463,6 +471,7 @@ void main() {
 
         #ifdef FINAL_PASS
         float visibility = clamp(value * OCCLUSION_TERM_SCALE, 0.0, 1.0);
+        if (p.options.x != 0) visibility = multi_bounce(visibility);
         float factor = mix(1.0, visibility, p.intensity);
         if (factor < 0.999) {
             vec4 color = imageLoad(color_image, pix);
@@ -534,6 +543,7 @@ void main() {
     float ao_final = mix(best_ao, sum / max(sum_weight, 1e-4), confidence);
 
     float visibility = clamp(ao_final * OCCLUSION_TERM_SCALE, 0.0, 1.0);
+    if (p.options.x != 0) visibility = multi_bounce(visibility);
     float factor = mix(1.0, visibility, p.intensity);
     if (factor < 0.999) {
         vec4 color = imageLoad(color_image, f);
@@ -779,6 +789,7 @@ namespace Vital::Engine {
         c.noise_index = use_noise ? (int32_t)(frame % 64) : 0;
         c.intensity = config.intensity;
         c.blur_radius = config.smooth_radius;
+        c.options[0] = config.multi_bounce ? 1 : 0;
         godot::PackedByteArray push;
         push.resize(sizeof(Constants));
         memcpy(push.ptrw(), &c, sizeof(Constants));
