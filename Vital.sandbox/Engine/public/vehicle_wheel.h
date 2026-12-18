@@ -26,29 +26,6 @@ namespace Vital::Engine {
         GDCLASS(Vehicle_Wheel, godot::VehicleWheel3D)
         friend class Network;
         private:
-            #if defined(VSDK_Client)
-            struct DebugLayer {
-                godot::MeshInstance3D* node = nullptr;
-                godot::Ref<godot::ImmediateMesh> mesh;
-            };
-            #endif
-
-            #if defined(VSDK_Client)
-            inline static bool debug_all = false;
-            inline static std::mutex mutex;
-            inline static std::unordered_set<Vehicle_Wheel*> buffer;
-            #endif
-
-            int wheel_id = -1;
-            #if defined(VSDK_Client)
-            bool debug_visible = false;
-            std::optional<godot::Transform3D> rest_transform;
-            DebugLayer debug_wheel;
-            DebugLayer debug_suspension;
-            godot::Ref<godot::StandardMaterial3D> debug_material;
-            #endif
-
-
             // Internals //
             #if defined(VSDK_Client)
             struct Internal {
@@ -75,6 +52,30 @@ namespace Vital::Engine {
                 static void debug_cross(godot::ImmediateMesh* mesh, const godot::Vector3& center, float size, const godot::Color& color);
                 static void update_debug(Vehicle_Wheel* wheel);
             };
+            #endif
+
+            #if defined(VSDK_Client)
+            struct DebugLayer {
+                godot::MeshInstance3D* node = nullptr;
+                godot::Ref<godot::ImmediateMesh> mesh;
+            };
+            #endif
+
+
+            // Members //
+            #if defined(VSDK_Client)
+            inline static bool debug_all = false;
+            inline static std::mutex mutex;
+            inline static std::unordered_set<Vehicle_Wheel*> buffer;
+            #endif
+
+            int wheel_id = -1;
+            #if defined(VSDK_Client)
+            bool debug_visible = false;
+            std::optional<godot::Transform3D> rest_transform;
+            DebugLayer debug_wheel;
+            DebugLayer debug_suspension;
+            godot::Ref<godot::StandardMaterial3D> debug_material;
             #endif
 
 
