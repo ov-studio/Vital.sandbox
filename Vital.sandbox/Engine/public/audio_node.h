@@ -26,6 +26,7 @@ namespace Vital::Engine {
     template<typename Traits>
     class Audio_Node : public Traits::Base, public Engine::Audio_Bus {
         private:
+            // Members //
             godot::Ref<godot::AudioStream> stream;
             typename Traits::Player* player = nullptr;
 
