@@ -25,6 +25,7 @@ namespace Vital::Engine {
     struct Audio_2D_Traits {
         using Base = godot::Node2D;
         using Player = godot::AudioStreamPlayer2D;
+        
         static constexpr const char* bus = "audio_2d";
         static constexpr bool unspawn = false;
     };
