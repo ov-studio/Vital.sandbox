@@ -89,13 +89,6 @@ namespace Vital::Engine {
                 static godot::Ref<godot::ShaderMaterial> build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
             };
 
-
-            godot::Ref<godot::Shader> shader;
-            godot::Ref<godot::ShaderMaterial> material;
-            Mode mode = Mode::CanvasItem;
-            std::vector<godot::Ref<godot::ShaderMaterial>> surface_materials;
-            Internal::Postprocess postprocess;
-
             struct Draw_Clone_Pool {
                 std::vector<godot::Ref<godot::ShaderMaterial>> clones;
                 size_t used = 0;
@@ -103,7 +96,6 @@ namespace Vital::Engine {
                 godot::Ref<godot::ShaderMaterial> next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source);
                 void clear() { clones.clear(); used = 0; last_frame = UINT64_MAX; }
             };
-            Draw_Clone_Pool draw_pool;
 
             struct Output {
                 std::string name;
@@ -111,6 +103,15 @@ namespace Vital::Engine {
                 godot::ObjectID rendertarget_id;
                 Draw_Clone_Pool pool;
             };
+
+
+            // Members //
+            godot::Ref<godot::Shader> shader;
+            godot::Ref<godot::ShaderMaterial> material;
+            Mode mode = Mode::CanvasItem;
+            std::vector<godot::Ref<godot::ShaderMaterial>> surface_materials;
+            Internal::Postprocess postprocess;
+            Draw_Clone_Pool draw_pool;
             std::vector<Output> outputs;
 
 
