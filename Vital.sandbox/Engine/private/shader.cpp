@@ -122,91 +122,6 @@ namespace Vital::Engine {
         if (!sentinel_found) return false;
         return true;
     }
-}
-
-
-namespace Vital::Engine {
-    // Emulated MRT source helpers //
-    namespace {
-        struct Output_Call {
-            size_t begin = 0;
-            size_t end = 0;
-            std::string name;
-            std::string expr;
-        };
-
-        bool is_ident_char(char c) {
-            return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-        }
-
-        std::string trim_copy(const std::string& value) {
-            size_t first = 0, last = value.size();
-            while (first < last && std::isspace(static_cast<unsigned char>(value[first]))) first++;
-            while (last > first && std::isspace(static_cast<unsigned char>(value[last - 1]))) last--;
-            return value.substr(first, last - first);
-        }
-
-        // The call's trailing `;` is included so the whole statement can be replaced
-        std::vector<Output_Call> find_output_calls(const std::string& src) {
-            static const std::string token = "VSDK_OUT";
-            std::vector<Output_Call> calls;
-            size_t i = 0;
-            while (i < src.size()) {
-                if (src.compare(i, 2, "//") == 0) {
-                    auto stop = src.find('\n', i);
-                    if (stop == std::string::npos) break;
-                    i = stop + 1;
-                    continue;
-                }
-                if (src.compare(i, 2, "/*") == 0) {
-                    auto stop = src.find("*/", i + 2);
-                    if (stop == std::string::npos) break;
-                    i = stop + 2;
-                    continue;
-                }
-                if (src.compare(i, token.size(), token) != 0 || (i > 0 && is_ident_char(src[i - 1]))) {
-                    i++;
-                    continue;
-                }
-                size_t j = i + token.size();
-                if (j < src.size() && is_ident_char(src[j])) { i = j; continue; }
-                while (j < src.size() && std::isspace(static_cast<unsigned char>(src[j]))) j++;
-                if (j >= src.size() || src[j] != '(') { i = j; continue; }
-
-                const size_t open = j;
-                size_t comma = std::string::npos;
-                size_t close = std::string::npos;
-                int depth = 1;
-                for (size_t k = open + 1; k < src.size(); k++) {
-                    const char c = src[k];
-                    if (c == '(') depth++;
-                    else if (c == ')') {
-                        if (--depth == 0) { close = k; break; }
-                    }
-                    else if (c == ',' && depth == 1 && comma == std::string::npos) comma = k;
-                }
-                if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT: missing closing ')'");
-                if (comma == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT expects (name, value)");
-
-                Output_Call call;
-                call.begin = i;
-                call.name = trim_copy(src.substr(open + 1, comma - open - 1));
-                call.expr = trim_copy(src.substr(comma + 1, close - comma - 1));
-                bool valid_name = !call.name.empty() && !std::isdigit(static_cast<unsigned char>(call.name[0]));
-                for (char c : call.name) if (!is_ident_char(c)) valid_name = false;
-                if (!valid_name) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: invalid output name '{}'", call.name));
-                if (call.expr.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: output '{}' has no value", call.name));
-
-                call.end = close + 1;
-                size_t t = call.end;
-                while (t < src.size() && std::isspace(static_cast<unsigned char>(src[t]))) t++;
-                if (t < src.size() && src[t] == ';') call.end = t + 1;
-                calls.push_back(call);
-                i = call.end;
-            }
-            return calls;
-        }
-    }
 
     std::vector<std::string> Shader::Internal::scan_outputs(const std::string& raw) {
         std::vector<std::string> names;
@@ -303,15 +218,224 @@ namespace Vital::Engine {
         }
         return result;
     }
-}
 
-namespace Vital::Engine {
-    // Draw_Clone_Pool //
+    // The call's trailing `;` is included so the whole statement can be replaced
+    std::vector<Shader::Internal::Output_Call> Shader::Internal::find_output_calls(const std::string& src) {
+        static const std::string token = "VSDK_OUT";
+        std::vector<Output_Call> calls;
+        size_t i = 0;
+        while (i < src.size()) {
+            if (src.compare(i, 2, "//") == 0) {
+                auto stop = src.find('\n', i);
+                if (stop == std::string::npos) break;
+                i = stop + 1;
+                continue;
+            }
+            if (src.compare(i, 2, "/*") == 0) {
+                auto stop = src.find("*/", i + 2);
+                if (stop == std::string::npos) break;
+                i = stop + 2;
+                continue;
+            }
+            if (src.compare(i, token.size(), token) != 0 || (i > 0 && is_ident_char(src[i - 1]))) {
+                i++;
+                continue;
+            }
+            size_t j = i + token.size();
+            if (j < src.size() && is_ident_char(src[j])) { i = j; continue; }
+            while (j < src.size() && std::isspace(static_cast<unsigned char>(src[j]))) j++;
+            if (j >= src.size() || src[j] != '(') { i = j; continue; }
 
-    godot::Ref<godot::ShaderMaterial> Shader::Draw_Clone_Pool::next(
-        godot::Ref<godot::Shader> shader,
-        godot::Ref<godot::ShaderMaterial> source)
-    {
+            const size_t open = j;
+            size_t comma = std::string::npos;
+            size_t close = std::string::npos;
+            int depth = 1;
+            for (size_t k = open + 1; k < src.size(); k++) {
+                const char c = src[k];
+                if (c == '(') depth++;
+                else if (c == ')') {
+                    if (--depth == 0) { close = k; break; }
+                }
+                else if (c == ',' && depth == 1 && comma == std::string::npos) comma = k;
+            }
+            if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT: missing closing ')'");
+            if (comma == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT expects (name, value)");
+
+            Output_Call call;
+            call.begin = i;
+            call.name = trim_copy(src.substr(open + 1, comma - open - 1));
+            call.expr = trim_copy(src.substr(comma + 1, close - comma - 1));
+            bool valid_name = !call.name.empty() && !std::isdigit(static_cast<unsigned char>(call.name[0]));
+            for (char c : call.name) if (!is_ident_char(c)) valid_name = false;
+            if (!valid_name) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: invalid output name '{}'", call.name));
+            if (call.expr.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: output '{}' has no value", call.name));
+
+            call.end = close + 1;
+            size_t t = call.end;
+            while (t < src.size() && std::isspace(static_cast<unsigned char>(src[t]))) t++;
+            if (t < src.size() && src[t] == ';') call.end = t + 1;
+            calls.push_back(call);
+            i = call.end;
+        }
+        return calls;
+    }
+
+    bool Shader::Internal::is_ident_char(char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+    }
+
+    std::string Shader::Internal::trim_copy(const std::string& value) {
+        size_t first = 0, last = value.size();
+        while (first < last && std::isspace(static_cast<unsigned char>(value[first]))) first++;
+        while (last > first && std::isspace(static_cast<unsigned char>(value[last - 1]))) last--;
+        return value.substr(first, last - first);
+    }
+
+    std::string Shader::Internal::to_lower(std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+        return value;
+    }
+
+    // Maps a sampler uniform name to the BaseMaterial3D texture slot it should
+    // inherit from the mesh's original material. -1 = no automatic source.
+    int Shader::Internal::texture_slot_for_uniform(const std::string& raw) {
+        const std::string n = to_lower(raw);
+        auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
+        if (has("albedo") || has("diffuse") || has("basecolor") || has("base_color")) return godot::BaseMaterial3D::TEXTURE_ALBEDO;
+        if (has("normal"))    return godot::BaseMaterial3D::TEXTURE_NORMAL;
+        if (has("rough"))     return godot::BaseMaterial3D::TEXTURE_ROUGHNESS;
+        if (has("metal"))     return godot::BaseMaterial3D::TEXTURE_METALLIC;
+        if (has("emission"))  return godot::BaseMaterial3D::TEXTURE_EMISSION;
+        if (has("occlusion") || n == "ao_texture" || has("ambient")) return godot::BaseMaterial3D::TEXTURE_AMBIENT_OCCLUSION;
+        return -1;
+    }
+
+    godot::MeshInstance3D* Shader::Internal::pp_get_quad(const Shader* instance) {
+        if (!instance -> pp_quad_id.is_valid()) return nullptr;
+        return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(instance -> pp_quad_id));
+    }
+
+    // Builds a minimal full-screen quad (a QuadMesh covering [-1,1] x [-1,1] in
+    // local space) and parents it to the active Camera3D.  The mesh sits just
+    // past the near plane so it is always in front of everything, but its
+    // render_mode flags (unshaded, depth_test_disabled, depth_draw_never,
+    // cull_disabled — injected by build_source) mean it never occludes real
+    // geometry and never writes to the depth buffer.
+    void Shader::Internal::postprocess_init(Shader* instance) {
+        if (instance -> mode != Mode::Postprocess) return;
+        // Quad created lazily on first draw_postprocess() once camera is known
+        postprocess_registry.push_back(instance);
+    }
+
+    void Shader::Internal::postprocess_free(Shader* instance) {
+        postprocess_registry.erase(
+            std::remove(postprocess_registry.begin(), postprocess_registry.end(), instance),
+            postprocess_registry.end()
+        );
+        if (auto* quad = pp_get_quad(instance)) {
+            if (auto* parent = quad->get_parent()) parent->remove_child(quad);
+            quad->queue_free();
+        }
+        instance -> pp_quad_id = godot::ObjectID();
+        instance -> pp_material.unref();
+    }
+
+    void Shader::Internal::prune_surface_materials(Shader* instance) {
+        instance -> surface_materials.erase(
+            std::remove_if(instance -> surface_materials.begin(), instance -> surface_materials.end(),
+                [](const godot::Ref<godot::ShaderMaterial>& m) { return !m.is_valid() || m -> get_reference_count() <= 1; }),
+            instance -> surface_materials.end()
+        );
+    }
+
+    bool Shader::Internal::apply_param(Shader* instance, const std::string& name, const godot::Variant& value) {
+        if (!instance -> material.is_valid() || name == SENTINEL) return false;
+        const godot::StringName key(Tool::to_godot_string(name));
+        instance -> material -> set_shader_parameter(key, value);
+        prune_surface_materials(instance);
+        for (auto& m : instance -> surface_materials) m -> set_shader_parameter(key, value);
+        return true;
+    }
+
+    godot::Ref<godot::ShaderMaterial> Shader::Internal::build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original) {
+        godot::Ref<godot::ShaderMaterial> clone;
+        clone.instantiate();
+        clone -> set_shader(source);
+        prune_surface_materials(instance);
+
+        godot::Ref<godot::BaseMaterial3D> base = original;
+        auto list = source -> get_shader_uniform_list();
+        for (int i = 0; i < list.size(); i++) {
+            auto dict = static_cast<godot::Dictionary>(list[i]);
+            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
+            std::string std_name = Tool::to_std_string(godot::String(name));
+            if (std_name == Internal::SENTINEL) continue;
+
+            // 1. Inherit whatever the user set on the shared material (tints, floats, textures...)
+            godot::Variant value = instance -> material -> get_shader_parameter(name);
+            if (value.get_type() != godot::Variant::NIL) {
+                clone -> set_shader_parameter(name, value);
+                continue;
+            }
+
+            // 2. Otherwise auto-bind the original material's values for matching uniform names
+            if (instance -> mode != Mode::Spatial || !base.is_valid()) continue;
+            int type = static_cast<int>(dict.get("type", 0));
+
+            if (type == godot::Variant::OBJECT) {
+                int slot = texture_slot_for_uniform(std_name);
+                if (slot < 0) continue;
+                godot::Ref<godot::Texture2D> tex = base -> get_texture(static_cast<godot::BaseMaterial3D::TextureParam>(slot));
+                if (tex.is_valid()) clone -> set_shader_parameter(name, tex);
+                continue;
+            }
+
+            const std::string n = to_lower(std_name);
+            godot::Variant v;
+            if      (n == "albedo_color" || n == "albedo") {
+                godot::Color c = base -> get_albedo();
+                if (type == godot::Variant::COLOR) v = c;
+                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
+                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
+            }
+            else if (n == "roughness")               v = base -> get_roughness();
+            else if (n == "metallic")                v = base -> get_metallic();
+            else if (n == "specular")                v = base -> get_specular();
+            else if (n == "normal_scale")            v = base -> get_normal_scale();
+            else if (n == "alpha_scissor_threshold") v = base -> get_alpha_scissor_threshold();
+            else if (n == "emission_energy")         v = base -> get_emission_energy_multiplier();
+            else if (n == "emission" || n == "emission_color") {
+                godot::Color c = base -> get_emission();
+                if (type == godot::Variant::COLOR) v = c;
+                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
+                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
+            }
+            else if (n == "roughness_channel" || n == "metallic_channel" || n == "ao_channel") {
+                // Which texture channel Godot reads for this property (glTF ORM: ao=R, roughness=G, metallic=B).
+                // Exposed as a vec4 mask: use dot(texture(tex, uv), mask).
+                int ch = (n == "roughness_channel") ? (int)base -> get_roughness_texture_channel()
+                       : (n == "metallic_channel")  ? (int)base -> get_metallic_texture_channel()
+                                                    : (int)base -> get_ao_texture_channel();
+                godot::Vector4 mask(1, 0, 0, 0);
+                switch (ch) {
+                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_GREEN:     mask = godot::Vector4(0, 1, 0, 0); break;
+                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_BLUE:      mask = godot::Vector4(0, 0, 1, 0); break;
+                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_ALPHA:     mask = godot::Vector4(0, 0, 0, 1); break;
+                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_GRAYSCALE: mask = godot::Vector4(0.333333f, 0.333333f, 0.333333f, 0); break;
+                    default: break;
+                }
+                if (type == godot::Variant::COLOR) v = godot::Color(mask.x, mask.y, mask.z, mask.w);
+                else v = mask;
+            }
+            else if (n == "uv1_scale")  v = base -> get_uv1_scale();
+            else if (n == "uv1_offset") v = base -> get_uv1_offset();
+            if (v.get_type() != godot::Variant::NIL) clone -> set_shader_parameter(name, v);
+        }
+        instance -> surface_materials.push_back(clone);
+        return clone;
+    }
+
+    godot::Ref<godot::ShaderMaterial> Shader::Draw_Clone_Pool::next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source) {
         uint64_t current_frame = godot::Engine::get_singleton()->get_process_frames();
         if (current_frame != last_frame) {
             used = 0;
@@ -370,12 +494,12 @@ namespace Vital::Engine {
             }
             instance -> outputs.push_back(output);
         }
-        instance -> postprocess_init();
+        Internal::postprocess_init(instance);
         return instance;
     }
 
     void Shader::destroy() {
-        postprocess_free();
+        Internal::postprocess_free(this);
         draw_pool.clear();
         for (auto& output : outputs) output.pool.clear();
         outputs.clear();
@@ -383,40 +507,6 @@ namespace Vital::Engine {
         material.unref();
         shader.unref();
         delete this;
-    }
-
-
-
-    // Postprocess //
-
-    // Builds a minimal full-screen quad (a QuadMesh covering [-1,1] x [-1,1] in
-    // local space) and parents it to the active Camera3D.  The mesh sits just
-    // past the near plane so it is always in front of everything, but its
-    // render_mode flags (unshaded, depth_test_disabled, depth_draw_never,
-    // cull_disabled — injected by build_source) mean it never occludes real
-    // geometry and never writes to the depth buffer.
-    void Shader::postprocess_init() {
-        if (mode != Mode::Postprocess) return;
-        // Quad created lazily on first draw_postprocess() once camera is known
-        postprocess_registry.push_back(this);
-    }
-
-    godot::MeshInstance3D* Shader::pp_get_quad() const {
-        if (!pp_quad_id.is_valid()) return nullptr;
-        return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(pp_quad_id));
-    }
-
-    void Shader::postprocess_free() {
-        postprocess_registry.erase(
-            std::remove(postprocess_registry.begin(), postprocess_registry.end(), this),
-            postprocess_registry.end()
-        );
-        if (auto* quad = pp_get_quad()) {
-            if (auto* parent = quad->get_parent()) parent->remove_child(quad);
-            quad->queue_free();
-        }
-        pp_quad_id = godot::ObjectID();
-        pp_material.unref();
     }
 
     void Shader::draw_postprocess() {
@@ -431,7 +521,7 @@ namespace Vital::Engine {
         // Resolved fresh every call: whatever camera is active RIGHT NOW gets the
         // effect, so camera swaps / scene restarts need no script involvement.
         auto* cam = root->get_camera_3d();
-        auto* quad = pp_get_quad();   // null if never created OR freed together with its old camera
+        auto* quad = Internal::pp_get_quad(this);   // null if never created OR freed together with its old camera
         if (!cam) {
             if (quad) quad->set_visible(false);
             return;
@@ -496,20 +586,21 @@ namespace Vital::Engine {
         uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
         for (auto* pp : postprocess_registry) {
             if (!pp || pp->pp_last_frame == frame) continue;
-            auto* quad = pp->pp_get_quad();   // validated; safe if the camera (and quad) were freed
+            auto* quad = Internal::pp_get_quad(pp);   // validated; safe if the camera (and quad) were freed
             if (quad && quad->is_visible()) quad->set_visible(false);
         }
     }
 
 
-    godot::Ref<godot::ShaderMaterial> Shader::snapshot_draw_material() {
-        if (mode != Mode::CanvasItem) return material;
-        return draw_pool.next(shader, material);
+    // Checkers //
+    bool Shader::has_output(const std::string& name) const {
+        for (const auto& output : outputs) if (output.name == name) return true;
+        return false;
     }
 
 
     // Getters //
-    Shader::Mode Shader::get_mode() const { 
+    Shader::Mode Shader::get_mode() const {
         return mode;
     }
 
@@ -521,27 +612,9 @@ namespace Vital::Engine {
         return material;
     }
 
-    void Shader::prune_surface_materials() {
-        surface_materials.erase(
-            std::remove_if(surface_materials.begin(), surface_materials.end(),
-                [](const godot::Ref<godot::ShaderMaterial>& m) { return !m.is_valid() || m -> get_reference_count() <= 1; }),
-            surface_materials.end()
-        );
-    }
-
-    // Maps a sampler uniform name to the BaseMaterial3D texture slot it should
-    // inherit from the mesh's original material. -1 = no automatic source.
-    static int texture_slot_for_uniform(const std::string& raw) {
-        std::string n = raw;
-        std::transform(n.begin(), n.end(), n.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-        auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
-        if (has("albedo") || has("diffuse") || has("basecolor") || has("base_color")) return godot::BaseMaterial3D::TEXTURE_ALBEDO;
-        if (has("normal"))    return godot::BaseMaterial3D::TEXTURE_NORMAL;
-        if (has("rough"))     return godot::BaseMaterial3D::TEXTURE_ROUGHNESS;
-        if (has("metal"))     return godot::BaseMaterial3D::TEXTURE_METALLIC;
-        if (has("emission"))  return godot::BaseMaterial3D::TEXTURE_EMISSION;
-        if (has("occlusion") || n == "ao_texture" || has("ambient")) return godot::BaseMaterial3D::TEXTURE_AMBIENT_OCCLUSION;
-        return -1;
+    godot::Ref<godot::ShaderMaterial> Shader::snapshot_draw_material() {
+        if (mode != Mode::CanvasItem) return material;
+        return draw_pool.next(shader, material);
     }
 
     // Builds a per-surface clone of the shader material and feeds it the
@@ -549,10 +622,9 @@ namespace Vital::Engine {
     // `texture(albedo_texture, UV)` return the model's real texture instead of
     // the 1x1 white fallback of `hint_default_white`.
     godot::Ref<godot::ShaderMaterial> Shader::create_surface_material(godot::Ref<godot::Material> original) {
-        return build_surface_clone(shader, original);
+        return Internal::build_surface_clone(this, shader, original);
     }
 
-    // Outputs (emulated MRT) //
     size_t Shader::get_output_count() const {
         return outputs.size();
     }
@@ -561,11 +633,6 @@ namespace Vital::Engine {
         std::vector<std::string> names;
         for (const auto& output : outputs) names.push_back(output.name);
         return names;
-    }
-
-    bool Shader::has_output(const std::string& name) const {
-        for (const auto& output : outputs) if (output.name == name) return true;
-        return false;
     }
 
     Rendertarget* Shader::get_output_target(size_t index) const {
@@ -581,7 +648,26 @@ namespace Vital::Engine {
 
     godot::Ref<godot::ShaderMaterial> Shader::create_output_surface_material(size_t index, godot::Ref<godot::Material> original) {
         if (index >= outputs.size()) return godot::Ref<godot::ShaderMaterial>();
-        return build_surface_clone(outputs[index].shader, original);
+        return Internal::build_surface_clone(this, outputs[index].shader, original);
+    }
+
+
+    // Setters //
+    bool Shader::set_param(const std::string& name, const godot::Variant& value) {
+        return Internal::apply_param(this, name, value);
+    }
+
+    bool Shader::set_param_rid(const std::string& name, godot::RID texture) {
+        if (!texture.is_valid()) return false;
+        return Internal::apply_param(this, name, godot::Variant(texture));
+    }
+
+    bool Shader::set_param_texture(const std::string& name, godot::Ref<godot::Texture2D> texture) {
+        return Internal::apply_param(this, name, texture);
+    }
+
+    bool Shader::set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture) {
+        return Internal::apply_param(this, name, texture);
     }
 
     bool Shader::set_output(const std::string& name, Rendertarget* rendertarget) {
@@ -591,119 +677,6 @@ namespace Vital::Engine {
             return true;
         }
         return false;
-    }
-
-    godot::Ref<godot::ShaderMaterial> Shader::build_surface_clone(godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original) {
-        godot::Ref<godot::ShaderMaterial> clone;
-        clone.instantiate();
-        clone -> set_shader(source);
-        prune_surface_materials();
-
-        godot::Ref<godot::BaseMaterial3D> base = original;
-        auto list = source -> get_shader_uniform_list();
-        for (int i = 0; i < list.size(); i++) {
-            auto dict = static_cast<godot::Dictionary>(list[i]);
-            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
-            std::string std_name = Tool::to_std_string(godot::String(name));
-            if (std_name == Internal::SENTINEL) continue;
-
-            // 1. Inherit whatever the user set on the shared material (tints, floats, textures...)
-            godot::Variant value = material -> get_shader_parameter(name);
-            if (value.get_type() != godot::Variant::NIL) {
-                clone -> set_shader_parameter(name, value);
-                continue;
-            }
-
-            // 2. Otherwise auto-bind the original material's values for matching uniform names
-            if (mode != Mode::Spatial || !base.is_valid()) continue;
-            int type = static_cast<int>(dict.get("type", 0));
-
-            if (type == godot::Variant::OBJECT) {
-                int slot = texture_slot_for_uniform(std_name);
-                if (slot < 0) continue;
-                godot::Ref<godot::Texture2D> tex = base -> get_texture(static_cast<godot::BaseMaterial3D::TextureParam>(slot));
-                if (tex.is_valid()) clone -> set_shader_parameter(name, tex);
-                continue;
-            }
-
-            std::string n = std_name;
-            std::transform(n.begin(), n.end(), n.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-            godot::Variant v;
-            if      (n == "albedo_color" || n == "albedo") {
-                godot::Color c = base -> get_albedo();
-                if (type == godot::Variant::COLOR) v = c;
-                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
-                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
-            }
-            else if (n == "roughness")               v = base -> get_roughness();
-            else if (n == "metallic")                v = base -> get_metallic();
-            else if (n == "specular")                v = base -> get_specular();
-            else if (n == "normal_scale")            v = base -> get_normal_scale();
-            else if (n == "alpha_scissor_threshold") v = base -> get_alpha_scissor_threshold();
-            else if (n == "emission_energy")         v = base -> get_emission_energy_multiplier();
-            else if (n == "emission" || n == "emission_color") {
-                godot::Color c = base -> get_emission();
-                if (type == godot::Variant::COLOR) v = c;
-                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
-                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
-            }
-            else if (n == "roughness_channel" || n == "metallic_channel" || n == "ao_channel") {
-                // Which texture channel Godot reads for this property (glTF ORM: ao=R, roughness=G, metallic=B).
-                // Exposed as a vec4 mask: use dot(texture(tex, uv), mask).
-                int ch = (n == "roughness_channel") ? (int)base -> get_roughness_texture_channel()
-                       : (n == "metallic_channel")  ? (int)base -> get_metallic_texture_channel()
-                                                    : (int)base -> get_ao_texture_channel();
-                godot::Vector4 mask(1, 0, 0, 0);
-                switch (ch) {
-                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_GREEN:     mask = godot::Vector4(0, 1, 0, 0); break;
-                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_BLUE:      mask = godot::Vector4(0, 0, 1, 0); break;
-                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_ALPHA:     mask = godot::Vector4(0, 0, 0, 1); break;
-                    case godot::BaseMaterial3D::TEXTURE_CHANNEL_GRAYSCALE: mask = godot::Vector4(0.333333f, 0.333333f, 0.333333f, 0); break;
-                    default: break;
-                }
-                if (type == godot::Variant::COLOR) v = godot::Color(mask.x, mask.y, mask.z, mask.w);
-                else v = mask;
-            }
-            else if (n == "uv1_scale")  v = base -> get_uv1_scale();
-            else if (n == "uv1_offset") v = base -> get_uv1_offset();
-            if (v.get_type() != godot::Variant::NIL) clone -> set_shader_parameter(name, v);
-        }
-        surface_materials.push_back(clone);
-        return clone;
-    }
-
-    // Setters //
-    bool Shader::set_param(const std::string& name, const godot::Variant& value) {
-        if (!material.is_valid()) return false;
-        if (name == Internal::SENTINEL) return false;
-        material -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), value);
-        prune_surface_materials();
-        for (auto& m : surface_materials) m -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), value);
-        return true;
-    }
-
-    bool Shader::set_param_rid(const std::string& name, godot::RID texture) {
-        if (!material.is_valid() || name == Internal::SENTINEL || !texture.is_valid()) return false;
-        material -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), godot::Variant(texture));
-        prune_surface_materials();
-        for (auto& m : surface_materials) m -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), godot::Variant(texture));
-        return true;
-    }
-
-    bool Shader::set_param_texture(const std::string& name, godot::Ref<godot::Texture2D> texture) {
-        if (!material.is_valid() || name == Internal::SENTINEL) return false;
-        material -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), texture);
-        prune_surface_materials();
-        for (auto& m : surface_materials) m -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), texture);
-        return true;
-    }
-
-    bool Shader::set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture) {
-        if (!material.is_valid() || name == Internal::SENTINEL) return false;
-        material -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), texture);
-        prune_surface_materials();
-        for (auto& m : surface_materials) m -> set_shader_parameter(godot::StringName(Tool::to_godot_string(name)), texture);
-        return true;
     }
 }
 #endif

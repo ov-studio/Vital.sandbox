@@ -47,12 +47,6 @@ namespace Vital::Engine {
             godot::Ref<godot::ShaderMaterial> pp_material;
             std::vector<godot::Ref<godot::ShaderMaterial>> surface_materials;
             uint64_t pp_last_frame = UINT64_MAX;
-            
-            godot::MeshInstance3D* pp_get_quad() const;
-
-            void postprocess_init();
-            void postprocess_free();
-            void prune_surface_materials();
 
             struct Draw_Clone_Pool {
                 std::vector<godot::Ref<godot::ShaderMaterial>> clones;
@@ -70,7 +64,6 @@ namespace Vital::Engine {
                 Draw_Clone_Pool pool;
             };
             std::vector<Output> outputs;
-            godot::Ref<godot::ShaderMaterial> build_surface_clone(godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
 
 
             // Internals //
@@ -78,6 +71,13 @@ namespace Vital::Engine {
                 struct EntryPoint {
                     std::string signature;
                     std::string usage;
+                };
+
+                struct Output_Call {
+                    size_t begin = 0;
+                    size_t end = 0;
+                    std::string name;
+                    std::string expr;
                 };
 
 
@@ -93,6 +93,17 @@ namespace Vital::Engine {
                 static std::vector<std::string> scan_outputs(const std::string& raw);
                 static std::string rewrite_outputs(const std::string& src, Mode mode, const std::string& active_output);
                 static std::string apply_output_render_modes(const std::string& src);
+                static std::vector<Output_Call> find_output_calls(const std::string& src);
+                static bool is_ident_char(char c);
+                static std::string trim_copy(const std::string& value);
+                static std::string to_lower(std::string value);
+                static int texture_slot_for_uniform(const std::string& raw);
+                static godot::MeshInstance3D* pp_get_quad(const Shader* instance);
+                static void postprocess_init(Shader* instance);
+                static void postprocess_free(Shader* instance);
+                static void prune_surface_materials(Shader* instance);
+                static bool apply_param(Shader* instance, const std::string& name, const godot::Variant& value);
+                static godot::Ref<godot::ShaderMaterial> build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
             };
 
 
@@ -108,22 +119,21 @@ namespace Vital::Engine {
             static void end_frame_postprocess();
 
 
+            // Checkers //
+            bool has_output(const std::string& name) const;
+
+
             // Getters //
             Mode get_mode() const;
             std::string get_code() const;
             godot::Ref<godot::ShaderMaterial> get_material() const;
-            godot::Ref<godot::ShaderMaterial> create_surface_material(godot::Ref<godot::Material> original);
             godot::Ref<godot::ShaderMaterial> snapshot_draw_material();
-
-
-            // Outputs (emulated MRT) //
+            godot::Ref<godot::ShaderMaterial> create_surface_material(godot::Ref<godot::Material> original);
             size_t get_output_count() const;
             std::vector<std::string> get_output_names() const;
-            bool has_output(const std::string& name) const;
             Rendertarget* get_output_target(size_t index) const;
             godot::Ref<godot::ShaderMaterial> snapshot_output_material(size_t index);
             godot::Ref<godot::ShaderMaterial> create_output_surface_material(size_t index, godot::Ref<godot::Material> original);
-            bool set_output(const std::string& name, Rendertarget* rendertarget);
 
 
             // Setters //
@@ -131,6 +141,7 @@ namespace Vital::Engine {
             bool set_param_rid(const std::string& name, godot::RID texture);
             bool set_param_texture(const std::string& name, godot::Ref<godot::Texture2D> texture);
             bool set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture);
+            bool set_output(const std::string& name, Rendertarget* rendertarget);
     };
 }
 #endif
