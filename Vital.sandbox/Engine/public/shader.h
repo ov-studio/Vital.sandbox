@@ -38,15 +38,63 @@ namespace Vital::Engine {
                 { "POST_PROCESS",  Mode::Postprocess  }
             };
         private:
-            inline static std::vector<Shader*> postprocess_registry;
+            // Internals //
+            struct Internal {
+                struct EntryPoint {
+                    std::string signature;
+                    std::string usage;
+                };
+
+                struct Output_Call {
+                    size_t begin = 0;
+                    size_t end = 0;
+                    std::string name;
+                    std::string expr;
+                };
+
+
+                struct Postprocess {
+                    godot::ObjectID quad_id;
+                    godot::Ref<godot::ShaderMaterial> material;
+                    uint64_t last_frame = UINT64_MAX;
+                };
+
+
+                // Constants //
+                static constexpr const char* SENTINEL = "vsdk_sentinel";
+
+
+                // State //
+                inline static std::vector<Shader*> postprocess_registry;
+
+                
+                // Helpers //
+                static std::string inject_sentinel(const std::string& src, Mode mode);
+                static std::string resolve_includes(const std::string& base, const std::string& path, const std::string& raw);
+                static std::string build_source(const std::string& raw, Mode mode, const std::string& active_output = "");
+                static bool validate_compiled(godot::Ref<godot::Shader>& shader);
+                static std::vector<std::string> scan_outputs(const std::string& raw);
+                static std::string rewrite_outputs(const std::string& src, Mode mode, const std::string& active_output);
+                static std::string apply_output_render_modes(const std::string& src);
+                static std::vector<Output_Call> find_output_calls(const std::string& src);
+                static bool is_ident_char(char c);
+                static std::string trim_copy(const std::string& value);
+                static std::string to_lower(std::string value);
+                static int texture_slot_for_uniform(const std::string& raw);
+                static godot::MeshInstance3D* get_postprocess_quad(const Shader* instance);
+                static void postprocess_init(Shader* instance);
+                static void postprocess_free(Shader* instance);
+                static void prune_surface_materials(Shader* instance);
+                static bool apply_param(Shader* instance, const std::string& name, const godot::Variant& value);
+                static godot::Ref<godot::ShaderMaterial> build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
+            };
+
 
             godot::Ref<godot::Shader> shader;
             godot::Ref<godot::ShaderMaterial> material;
             Mode mode = Mode::CanvasItem;
-            godot::ObjectID pp_quad_id;
-            godot::Ref<godot::ShaderMaterial> pp_material;
             std::vector<godot::Ref<godot::ShaderMaterial>> surface_materials;
-            uint64_t pp_last_frame = UINT64_MAX;
+            Internal::Postprocess postprocess;
 
             struct Draw_Clone_Pool {
                 std::vector<godot::Ref<godot::ShaderMaterial>> clones;
@@ -64,47 +112,6 @@ namespace Vital::Engine {
                 Draw_Clone_Pool pool;
             };
             std::vector<Output> outputs;
-
-
-            // Internals //
-            struct Internal {
-                struct EntryPoint {
-                    std::string signature;
-                    std::string usage;
-                };
-
-                struct Output_Call {
-                    size_t begin = 0;
-                    size_t end = 0;
-                    std::string name;
-                    std::string expr;
-                };
-
-
-                // Constants //
-                static constexpr const char* SENTINEL = "vsdk_sentinel";
-
-                
-                // Helpers //
-                static std::string inject_sentinel(const std::string& src, Mode mode);
-                static std::string resolve_includes(const std::string& base, const std::string& path, const std::string& raw);
-                static std::string build_source(const std::string& raw, Mode mode, const std::string& active_output = "");
-                static bool validate_compiled(godot::Ref<godot::Shader>& shader);
-                static std::vector<std::string> scan_outputs(const std::string& raw);
-                static std::string rewrite_outputs(const std::string& src, Mode mode, const std::string& active_output);
-                static std::string apply_output_render_modes(const std::string& src);
-                static std::vector<Output_Call> find_output_calls(const std::string& src);
-                static bool is_ident_char(char c);
-                static std::string trim_copy(const std::string& value);
-                static std::string to_lower(std::string value);
-                static int texture_slot_for_uniform(const std::string& raw);
-                static godot::MeshInstance3D* pp_get_quad(const Shader* instance);
-                static void postprocess_init(Shader* instance);
-                static void postprocess_free(Shader* instance);
-                static void prune_surface_materials(Shader* instance);
-                static bool apply_param(Shader* instance, const std::string& name, const godot::Variant& value);
-                static godot::Ref<godot::ShaderMaterial> build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
-            };
 
 
             // Instantiators //
