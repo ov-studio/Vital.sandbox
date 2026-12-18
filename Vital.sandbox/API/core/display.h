@@ -45,6 +45,16 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
+            API::bind(vm, base_scope, "get_adapter_name", [](auto vm, auto& id) -> int {
+                vm -> push_value(Tool::to_std_string(godot::RenderingServer::get_singleton() -> get_video_adapter_name()));
+                return 1;
+            });
+
+            API::bind(vm, base_scope, "get_rendering_driver", [](auto vm, auto& id) -> int {
+                vm -> push_value(Tool::to_std_string(godot::RenderingServer::get_singleton() -> get_current_rendering_driver_name()));
+                return 1;
+            });
+            
             API::bind(vm, base_scope, "get_texture", [](auto vm, auto& id) -> int {
                 vm_args(vm, id, "(last_frame = false)")
                     .optional(1, &Machine::is_bool);
