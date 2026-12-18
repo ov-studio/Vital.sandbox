@@ -50,14 +50,6 @@ namespace Vital::Manager {
                 std::unordered_map<std::string, std::string> file_hashes;
             };
         private:
-            mutable std::mutex mutex;
-            std::vector<Manifest> resources;
-            std::unordered_set<std::string> running;
-            #if !defined(VSDK_Client)
-            std::vector<std::string> resource_order;
-            #endif
-
-
             // Internals //
             struct Internal {
                 private:
@@ -119,6 +111,15 @@ namespace Vital::Manager {
                     static void restart_all();
                     #endif
             };
+
+
+            // Members //
+            mutable std::mutex mutex;
+            std::vector<Manifest> resources;
+            std::unordered_set<std::string> running;
+            #if !defined(VSDK_Client)
+            std::vector<std::string> resource_order;
+            #endif
 
 
             // Instantiators //
