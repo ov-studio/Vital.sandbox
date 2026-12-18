@@ -25,6 +25,7 @@ namespace Vital::Engine {
     class Camera : public godot::Camera3D, public Engine::Entity<Camera> {
         GDCLASS(Camera, godot::Camera3D)
         private:
+            // Members //
             godot::Ref<godot::CameraAttributesPractical> attributes;
             float applied_draw_distance = 1.0f;
 
