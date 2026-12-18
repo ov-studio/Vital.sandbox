@@ -58,7 +58,6 @@ namespace Vital::Engine {
 
             // Instantiators //
             Bind() = default;
-            ~Bind() override = default;
 
             
             // Helpers //
