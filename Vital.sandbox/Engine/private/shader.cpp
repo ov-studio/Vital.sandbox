@@ -658,6 +658,15 @@ namespace Vital::Engine {
 
 
     // Misc //
+    godot::Ref<godot::ShaderMaterial> Shader::create_surface_material(godot::Ref<godot::Material> original) {
+        return Internal::build_surface_clone(this, shader, original);
+    }
+
+    godot::Ref<godot::ShaderMaterial> Shader::create_output_surface_material(size_t index, godot::Ref<godot::Material> original) {
+        if (index >= outputs.size()) return godot::Ref<godot::ShaderMaterial>();
+        return Internal::build_surface_clone(this, outputs[index].shader, original);
+    }
+    
     godot::Ref<godot::ShaderMaterial> Shader::snapshot_draw_material() {
         if (mode != Mode::CanvasItem) return material;
         return draw_pool.next(shader, material);
@@ -666,19 +675,6 @@ namespace Vital::Engine {
     godot::Ref<godot::ShaderMaterial> Shader::snapshot_output_material(size_t index) {
         if (index >= outputs.size() || mode != Mode::CanvasItem) return godot::Ref<godot::ShaderMaterial>();
         return outputs[index].pool.next(outputs[index].shader, material);
-    }
-
-    // Builds a per-surface clone of the shader material and feeds it the
-    // textures of the surface's ORIGINAL material. This is what makes
-    // `texture(albedo_texture, UV)` return the model's real texture instead of
-    // the 1x1 white fallback of `hint_default_white`.
-    godot::Ref<godot::ShaderMaterial> Shader::create_surface_material(godot::Ref<godot::Material> original) {
-        return Internal::build_surface_clone(this, shader, original);
-    }
-
-    godot::Ref<godot::ShaderMaterial> Shader::create_output_surface_material(size_t index, godot::Ref<godot::Material> original) {
-        if (index >= outputs.size()) return godot::Ref<godot::ShaderMaterial>();
-        return Internal::build_surface_clone(this, outputs[index].shader, original);
     }
 }
 #endif
