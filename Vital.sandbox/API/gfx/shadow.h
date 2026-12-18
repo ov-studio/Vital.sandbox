@@ -49,6 +49,12 @@ namespace Vital::Sandbox::API {
             { "X1024",    godot::Viewport::SHADOW_ATLAS_QUADRANT_SUBDIV_1024     }
         };
 
+        inline static const std::vector<std::pair<std::string, int>> contact_length_registry = {
+            { "SHORT",  0 },
+            { "MEDIUM", 1 },
+            { "LONG",   2 }
+        };
+
         struct State {
             int directional_size = 4096;
             bool directional_16bits = true;
@@ -287,6 +293,7 @@ namespace Vital::Sandbox::API {
         static void inject(Machine* vm) {
             vm -> scope_set_enum(base_scope, "quality", quality_registry);
             vm -> scope_set_enum(base_scope, "subdiv", subdiv_registry);
+            vm -> scope_set_enum(base_scope, "contact_length", contact_length_registry);
         }
     };
 }
