@@ -26,10 +26,6 @@
 
 namespace Vital::Engine {
     namespace {
-        constexpr double TELEPORT = 10.0;            // A jump this long breaks the trail instead of stretching it
-        constexpr float MIN_SECTION_LENGTH = 0.02f;  // Distance between sections
-        constexpr bool HEAD_AT_END = true;           // Trail3D curve/gradient offset 1 = node (newest), 0 = tail. Flip if the fade looks inverted
-
         // Trail3D's own billboard shader (see its `material` docs) with a texture multiplied in
         constexpr const char* TEXTURED_SHADER = R"(shader_type spatial;
 render_mode blend_mix, depth_draw_never, unshaded, skip_vertex_transform, cull_disabled;
