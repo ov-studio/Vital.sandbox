@@ -17,7 +17,7 @@
 **Vital.sandbox** is an open-source, high-performance sandbox built on Godot-Engine and powered by C++17 & Lua.
 <br/>Full control over rendering, networking, threading, and assets — one seamless workflow.
 
-<img width="5000" height="2000" alt="localhost_5173_ (10)" src="https://github.com/user-attachments/assets/d40a09d0-4d02-47fc-a636-1aaef9699805" />
+<img width="3840" height="2160" alt="localhost_5173_ (11)" src="https://github.com/user-attachments/assets/cbf6f172-ac64-4293-b754-34736e761867" />
 
 ## Getting Started
 
