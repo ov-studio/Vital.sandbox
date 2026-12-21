@@ -228,20 +228,6 @@ namespace Vital::Engine {
 
 
     // Managers //
-    void ISyncable::sync_process(double delta) {
-        if (!is_sync_active() || !interp_ready || net_id == 0) return;
-        auto net = Manager::Network::get_singleton();
-        if (net && net -> get_peer_id() == sync_authority) return;
-        auto node = get_sync_node();
-        if (!node) return;
-        
-        godot::Vector3 out_pos, out_rot;
-        interp_process(delta, out_pos, out_rot);
-        if (sync_parent_net_id != 0) node -> set_position(out_pos);
-        else node -> set_global_position(out_pos);
-        node -> set_rotation_degrees(out_rot);
-    }
-
     void ISyncable::reset_sync_state() {
         snap_head = 0;
         snap_count = 0;
@@ -254,6 +240,20 @@ namespace Vital::Engine {
         sync_dirty = false;
         sync_received = false;
         for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
+    }
+    
+    void ISyncable::sync_process(double delta) {
+        if (!is_sync_active() || !interp_ready || net_id == 0) return;
+        auto net = Manager::Network::get_singleton();
+        if (net && net -> get_peer_id() == sync_authority) return;
+        auto node = get_sync_node();
+        if (!node) return;
+        
+        godot::Vector3 out_pos, out_rot;
+        interp_process(delta, out_pos, out_rot);
+        if (sync_parent_net_id != 0) node -> set_position(out_pos);
+        else node -> set_global_position(out_pos);
+        node -> set_rotation_degrees(out_rot);
     }
 
     void ISyncable::sync_dimension(int dimension) {
