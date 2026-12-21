@@ -443,6 +443,21 @@ namespace Vital::Manager {
         return result;
     }
 
+    int32_t Resource::Internal::get_run_id(const std::string& name) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        auto it = run_ids.find(name);
+        return it == run_ids.end() ? 0 : it -> second;
+    }
+
+
+    // Setters //
+    #if defined(VSDK_Client)
+    void Resource::Internal::set_run_id(const std::string& name, int32_t id) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        run_ids[name] = id;
+    }
+    #endif
+
 
     // Misc //
     bool Resource::Internal::start(std::string name) {
@@ -769,6 +784,11 @@ namespace Vital::Manager {
         }
         for (const auto& name : snapshot) if (restart(name)) count++;
         rm -> log("sbox", fmt::format("all resources restarted — {} resource(s) restarted", count));
+    }
+
+    int32_t Resource::Internal::next_run_id(const std::string& name) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        return ++run_ids[name];
     }
     #endif
 }
