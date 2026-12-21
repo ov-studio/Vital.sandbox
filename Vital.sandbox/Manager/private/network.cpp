@@ -699,8 +699,7 @@ namespace Vital::Manager {
                     found = true;
                 }
             }
-            if (found)
-                Engine::Network::apply_shape(nid, shape.first, shape.second);
+            if (found) Engine::Network::apply_shape(nid, shape.first, shape.second);
         }
 
         // 3. Reparent (as child or as parent)
@@ -721,8 +720,7 @@ namespace Vital::Manager {
                     else ++it2;
                 }
             }
-            for (size_t i = 0; i < to_apply.size(); ++i)
-                Engine::Network::apply_reparent_entity(to_apply[i].first, to_apply[i].second);
+            for (size_t i = 0; i < to_apply.size(); ++i) Engine::Network::apply_reparent_entity(to_apply[i].first, to_apply[i].second);
         }
 
         // 4. Forced transform override (_force_transform RPC that arrived before
@@ -747,10 +745,8 @@ namespace Vital::Manager {
             if (found) {
                 auto node = entity -> get_sync_node();
                 if (node && node -> is_inside_tree()) {
-                    if (entity -> get_sync_parent_net_id() != 0)
-                        node -> set_position(pos);
-                    else
-                        node -> set_global_position(pos);
+                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(pos);
+                    else node -> set_global_position(pos);
                     node -> set_rotation_degrees(rot);
                 }
                 entity -> sync_last_pos  = pos;
@@ -798,8 +794,7 @@ namespace Vital::Manager {
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
-                for (const auto& [comp, state] : entries)
-                    model -> set_component_visible(Tool::to_std_string(comp), state);
+                for (const auto& [comp, state] : entries) model -> set_component_visible(Tool::to_std_string(comp), state);
             }
         }
 
@@ -817,8 +812,7 @@ namespace Vital::Manager {
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
-                for (const auto& [comp, state] : entries)
-                    model -> set_component_rendered(Tool::to_std_string(comp), state);
+                for (const auto& [comp, state] : entries) model -> set_component_rendered(Tool::to_std_string(comp), state);
             }
         }
 
@@ -836,8 +830,7 @@ namespace Vital::Manager {
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
-                for (const auto& [comp, transform] : entries)
-                    model -> apply_component_transform(Tool::to_std_string(comp), transform);
+                for (const auto& [comp, transform] : entries) model -> apply_component_transform(Tool::to_std_string(comp), transform);
             }
         }
 
@@ -854,8 +847,7 @@ namespace Vital::Manager {
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
-                for (const auto& entry : entries)
-                    model -> apply_blendshape_value(Tool::to_std_string(entry.component), Tool::to_std_string(entry.blend_shape), entry.value);
+                for (const auto& entry : entries) model -> apply_blendshape_value(Tool::to_std_string(entry.component), Tool::to_std_string(entry.blend_shape), entry.value);
             }
         }
 
@@ -903,8 +895,7 @@ namespace Vital::Manager {
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
-                for (const auto& [layer, enabled, bones] : entries)
-                    model -> apply_set_animation_layer_filter(layer, enabled, bones);
+                for (const auto& [layer, enabled, bones] : entries) model -> apply_set_animation_layer_filter(layer, enabled, bones);
             }
         }
     }
@@ -1749,10 +1740,8 @@ namespace Vital::Manager {
                     node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), shape_type, params);
                 }
 
-                if (mesh_ref_params.size() > 0)
-                    node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
-                else if (mesh_children_params.size() > 0)
-                    node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
+                if (mesh_ref_params.size() > 0) node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
+                else if (mesh_children_params.size() > 0) node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
 
                 // 2.5b. Send wheel spawn + config for any Vehicle_Wheel children.
                 // Per-tick inputs (engine_force/brake/steering) are NOT sent —
@@ -1868,15 +1857,11 @@ namespace Vital::Manager {
             for (auto e : sync_models) {
                 auto model = dynamic_cast<Engine::Model*>(e);
                 if (!model) continue;
-                for (const auto& name : model -> get_components_hidden())
-                    node -> rpc_id(id, "_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& name : model -> get_components_detached())
-                    node -> rpc_id(id, "_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& [name, transform] : model -> get_component_transforms())
-                    node -> rpc_id(id, "_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
+                for (const auto& name : model -> get_components_hidden()) node -> rpc_id(id, "_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                for (const auto& [name, transform] : model -> get_component_transforms()) node -> rpc_id(id, "_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
                 for (const auto& [component, shapes] : model -> get_blendshape_values())
-                    for (const auto& [name, value] : shapes)
-                        node -> rpc_id(id, "_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
+                    for (const auto& [name, value] : shapes) node -> rpc_id(id, "_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
             }
         }
 
@@ -2091,8 +2076,7 @@ namespace Vital::Manager {
                         }
                     }
                 }
-                for (size_t i = 0; i < to_apply.size(); ++i)
-                    Engine::Network::apply_shape(to_apply[i].first, to_apply[i].second.first, to_apply[i].second.second);
+                for (size_t i = 0; i < to_apply.size(); ++i) Engine::Network::apply_shape(to_apply[i].first, to_apply[i].second.first, to_apply[i].second.second);
             }
 
             // Replay any reparents that arrived before child or parent registered.
@@ -2118,8 +2102,7 @@ namespace Vital::Manager {
                         }
                     }
                 }
-                for (size_t i = 0; i < reparents_to_apply.size(); ++i)
-                    Engine::Network::apply_reparent_entity(reparents_to_apply[i].first, reparents_to_apply[i].second);
+                for (size_t i = 0; i < reparents_to_apply.size(); ++i) Engine::Network::apply_reparent_entity(reparents_to_apply[i].first, reparents_to_apply[i].second);
             }
             #endif
         }
