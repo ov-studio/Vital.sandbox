@@ -25,33 +25,6 @@
 
 // TODO: Improve
 namespace Vital::Manager {
-    // Run ids //
-    // Every start of a resource on the server gets a new run id, sent to clients in resource:start and echoed back in resource:ready.
-    // A ready that belongs to an earlier run (e.g. a quick restart) is then recognised and dropped, instead of making scripts spawn for it
-    namespace {
-        std::mutex run_id_mutex;
-        std::unordered_map<std::string, int32_t> run_ids;
-
-        int32_t get_run_id(const std::string& name) {
-            std::lock_guard<std::mutex> lock(run_id_mutex);
-            auto it = run_ids.find(name);
-            return it == run_ids.end() ? 0 : it -> second;
-        }
-
-        #if defined(VSDK_Client)
-        void set_run_id(const std::string& name, int32_t id) {
-            std::lock_guard<std::mutex> lock(run_id_mutex);
-            run_ids[name] = id;
-        }
-        #else 
-        int32_t next_run_id(const std::string& name) {
-            std::lock_guard<std::mutex> lock(run_id_mutex);
-            return ++run_ids[name];
-        }
-        #endif
-    }
-
-    
     // Helpers //
     std::string Resource::Internal::chunk_name(const std::string& resource, const std::string& src) {
         return fmt::format("{}/{}", resource, src);
@@ -193,7 +166,7 @@ namespace Vital::Manager {
             #endif
         }
         #if !defined(VSDK_Client)
-        next_run_id(name);
+        Internal::next_run_id(name);
         #endif
         rm -> log("sbox", fmt::format("resource `{}` started", name));
 
@@ -219,7 +192,7 @@ namespace Vital::Manager {
                 Tool::StackValue(std::string("resource:ready")),
                 Tool::StackValue(name)
             });
-            ready.object["run"] = Tool::StackValue(get_run_id(name));
+            ready.object["run"] = Tool::StackValue(Internal::get_run_id(name));
             Manager::Network::get_singleton() -> send_to_server(ready);
         #endif
     }
@@ -373,7 +346,7 @@ namespace Vital::Manager {
         });
         packet.object["name"] = Tool::StackValue(name);
         if (manifest) {
-            packet.object["run"] = Tool::StackValue(get_run_id(name));
+            packet.object["run"] = Tool::StackValue(Internal::get_run_id(name));
             auto packed = Internal::pack_manifest(*manifest);
             packet.object["scripts"] = std::move(packed.object["scripts"]);
             packet.object["files"] = std::move(packed.object["files"]);
@@ -412,6 +385,26 @@ namespace Vital::Manager {
             Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` applying coalesced restart", name));
             Resource::get_singleton() -> restart(name);
         }
+    }
+    #endif
+
+
+    // Run ids //
+    int32_t Resource::Internal::get_run_id(const std::string& name) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        auto it = run_ids.find(name);
+        return it == run_ids.end() ? 0 : it -> second;
+    }
+
+    #if defined(VSDK_Client)
+    void Resource::Internal::set_run_id(const std::string& name, int32_t id) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        run_ids[name] = id;
+    }
+    #else
+    int32_t Resource::Internal::next_run_id(const std::string& name) {
+        std::lock_guard<std::mutex> lock(run_id_mutex);
+        return ++run_ids[name];
     }
     #endif
 
@@ -842,7 +835,7 @@ namespace Vital::Manager {
                             std::lock_guard<std::mutex> lock(rm -> mutex);
                             if (Internal::is_running(name)) return;
                         }
-                        if (has_run) set_run_id(name, run);
+                        if (has_run) Internal::set_run_id(name, run);
                         Internal::register_resource(name, scripts, files, models, dependencies);
                     });
                 }
@@ -884,7 +877,7 @@ namespace Vital::Manager {
                     if (arguments.array.size() < 2 || !arguments.has("sender")) return;
                     const int32_t sender = arguments.object.at("sender").as<int32_t>();
                     const std::string resource_name = arguments.array[1].as<std::string>();
-                    if (arguments.object.count("run") && arguments.object.at("run").as<int32_t>() != get_run_id(resource_name)) {
+                    if (arguments.object.count("run") && arguments.object.at("run").as<int32_t>() != Internal::get_run_id(resource_name)) {
                         Resource::get_singleton() -> log("sbox", fmt::format("ignored stale ready for `{}` from peer {} (older run)", resource_name, sender));
                         return;
                     }
