@@ -876,6 +876,10 @@ namespace Vital::Engine {
 
 
     // Managers //
+    godot::Ref<GTAO> GTAO::create() {
+        return godot::Ref<GTAO>(memnew(GTAO));
+    }
+
     void GTAO::update(const std::function<void(Settings&)>& exec) {
         std::lock_guard<std::mutex> lock(mutex);
         exec(settings);
@@ -931,8 +935,7 @@ namespace Vital::Engine {
             if (godot::Object::cast_to<GTAO>(effect.ptr())) { found = i; break; }
         }
         if (state && found < 0) {
-            godot::Ref<GTAO> effect;
-            effect.instantiate();
+            auto effect = GTAO::create();
             effect -> set_effect_callback_type(godot::CompositorEffect::EFFECT_CALLBACK_TYPE_POST_TRANSPARENT);
             effect -> set_access_resolved_color(true);
             effect -> set_access_resolved_depth(true);
