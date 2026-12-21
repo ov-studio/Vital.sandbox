@@ -44,37 +44,59 @@ namespace Vital::Engine {
                 bool multi_bounce = false;
             };
         private:
-            struct Constants {
-                int32_t viewport_size[2];
-                float pixel_size[2];
-                float depth_unpack[2];
-                float ndc_to_view_mul[2];
-                float ndc_to_view_add[2];
-                float ndc_to_view_mul_x_pixel_size[2];
-                float effect_radius;
-                float effect_falloff_range;
-                float radius_multiplier;
-                float far_cut;
-                float final_value_power;
-                float denoise_blur_beta;
-                float sample_distribution_power;
-                float thin_occluder_compensation;
-                float depth_mip_sampling_offset;
-                int32_t noise_index;
-                float intensity;
-                int32_t blur_radius;
-                int32_t full_size[2];
-                int32_t options[2];
+            // Internals //
+            struct Internal {
+                struct Constants {
+                    int32_t viewport_size[2];
+                    float pixel_size[2];
+                    float depth_unpack[2];
+                    float ndc_to_view_mul[2];
+                    float ndc_to_view_add[2];
+                    float ndc_to_view_mul_x_pixel_size[2];
+                    float effect_radius;
+                    float effect_falloff_range;
+                    float radius_multiplier;
+                    float far_cut;
+                    float final_value_power;
+                    float denoise_blur_beta;
+                    float sample_distribution_power;
+                    float thin_occluder_compensation;
+                    float depth_mip_sampling_offset;
+                    int32_t noise_index;
+                    float intensity;
+                    int32_t blur_radius;
+                    int32_t full_size[2];
+                    int32_t options[2];
+                };
+                static_assert(sizeof(Constants) == 112, "GTAO push constant block must be 112 bytes");
+
+
+                // Constants //
+                static constexpr int SLICE_COUNTS[4] = { 1, 2, 3, 9 };
+                static constexpr int STEP_COUNTS[4] = { 2, 2, 3, 3 };
+                static const char* const SHADER_COMMON;
+                static const char* const SHADER_PREFILTER;
+                static const char* const SHADER_MAIN;
+                static const char* const SHADER_DENOISE;
+                static const char* const SHADER_UPSAMPLE;
+                static const char* const SHADER_BLUR;
+
+
+                // Helpers //
+                static void report(const std::string& message, bool error = false);
+                static bool compile(godot::RenderingDevice* rd, const std::string& source, const char* name, godot::RID& shader, godot::RID& pipeline);
+                static bool init_resources(GTAO* gtao, godot::RenderingDevice* rd);
+                static bool init_main(GTAO* gtao, godot::RenderingDevice* rd, int quality);
+                static void free_resources(GTAO* gtao);
             };
-            static_assert(sizeof(Constants) == 112, "GTAO push constant block must be 112 bytes");
 
 
             // Members //
-            static std::mutex mutex;
-            static Settings settings;
-            static bool enabled;
-            static std::atomic<uint32_t> frame_index;
-            
+            inline static std::mutex mutex;
+            inline static Settings settings;
+            inline static bool enabled = false;
+            inline static std::atomic<uint32_t> frame_index { 0 };
+
             bool ready = false;
             bool failed = false;
             bool warned_set = false;
@@ -88,11 +110,8 @@ namespace Vital::Engine {
             godot::RID blur_h_shader, blur_h_pipeline;
             godot::RID blur_v_shader, blur_v_pipeline;
 
-            bool compile(godot::RenderingDevice* rd, const std::string& source, const char* name, godot::RID& shader, godot::RID& pipeline);
-            bool init_resources(godot::RenderingDevice* rd);
-            bool init_main(godot::RenderingDevice* rd, int quality);
-            void free_resources();
-        protected:
+
+            // Instantiators //
             static void _bind_methods() {}
         public:
             // Hooks //
