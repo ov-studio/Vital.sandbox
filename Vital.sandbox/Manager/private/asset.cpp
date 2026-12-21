@@ -564,8 +564,7 @@ namespace Vital::Manager {
             name, spawn_queue[name].size()));
         // Asset already in cache (common on resource restart) — hydrate now
         // instead of waiting for a load that will never re-fire flush.
-        if (Engine::Model::is_model_loaded(name))
-            flush_spawn_queue(name);
+        if (Engine::Model::is_model_loaded(name)) flush_spawn_queue(name);
     }
 
     void Asset::flush_spawn_queue(const std::string& loaded_name) {
