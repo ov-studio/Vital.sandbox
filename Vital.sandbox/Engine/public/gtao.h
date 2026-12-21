@@ -112,6 +112,9 @@ namespace Vital::Engine {
 
 
             // Instantiators //
+            GTAO() = default;
+            ~GTAO() override = default;
+
             static void _bind_methods() {}
         public:
             // Hooks //
@@ -120,6 +123,7 @@ namespace Vital::Engine {
 
 
             // Managers //
+            static godot::Ref<GTAO> create();
             static void update(const std::function<void(Settings&)>& exec);
             static void reset();
 
