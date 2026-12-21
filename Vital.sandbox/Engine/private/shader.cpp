@@ -323,7 +323,7 @@ namespace Vital::Engine {
     // geometry and never writes to the depth buffer.
     void Shader::Internal::postprocess_init(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-        // Quad created lazily on first draw_postprocess() once camera is known
+        // Quad created lazily on first draw() once camera is known
         postprocess_registry.push_back(instance);
     }
 
