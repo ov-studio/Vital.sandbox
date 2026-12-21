@@ -24,6 +24,7 @@
 
 // TODO: Improve
 namespace Vital::Engine {
+    // Helpers //
     std::string Shader::Internal::inject_sentinel(const std::string& src, Mode mode) {
         const std::string decl = fmt::format("uniform float {} : hint_range(1.0, 1.0) = 1.0;\n", SENTINEL);
         std::vector<EntryPoint> entry_points;
@@ -476,7 +477,9 @@ namespace Vital::Engine {
         instance -> surface_materials.push_back(clone);
         return clone;
     }
+};
 
+namespace Vital::Engine {
     godot::Ref<godot::ShaderMaterial> Shader::Draw_Clone_Pool::next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source) {
         uint64_t current_frame = godot::Engine::get_singleton()->get_process_frames();
         if (current_frame != last_frame) {
