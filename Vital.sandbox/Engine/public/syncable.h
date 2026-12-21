@@ -147,10 +147,10 @@ namespace Vital::Engine {
             Snapshot snap_buf[SNAPSHOT_COUNT];
             int snap_head = 0;
             int snap_count = 0;
-            double snap_play = -1.0;        // playback clock: follows frame deltas, corrected toward the steady clock
-            double sync_remote_time = 0.0;  // sender time of the newest snapshot, seconds since the last resync
-            double sync_clock_offset = 0.0; // local time = sender time + offset
-            uint16_t sync_rx_stamp = 0;     // sender timestamp (ms) of the update being applied, relayed by the server
+            double snap_play = -1.0;
+            double sync_remote_time = 0.0;
+            double sync_clock_offset = 0.0;
+            uint16_t sync_rx_stamp = 0;
             uint16_t sync_last_stamp = 0;
             float interp_step = 1.0f / 20.0f;
             bool interp_ready = false;
