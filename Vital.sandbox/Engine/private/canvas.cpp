@@ -47,8 +47,7 @@ namespace Vital::Engine {
 
     void Canvas::Draw_Pool::end_frame(double delta) {
         auto rs = godot::RenderingServer::get_singleton();
-        for (size_t i = used; i < items.size(); i++)
-            rs -> canvas_item_set_visible(items[i], false);
+        for (size_t i = used; i < items.size(); i++) rs -> canvas_item_set_visible(items[i], false);
         if (used == 0 && !items.empty()) {
             idle_time += delta;
             if (idle_time >= IDLE_SECONDS) free_all();
