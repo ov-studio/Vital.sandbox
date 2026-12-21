@@ -131,16 +131,12 @@ namespace Vital::Engine {
         return names;
     }
 
-    // Output variant: the matching VSDK_OUT stores into a local that fragment() writes last (shaders cannot `return`
-    // from fragment()); every other VSDK_OUT, and all of them in the world variant, become empty blocks.
     std::string Shader::Internal::rewrite_outputs(const std::string& src, Mode mode, const std::string& active_output) {
         auto calls = find_output_calls(src);
         if (calls.empty()) return src;
 
-        // Output stays opaque (alpha = coverage) unless the shader writes ALPHA itself
         static const std::regex alpha_pattern(R"(\bALPHA\b)");
         const bool uses_alpha = mode == Mode::Spatial && std::regex_search(src, alpha_pattern);
-
         std::string result;
         size_t cursor = 0;
         for (const auto& call : calls) {
@@ -182,7 +178,6 @@ namespace Vital::Engine {
         return result;
     }
 
-    // Spatial output variants are data passes: unlit, no shadows or fog
     std::string Shader::Internal::apply_output_render_modes(const std::string& src) {
         static const std::regex pattern(R"(\brender_mode\b([^;]*);)");
         const std::vector<std::string> required = { "unshaded", "shadows_disabled", "fog_disabled", "depth_draw_always" };
@@ -216,7 +211,6 @@ namespace Vital::Engine {
         return result;
     }
 
-    // The call's trailing `;` is included so the whole statement can be replaced
     std::vector<Shader::Internal::Output_Call> Shader::Internal::find_output_calls(const std::string& src) {
         static const std::string token = "VSDK_OUT";
         std::vector<Output_Call> calls;
@@ -293,8 +287,6 @@ namespace Vital::Engine {
         return value;
     }
 
-    // Maps a sampler uniform name to the BaseMaterial3D texture slot it should
-    // inherit from the mesh's original material. -1 = no automatic source.
     int Shader::Internal::texture_slot_for_uniform(const std::string& raw) {
         const std::string n = to_lower(raw);
         auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
@@ -312,15 +304,8 @@ namespace Vital::Engine {
         return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(instance -> postprocess.quad_id));
     }
 
-    // Builds a minimal full-screen quad (a QuadMesh covering [-1,1] x [-1,1] in
-    // local space) and parents it to the active Camera3D.  The mesh sits just
-    // past the near plane so it is always in front of everything, but its
-    // render_mode flags (unshaded, depth_test_disabled, depth_draw_never,
-    // cull_disabled — injected by build_source) mean it never occludes real
-    // geometry and never writes to the depth buffer.
     void Shader::Internal::postprocess_init(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-        // Quad created lazily on first draw() once camera is known
         postprocess_registry.push_back(instance);
     }
 
@@ -339,17 +324,13 @@ namespace Vital::Engine {
 
     void Shader::Internal::postprocess_draw(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-
-        auto* tree = godot::Object::cast_to<godot::SceneTree>(
-            godot::Engine::get_singleton()->get_main_loop());
+        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
         if (!tree) return;
         auto* root = tree->get_root();
         if (!root) return;
 
-        // Resolved fresh every call: whatever camera is active RIGHT NOW gets the
-        // effect, so camera swaps / scene restarts need no script involvement.
         auto* cam = root->get_camera_3d();
-        auto* quad = get_postprocess_quad(instance);   // null if never created OR freed together with its old camera
+        auto* quad = get_postprocess_quad(instance);
         if (!cam) {
             if (quad) quad->set_visible(false);
             return;
@@ -358,13 +339,6 @@ namespace Vital::Engine {
         if (!instance -> postprocess.material.is_valid()) {
             instance -> postprocess.material.instantiate();
             instance -> postprocess.material->set_shader(instance -> shader);
-            // The quad reads the screen/depth texture, which Godot only fills with OPAQUE geometry, so it is
-            // sorted with the transparent objects and sits right at the near plane = the nearest of them.
-            // Transparent lists draw far -> near, so by default it is drawn LAST and paints its opaque-only
-            // copy of the screen over every transparent object already drawn (GPU particles, trails, glass...).
-            // Lowest render priority makes it draw FIRST instead: it still sees all opaque depth, and everything
-            // transparent is then drawn on top of the result. The quad never writes depth (depth_draw_never), so
-            // those objects keep depth testing against the real scene.
             instance -> postprocess.material->set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
         }
 
@@ -372,7 +346,6 @@ namespace Vital::Engine {
             godot::Ref<godot::QuadMesh> mesh;
             mesh.instantiate();
             mesh->set_size(godot::Vector2(2.0f, 2.0f));
-
             quad = memnew(godot::MeshInstance3D);
             quad->set_mesh(mesh);
             quad->set_surface_override_material(0, instance -> postprocess.material);
@@ -381,16 +354,12 @@ namespace Vital::Engine {
             quad->set_visible(false);
             instance -> postprocess.quad_id = godot::ObjectID(quad->get_instance_id());
         }
-
-        // Follow the active camera (also covers a new camera reusing the old address)
         if (quad->get_parent() != cam) {
             if (auto* old_parent = quad->get_parent()) old_parent->remove_child(quad);
             cam->add_child(quad);
         }
-        // Updated every frame in case the camera's near clip changes
         quad->set_position(godot::Vector3(0, 0, -(cam->get_near() + 0.001f)));
 
-        // Stamp params from master material into quad's material
         auto list = instance -> shader -> get_shader_uniform_list();
         for (int i = 0; i < list.size(); i++) {
             auto dict = static_cast<godot::Dictionary>(list[i]);
@@ -401,29 +370,25 @@ namespace Vital::Engine {
             if (v.get_type() != godot::Variant::NIL)
                 instance -> postprocess.material->set_shader_parameter(name, v);
         }
-
         instance -> postprocess.last_frame = godot::Engine::get_singleton()->get_process_frames();
         quad->set_visible(true);
     }
 
-    // Per-frame sweep (mirrors Texture::flush): hides postprocess quads that were
-    // not drawn this frame. Without this a quad stays visible forever once the
-    // script stops calling draw_material (e.g. a toggle key), so the effect could
-    // never be turned off.
     void Shader::Internal::postprocess_flush() {
         if (postprocess_registry.empty()) return;
         const uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
         for (auto* instance : postprocess_registry) {
             if (!instance || instance->postprocess.last_frame == frame) continue;
-            auto* quad = get_postprocess_quad(instance);   // validated; safe if the camera (and quad) were freed
+            auto* quad = get_postprocess_quad(instance);
             if (quad && quad->is_visible()) quad->set_visible(false);
         }
     }
 
     void Shader::Internal::prune_surface_materials(Shader* instance) {
         instance -> surface_materials.erase(
-            std::remove_if(instance -> surface_materials.begin(), instance -> surface_materials.end(),
-                [](const godot::Ref<godot::ShaderMaterial>& m) { return !m.is_valid() || m -> get_reference_count() <= 1; }),
+            std::remove_if(instance -> surface_materials.begin(), instance -> surface_materials.end(), [](const godot::Ref<godot::ShaderMaterial>& m) { 
+                return !m.is_valid() || m -> get_reference_count() <= 1; 
+            }),
             instance -> surface_materials.end()
         );
     }
@@ -451,17 +416,14 @@ namespace Vital::Engine {
             std::string std_name = Tool::to_std_string(godot::String(name));
             if (std_name == Internal::SENTINEL) continue;
 
-            // 1. Inherit whatever the user set on the shared material (tints, floats, textures...)
             godot::Variant value = instance -> material -> get_shader_parameter(name);
             if (value.get_type() != godot::Variant::NIL) {
                 clone -> set_shader_parameter(name, value);
                 continue;
             }
 
-            // 2. Otherwise auto-bind the original material's values for matching uniform names
             if (instance -> mode != Mode::Spatial || !base.is_valid()) continue;
             int type = static_cast<int>(dict.get("type", 0));
-
             if (type == godot::Variant::OBJECT) {
                 int slot = texture_slot_for_uniform(std_name);
                 if (slot < 0) continue;
