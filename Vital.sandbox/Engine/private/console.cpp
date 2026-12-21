@@ -334,10 +334,8 @@ namespace Vital::Engine {
             std::lock_guard<std::mutex> lock(console -> stdout_mutex);
             if (older) {
                 if (!console -> stdin_history.empty()) {
-                    if (console -> stdin_history_idx == -1)
-                        console -> stdin_history_idx = static_cast<int>(console -> stdin_history.size()) - 1;
-                    else if (console -> stdin_history_idx > 0)
-                        console -> stdin_history_idx--;
+                    if (console -> stdin_history_idx == -1) console -> stdin_history_idx = static_cast<int>(console -> stdin_history.size()) - 1;
+                    else if (console -> stdin_history_idx > 0) console -> stdin_history_idx--;
                     console -> stdin_buffer = console -> stdin_history[console -> stdin_history_idx];
                 }
             }
