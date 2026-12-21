@@ -70,6 +70,14 @@ namespace Vital::Engine {
 
 namespace Vital::Engine {
     // Helpers //
+    bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
+        return (
+            (pos - sync_last_pos).length() > MOVE_EPSILON || 
+            (rot - sync_last_rot).length() > MOVE_EPSILON || 
+            (scale - sync_last_scale).length() > MOVE_EPSILON
+        );
+    }
+
     void ISyncable::sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel) {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const double arrival_gap = now - real_arrival_time;
@@ -181,14 +189,6 @@ namespace Vital::Engine {
             godot::Quaternion q_interp = q_before.slerp(q_after, t);
             out_rot = godot::Basis(q_interp).get_euler() * RAD2DEG;
         }
-    }
-
-    bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
-        return (
-            (pos - sync_last_pos).length() > MOVE_EPSILON || 
-            (rot - sync_last_rot).length() > MOVE_EPSILON || 
-            (scale - sync_last_scale).length() > MOVE_EPSILON
-        );
     }
 
     #if !defined(VSDK_Client)

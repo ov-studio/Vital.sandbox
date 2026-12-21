@@ -169,9 +169,9 @@ namespace Vital::Engine {
 
 
             // Helpers //
+            bool has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const;
             void sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel);
             void interp_process(double delta, godot::Vector3& out_pos, godot::Vector3& out_rot);
-            bool has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const;
             #if !defined(VSDK_Client)
             void apply_parent(godot::Node* parent_node);
             #endif
