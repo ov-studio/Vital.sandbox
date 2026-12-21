@@ -4,7 +4,7 @@
      Author: ov-studio
      Developer(s): Aviril, Tron, Mario, Аниса, A-Variakojiene
      DOC: 10/11/2026
-     Desc: GTAO Utilities (compositor effect, port of Intel XeGTAO)
+     Desc: GTAO Utilities
 ----------------------------------------------------------------*/
 
 
