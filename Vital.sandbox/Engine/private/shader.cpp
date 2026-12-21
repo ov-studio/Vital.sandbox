@@ -340,6 +340,89 @@ namespace Vital::Engine {
         instance -> postprocess.material.unref();
     }
 
+    void Shader::Internal::postprocess_draw(Shader* instance) {
+        if (instance -> mode != Mode::Postprocess) return;
+
+        auto* tree = godot::Object::cast_to<godot::SceneTree>(
+            godot::Engine::get_singleton()->get_main_loop());
+        if (!tree) return;
+        auto* root = tree->get_root();
+        if (!root) return;
+
+        // Resolved fresh every call: whatever camera is active RIGHT NOW gets the
+        // effect, so camera swaps / scene restarts need no script involvement.
+        auto* cam = root->get_camera_3d();
+        auto* quad = get_postprocess_quad(instance);   // null if never created OR freed together with its old camera
+        if (!cam) {
+            if (quad) quad->set_visible(false);
+            return;
+        }
+
+        if (!instance -> postprocess.material.is_valid()) {
+            instance -> postprocess.material.instantiate();
+            instance -> postprocess.material->set_shader(instance -> shader);
+            // The quad reads the screen/depth texture, which Godot only fills with OPAQUE geometry, so it is
+            // sorted with the transparent objects and sits right at the near plane = the nearest of them.
+            // Transparent lists draw far -> near, so by default it is drawn LAST and paints its opaque-only
+            // copy of the screen over every transparent object already drawn (GPU particles, trails, glass...).
+            // Lowest render priority makes it draw FIRST instead: it still sees all opaque depth, and everything
+            // transparent is then drawn on top of the result. The quad never writes depth (depth_draw_never), so
+            // those objects keep depth testing against the real scene.
+            instance -> postprocess.material->set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
+        }
+
+        if (!quad) {
+            godot::Ref<godot::QuadMesh> mesh;
+            mesh.instantiate();
+            mesh->set_size(godot::Vector2(2.0f, 2.0f));
+
+            quad = memnew(godot::MeshInstance3D);
+            quad->set_mesh(mesh);
+            quad->set_surface_override_material(0, instance -> postprocess.material);
+            quad->set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+            quad->set_gi_mode(godot::GeometryInstance3D::GI_MODE_DISABLED);
+            quad->set_visible(false);
+            instance -> postprocess.quad_id = godot::ObjectID(quad->get_instance_id());
+        }
+
+        // Follow the active camera (also covers a new camera reusing the old address)
+        if (quad->get_parent() != cam) {
+            if (auto* old_parent = quad->get_parent()) old_parent->remove_child(quad);
+            cam->add_child(quad);
+        }
+        // Updated every frame in case the camera's near clip changes
+        quad->set_position(godot::Vector3(0, 0, -(cam->get_near() + 0.001f)));
+
+        // Stamp params from master material into quad's material
+        auto list = instance -> shader -> get_shader_uniform_list();
+        for (int i = 0; i < list.size(); i++) {
+            auto dict = static_cast<godot::Dictionary>(list[i]);
+            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
+            std::string sname = Tool::to_std_string(godot::String(name));
+            if (sname == SENTINEL) continue;
+            godot::Variant v = instance -> material -> get_shader_parameter(name);
+            if (v.get_type() != godot::Variant::NIL)
+                instance -> postprocess.material->set_shader_parameter(name, v);
+        }
+
+        instance -> postprocess.last_frame = godot::Engine::get_singleton()->get_process_frames();
+        quad->set_visible(true);
+    }
+
+    // Per-frame sweep (mirrors Texture::flush): hides postprocess quads that were
+    // not drawn this frame. Without this a quad stays visible forever once the
+    // script stops calling draw_material (e.g. a toggle key), so the effect could
+    // never be turned off.
+    void Shader::Internal::postprocess_flush() {
+        if (postprocess_registry.empty()) return;
+        const uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
+        for (auto* instance : postprocess_registry) {
+            if (!instance || instance->postprocess.last_frame == frame) continue;
+            auto* quad = get_postprocess_quad(instance);   // validated; safe if the camera (and quad) were freed
+            if (quad && quad->is_visible()) quad->set_visible(false);
+        }
+    }
+
     void Shader::Internal::prune_surface_materials(Shader* instance) {
         instance -> surface_materials.erase(
             std::remove_if(instance -> surface_materials.begin(), instance -> surface_materials.end(),
