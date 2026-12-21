@@ -21,7 +21,6 @@
 // Vital: Engine: GTAO //
 //////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class GTAO : public godot::CompositorEffect {
         GDCLASS(GTAO, godot::CompositorEffect)
