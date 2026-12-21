@@ -694,8 +694,9 @@ namespace Vital::Engine {
         for (auto& pipeline : gtao -> main_pipeline) pipeline = godot::RID();
         gtao -> ready = false;
     }
+}
 
-    
+namespace Vital::Engine {
     // Hooks //
     void GTAO::_notification(int what) {
         if (what == NOTIFICATION_PREDELETE) Internal::free_resources(this);
