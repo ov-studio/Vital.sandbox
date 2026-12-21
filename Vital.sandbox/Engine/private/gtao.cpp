@@ -695,6 +695,7 @@ namespace Vital::Engine {
         gtao -> ready = false;
     }
 
+    
     // Hooks //
     void GTAO::_notification(int what) {
         if (what == NOTIFICATION_PREDELETE) Internal::free_resources(this);
