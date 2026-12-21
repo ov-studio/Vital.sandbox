@@ -924,7 +924,10 @@ namespace Vital::Engine {
         int found = -1;
         for (int i = 0; i < effects.size(); i++) {
             godot::Ref<godot::CompositorEffect> effect = effects[i];
-            if (godot::Object::cast_to<GTAO>(effect.ptr())) { found = i; break; }
+            if (godot::Object::cast_to<GTAO>(effect.ptr())) { 
+                found = i; 
+                break; 
+            }
         }
         if (state && found < 0) {
             auto effect = GTAO::create();
