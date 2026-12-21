@@ -241,7 +241,7 @@ namespace Vital::Engine {
         sync_received = false;
         for (int i = 0; i < JITTER_WINDOW; i++) jitter_intervals[i] = 0.0f;
     }
-    
+
     void ISyncable::sync_process(double delta) {
         if (!is_sync_active() || !interp_ready || net_id == 0) return;
         auto net = Manager::Network::get_singleton();
@@ -394,6 +394,7 @@ namespace Vital::Engine {
         out_id = Internal::read_u32(buffer, offset);
         const uint16_t mask = Internal::read_u16(buffer, offset + 4);
         if ((mask & Internal::MASK_TRANSFORM) != Internal::MASK_TRANSFORM) return -1;
+        
         out_stamp = Internal::read_u16(buffer, offset + 6);
         int cursor = offset + 8;
         float values[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1 };
@@ -404,9 +405,9 @@ namespace Vital::Engine {
             if (!std::isfinite(values[i])) return -1;
             cursor += 4;
         }
-        out_pos   = godot::Vector3(values[0], values[1], values[2]);
-        out_rot   = godot::Vector3(values[3], values[4], values[5]);
-        out_vel   = godot::Vector3(values[6], values[7], values[8]);
+        out_pos = godot::Vector3(values[0], values[1], values[2]);
+        out_rot = godot::Vector3(values[3], values[4], values[5]);
+        out_vel = godot::Vector3(values[6], values[7], values[8]);
         out_scale = godot::Vector3(values[9], values[10], values[11]);
         return cursor - offset;
     }
