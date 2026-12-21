@@ -154,8 +154,7 @@ namespace Vital::Engine {
 
         static const std::regex fragment_pattern(R"(\bvoid\s+fragment\s*\(\s*\)\s*\{)");
         std::smatch match;
-        if (!std::regex_search(result, match, fragment_pattern))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT requires a fragment() function");
+        if (!std::regex_search(result, match, fragment_pattern)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT requires a fragment() function");
         const size_t open = static_cast<size_t>(match.position(0) + match.length(0)) - 1;
         size_t close = std::string::npos;
         int depth = 1;
@@ -177,9 +176,7 @@ namespace Vital::Engine {
         }
         if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "fragment() is missing its closing '}'");
 
-        const std::string tail = (mode == Mode::Spatial)
-            ? fmt::format("\nALBEDO = vsdk_result.rgb;{}\n", uses_alpha ? " ALPHA = vsdk_result.a;" : "")
-            : std::string("\nCOLOR = vsdk_result;\n");
+        const std::string tail = (mode == Mode::Spatial) ? fmt::format("\nALBEDO = vsdk_result.rgb;{}\n", uses_alpha ? " ALPHA = vsdk_result.a;" : "") : std::string("\nCOLOR = vsdk_result;\n");
         result.insert(close, tail);
         result.insert(open + 1, "\nvec4 vsdk_result = vec4(0.0);\n");
         return result;
