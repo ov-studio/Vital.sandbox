@@ -88,17 +88,6 @@ namespace Vital::Manager {
                     #endif
 
 
-                    // Run ids //
-                    // Every start of a resource on the server gets a new run id, sent to clients in resource:start and echoed back in resource:ready.
-                    // A ready that belongs to an earlier run (e.g. a quick restart) is then recognised and dropped, instead of making scripts spawn for it
-                    static int32_t get_run_id(const std::string& name);
-                    #if defined(VSDK_Client)
-                    static void set_run_id(const std::string& name, int32_t id);
-                    #else
-                    static int32_t next_run_id(const std::string& name);
-                    #endif
-
-
                     // Checkers //
                     static bool is_loaded(const std::string& name);
                     static bool is_running(const std::string& name);
@@ -111,6 +100,13 @@ namespace Vital::Manager {
                     static const Manifest* get_resource(const std::string& name);
                     static std::vector<const Manifest*> get_all_resources();
                     static std::vector<const Manifest*> get_resources(State type);
+                    static int32_t get_run_id(const std::string& name);
+
+
+                    // Setters //
+                    #if defined(VSDK_Client)
+                    static void set_run_id(const std::string& name, int32_t id);
+                    #endif
 
 
                     // Misc //
@@ -122,6 +118,7 @@ namespace Vital::Manager {
                     static bool restart(std::string name);
                     static void start_all();
                     static void restart_all();
+                    static int32_t next_run_id(const std::string& name);
                     #endif
             };
 
