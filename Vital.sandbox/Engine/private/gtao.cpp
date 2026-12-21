@@ -723,7 +723,7 @@ namespace Vital::Engine {
             if (!warned_normals) { warned_normals = true; Internal::report("[GTAO] normal buffer unavailable, effect skipped", true); }
             return;
         }
-        godot::StringName context = "gtao";
+        godot::StringName context = Internal::CONTEXT;
         auto config = get_settings();
         if (!Internal::init_main(this, rd, config.quality)) { 
             failed = true; 
