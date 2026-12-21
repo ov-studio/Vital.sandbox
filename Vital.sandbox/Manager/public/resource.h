@@ -53,7 +53,9 @@ namespace Vital::Manager {
             // Internals //
             struct Internal {
                 private:
+                    inline static std::mutex run_id_mutex;
                     inline static std::mutex lifecycle_mutex;
+                    inline static std::unordered_map<std::string, int32_t> run_ids;
                     inline static std::unordered_map<std::string, uint32_t> resource_lifecycle_gen;
                     #if !defined(VSDK_Client)
                     inline static std::unordered_set<std::string> resource_restarting;
@@ -83,6 +85,17 @@ namespace Vital::Manager {
                     static uint32_t lifecycle_bump(const std::string& name);
                     #if !defined(VSDK_Client)
                     static void finish_restart_cycle(const std::string& name);
+                    #endif
+
+
+                    // Run ids //
+                    // Every start of a resource on the server gets a new run id, sent to clients in resource:start and echoed back in resource:ready.
+                    // A ready that belongs to an earlier run (e.g. a quick restart) is then recognised and dropped, instead of making scripts spawn for it
+                    static int32_t get_run_id(const std::string& name);
+                    #if defined(VSDK_Client)
+                    static void set_run_id(const std::string& name, int32_t id);
+                    #else
+                    static int32_t next_run_id(const std::string& name);
                     #endif
 
 
