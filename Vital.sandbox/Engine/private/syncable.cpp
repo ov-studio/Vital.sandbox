@@ -22,7 +22,6 @@
 // Vital: Engine: ISyncable //
 ///////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     float ISyncable::Internal::read_f32(const godot::PackedByteArray& buffer, int offset) {
         uint32_t raw = (uint8_t)buffer[offset]
@@ -82,7 +81,6 @@ namespace Vital::Engine {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const double arrival_gap = now - real_arrival_time;
         const double sent_gap = static_cast<int16_t>(static_cast<uint16_t>(sync_rx_stamp - sync_last_stamp)) / 1000.0;
-        // Start over on the first snapshot, after silence, or when the sender's clock changed
         const bool resync = !interp_ready || arrival_gap > RESYNC_GAP_THRESHOLD || std::abs(sent_gap - arrival_gap) > RESYNC_GAP_THRESHOLD;
         const Snapshot* newest = snap_count > 0 ? &snap_buf[(snap_head + SNAPSHOT_COUNT - 1) % SNAPSHOT_COUNT] : nullptr;
         double time = now;
@@ -98,10 +96,8 @@ namespace Vital::Engine {
             interp_ready = true;
         }
         else {
-            if (sent_gap <= 0.0) return; // repeat of a snapshot that is already buffered
+            if (sent_gap <= 0.0) return;
             sync_remote_time += sent_gap;
-            // Snapshots are placed by when they were sent, so uneven arrival doesn't become uneven movement.
-            // The offset follows the fastest arrivals at once and slower ones gradually
             const double sample = now - sync_remote_time;
             if (sample < sync_clock_offset) sync_clock_offset = sample;
             else sync_clock_offset += (sample - sync_clock_offset) * 0.02;
@@ -116,7 +112,6 @@ namespace Vital::Engine {
             mean /= (float)jitter_count;
             for (int i = 0; i < jitter_count; i++) variance += (jitter_intervals[i] - mean) * (jitter_intervals[i] - mean);
             const float stddev = (jitter_count > 1) ? std::sqrt(variance / (float)(jitter_count - 1)) : 0.0f;
-            // Two send intervals keep a snapshot ahead of the render time even when one is skipped
             const float floor_delay = 2.0f * interp_step;
             target_delay = std::clamp(floor_delay + mean + sync_config.jitter_margin * stddev, floor_delay, std::max(floor_delay, sync_config.buffer_delay_max));
         }
@@ -139,7 +134,6 @@ namespace Vital::Engine {
         snap_play += delta;
         if (snap_play < 0.0 || std::abs(now - snap_play) > 0.1) snap_play = now;
         else snap_play += (now - snap_play) * 0.05;
-        // The delay changes slowly: a jump in it would show as a jump in position
         const float step = static_cast<float>(delta);
         adaptive_delay += std::clamp(target_delay - adaptive_delay, -0.05f * step, 0.25f * step);
         const double render_time = snap_play - adaptive_delay;
@@ -152,16 +146,13 @@ namespace Vital::Engine {
             if (s.time <= render_time) before = &s;
             else if (!after) after = &s;
         }
-
         if (!before && !after) return;
         if (!before) {
             out_pos = after -> pos;
             out_rot = after -> rot;
             return;
         }
-
         if (!after) {
-            // Ran out of snapshots: carry on at the last velocity for a short while
             if (before -> vel.length() > VEL_THRESHOLD) {
                 const float extra = std::min(static_cast<float>(render_time - before -> time), std::max(3.0f * interp_step, 0.1f));
                 out_pos = before -> pos + before -> vel * extra;
@@ -172,7 +163,6 @@ namespace Vital::Engine {
         }
 
         double from = before -> time;
-        // An entity that was at rest sent nothing in between: don't start moving it early
         if (before -> vel.length() <= VEL_THRESHOLD && after -> time - from > 3.0 * interp_step) from = after -> time - interp_step;
         const double span = after -> time - from;
         const float t = span > 0.0 ? std::clamp(static_cast<float>((render_time - from) / span), 0.0f, 1.0f) : 1.0f;
@@ -299,11 +289,8 @@ namespace Vital::Engine {
         buf.resize(8 + written);
         Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
         Internal::write_u32(buf, 4, (uint32_t)written);
-
         Manager::Network::get_singleton() -> broadcast_sync(buf);
-        if (sync_authority > 1) {
-            Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
-        }
+        if (sync_authority > 1) Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
     }
 
     void ISyncable::flush_pending_force_transform() {
@@ -350,7 +337,6 @@ namespace Vital::Engine {
 
     // Setters //
     #if !defined(VSDK_Client)
-    // Hands the entity over to `peer_id` (engine id, 1 is the server) and tells clients
     void ISyncable::set_syncer(int peer_id) {
         if (net_id == 0) return;
         sync_authority = peer_id;
@@ -407,7 +393,7 @@ namespace Vital::Engine {
         if (offset + 8 > buf_size) return -1;
         out_id = Internal::read_u32(buffer, offset);
         const uint16_t mask = Internal::read_u16(buffer, offset + 4);
-        if ((mask & Internal::MASK_TRANSFORM) != Internal::MASK_TRANSFORM) return -1; // position and rotation have no default
+        if ((mask & Internal::MASK_TRANSFORM) != Internal::MASK_TRANSFORM) return -1;
         out_stamp = Internal::read_u16(buffer, offset + 6);
         int cursor = offset + 8;
         float values[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1 };
@@ -415,7 +401,7 @@ namespace Vital::Engine {
             if (!(mask & (1 << i))) continue;
             if (cursor + 4 > buf_size) return -1;
             values[i] = Internal::read_f32(buffer, cursor);
-            if (!std::isfinite(values[i])) return -1; // NaN / +-inf would propagate into transforms and physics
+            if (!std::isfinite(values[i])) return -1;
             cursor += 4;
         }
         out_pos   = godot::Vector3(values[0], values[1], values[2]);
