@@ -578,15 +578,16 @@ namespace Vital::Engine {
         quad->set_visible(true);
     }
 
-    // Hides postprocess quads that were not drawn this frame. Without this a
-    // quad stays visible forever once the script stops calling draw_material
-    // (e.g. a toggle key), so the effect could never be turned off.
-    void Shader::hide_stale_postprocess() {
+    // Per-frame sweep (mirrors Texture::flush): hides postprocess quads that were
+    // not drawn this frame. Without this a quad stays visible forever once the
+    // script stops calling draw_material (e.g. a toggle key), so the effect could
+    // never be turned off.
+    void Shader::flush() {
         if (Internal::postprocess_registry.empty()) return;
-        uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
-        for (auto* pp : Internal::postprocess_registry) {
-            if (!pp || pp->postprocess.last_frame == frame) continue;
-            auto* quad = Internal::get_postprocess_quad(pp);   // validated; safe if the camera (and quad) were freed
+        const uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
+        for (auto* instance : Internal::postprocess_registry) {
+            if (!instance || instance->postprocess.last_frame == frame) continue;
+            auto* quad = Internal::get_postprocess_quad(instance);   // validated; safe if the camera (and quad) were freed
             if (quad && quad->is_visible()) quad->set_visible(false);
         }
     }

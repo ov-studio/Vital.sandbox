@@ -90,7 +90,7 @@ namespace Vital::Engine {
     void Canvas::_process(double delta) {
         Engine::Texture::flush();
         Manager::Sandbox::get_singleton() -> draw(this);
-        Engine::Shader::hide_stale_postprocess(); // TODO: Improve
+        Engine::Shader::flush();
         pool.end_frame(delta);
     }
 

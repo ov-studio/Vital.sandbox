@@ -124,7 +124,7 @@ namespace Vital::Engine {
             static Shader* create_from_raw(const std::string& raw, Mode mode = Mode::CanvasItem);
             void destroy();
             void draw_postprocess();
-            static void hide_stale_postprocess();
+            static void flush();
 
 
             // Checkers //
