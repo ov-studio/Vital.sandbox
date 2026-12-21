@@ -20,9 +20,13 @@
 // Vital: Engine: GTAO //
 //////////////////////////
 
-// Shaders: Intel XeGTAO (MIT) ported to GLSL compute. Passes:
-//   prefilter -> viewspace depth MIP chain | main -> AO term + edges (Godot normals)
-//   denoise -> edge-aware blur | blur_h/blur_v -> separable depth-aware blur | upsample/final -> applies AO onto the scene color
+// Ambient occlusion based on Intel XeGTAO (MIT), running as GLSL compute passes:
+//   Prefilter : Builds the viewspace depth MIP chain
+//   Main      : Computes the AO term and edges using Godot normals
+//   Denoise   : Smooths the AO while preserving edges
+//   Blur      : Optional depth-aware blur, horizontal then vertical
+//   Upsample  : Applies the AO to the scene color (half resolution or blur enabled)
+//   Final     : Last denoise pass, applies the AO to the scene color (otherwise)
 namespace Vital::Engine {
     // Constants //
     const char* const GTAO::Internal::SHADER_COMMON = R"GLSL(
