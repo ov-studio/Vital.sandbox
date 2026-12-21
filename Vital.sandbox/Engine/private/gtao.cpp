@@ -711,7 +711,7 @@ namespace Vital::Engine {
         auto buffers = godot::Object::cast_to<godot::RenderSceneBuffersRD>(base_buffers.ptr());
         if (!rd || !buffers || !scene) return;
         if (buffers -> get_view_count() != 1) return;
-
+        
         godot::Projection proj = scene -> get_view_projection(0);
         if (proj.is_orthogonal()) return;
         if (!ready) {
