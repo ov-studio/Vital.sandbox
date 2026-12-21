@@ -938,6 +938,7 @@ namespace Vital::Engine {
                 break; 
             }
         }
+        
         if (state && found < 0) {
             auto effect = GTAO::create();
             effect -> set_effect_callback_type(godot::CompositorEffect::EFFECT_CALLBACK_TYPE_POST_TRANSPARENT);
