@@ -20,7 +20,6 @@
 // Vital: Engine: GTAO //
 //////////////////////////
 
-// TODO: Improve
 // Shaders: Intel XeGTAO (MIT) ported to GLSL compute. Passes:
 //   prefilter -> viewspace depth MIP chain | main -> AO term + edges (Godot normals)
 //   denoise -> edge-aware blur | blur_h/blur_v -> separable depth-aware blur | upsample/final -> applies AO onto the scene color
