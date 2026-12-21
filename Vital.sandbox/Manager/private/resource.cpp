@@ -389,26 +389,6 @@ namespace Vital::Manager {
     #endif
 
 
-    // Run ids //
-    int32_t Resource::Internal::get_run_id(const std::string& name) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
-        auto it = run_ids.find(name);
-        return it == run_ids.end() ? 0 : it -> second;
-    }
-
-    #if defined(VSDK_Client)
-    void Resource::Internal::set_run_id(const std::string& name, int32_t id) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
-        run_ids[name] = id;
-    }
-    #else
-    int32_t Resource::Internal::next_run_id(const std::string& name) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
-        return ++run_ids[name];
-    }
-    #endif
-
-
     // Checkers //
     bool Resource::Internal::is_loaded(const std::string& name) {
         auto rm = Resource::get_singleton();
