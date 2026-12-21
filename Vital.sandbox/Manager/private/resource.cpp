@@ -43,7 +43,6 @@ namespace Vital::Manager {
             std::lock_guard<std::mutex> lock(run_id_mutex);
             run_ids[name] = id;
         }
-
         #else 
         int32_t next_run_id(const std::string& name) {
             std::lock_guard<std::mutex> lock(run_id_mutex);
@@ -837,16 +836,12 @@ namespace Vital::Manager {
                     log("sbox", fmt::format("client received resource start: `{}`", name));
                     const bool has_run = arguments.object.count("run") > 0;
                     const int32_t run = has_run ? arguments.object.at("run").as<int32_t>() : 0;
-                    
-                    // Decide inside the queue: the stop for the previous run is queued ahead of this and may not have executed yet,
-                    // so checking is_running here would wrongly ignore a quick restart and then stop the resource for good
                     Engine::Core::get_singleton() -> enqueue([name, scripts, files, models, dependencies, has_run, run]() {
                         {
                             auto rm = Resource::get_singleton();
                             std::lock_guard<std::mutex> lock(rm -> mutex);
                             if (Internal::is_running(name)) return;
                         }
-                        // Adopt the new run id only now, after the previous run was stopped, so a ready sent by that previous run can never carry it
                         if (has_run) set_run_id(name, run);
                         Internal::register_resource(name, scripts, files, models, dependencies);
                     });
