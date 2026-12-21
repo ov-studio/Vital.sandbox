@@ -1001,8 +1001,7 @@ namespace Vital::Engine {
             else        component_hidden.erase(name);
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(); }, exec))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!apply_wildcard(component, [&]{ return get_components(); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         #if !defined(VSDK_Client)
         if (broadcast) broadcast_component_visible(component, state);
         #endif
@@ -1030,8 +1029,7 @@ namespace Vital::Engine {
                     if (Tool::match_wildcard(component, name)) exec(name);
             }
             else {
-                if (!detached_components.count(component) && !find_mesh_node(this, component))
-                    throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+                if (!detached_components.count(component) && !find_mesh_node(this, component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
                 exec(component);
             }
         }
@@ -1051,8 +1049,7 @@ namespace Vital::Engine {
                     if (Tool::match_wildcard(component, name)) exec(name);
             }
             else {
-                if (!exec(component))
-                    throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+                if (!exec(component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
             }
         }
 
@@ -1070,8 +1067,7 @@ namespace Vital::Engine {
             mesh -> set_lod_bias(bias);
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         return true;
     }
 
@@ -1085,8 +1081,7 @@ namespace Vital::Engine {
             else if (mesh -> get_material_overlay().ptr() == material.ptr()) mesh -> set_material_overlay(godot::Ref<godot::Material>());
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         return true;
     }
 
@@ -1119,8 +1114,7 @@ namespace Vital::Engine {
             else mesh -> set_surface_override_material(idx, godot::Ref<godot::Material>());
             return true;
         };
-        if (!apply_wildcard(material, [&]{ return get_materials(component); }, exec))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
         return true;
     }
 
@@ -1413,15 +1407,12 @@ namespace Vital::Engine {
                 return true;
             };
 
-            if (!apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component)
-                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, comp_name));
+            if (!apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, comp_name));
             return true;
         };
 
-        if (!apply_wildcard(component, [&]{ return get_components(); }, apply_to_component))
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
-        if (wildcard_component && !Tool::contains_wildcard(material) && count == 0)
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in any component matching '{}' of model '{}'", material, component, model_name));
+        if (!apply_wildcard(component, [&]{ return get_components(); }, apply_to_component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (wildcard_component && !Tool::contains_wildcard(material) && count == 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in any component matching '{}' of model '{}'", material, component, model_name));
         return count;
     }
 
