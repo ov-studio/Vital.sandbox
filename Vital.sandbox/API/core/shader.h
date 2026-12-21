@@ -522,8 +522,7 @@ namespace Vital::Sandbox::API {
                 bool is_wildcard       = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
 
                 vm_args args_check(vm, id, "(model, component, material, priority = 0, layered = false)", true);
-                if (!is_model_instance && !is_wildcard)
-                    args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
+                if (!is_model_instance && !is_wildcard) args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
                 args_check.require(3, &Machine::is_string)
                           .require(4, &Machine::is_string)
                           .optional(5, &Machine::is_number)
@@ -566,8 +565,7 @@ namespace Vital::Sandbox::API {
                 bool is_wildcard       = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
 
                 vm_args args_check(vm, id, "(model, component, material)", true);
-                if (!is_model_instance && !is_wildcard)
-                    args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
+                if (!is_model_instance && !is_wildcard) args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
                 args_check.require(3, &Machine::is_string)
                           .require(4, &Machine::is_string);
 
