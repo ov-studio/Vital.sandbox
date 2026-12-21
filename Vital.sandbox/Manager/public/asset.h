@@ -25,6 +25,7 @@
 namespace Vital::Manager {
     class Asset : public godot::Node, public Tool::Base<Asset> {
         friend class Tool::Base<Asset>;
+        
         public:
             static constexpr const char* Name = "Asset.manager";
         private:

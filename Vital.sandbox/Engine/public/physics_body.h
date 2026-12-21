@@ -39,6 +39,7 @@ namespace Vital::Engine {
     template<typename Base>
     class Physics_Body : public Base, public Engine::ISyncable {
         friend class Manager::Network;
+        
         public:
             Type get_sync_type() const override { 
                 return Type::PhysicsBody; 

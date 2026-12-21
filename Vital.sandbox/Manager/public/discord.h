@@ -24,6 +24,7 @@
 namespace Vital::Manager {
     class Discord : public godot::Node, public Tool::Base<Discord> {
         friend class Tool::Base<Discord>;
+        
         public:
             static constexpr const char* Name = "Discord.manager";
             static constexpr const char* NO_TEXT = "N/A";

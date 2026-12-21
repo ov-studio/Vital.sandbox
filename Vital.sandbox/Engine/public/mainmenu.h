@@ -25,6 +25,7 @@
 namespace Vital::Engine {
     class MainMenu : public godot::Control, public Tool::Base<MainMenu> {
         friend class Tool::Base<MainMenu>;
+        
         public:
             static constexpr const char* Name = "MainMenu.engine";
             

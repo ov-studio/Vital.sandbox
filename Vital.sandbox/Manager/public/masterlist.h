@@ -25,6 +25,7 @@
 namespace Vital::Manager {
     class Masterlist : public godot::Node, public Tool::Base<Masterlist> {
         friend class Tool::Base<Masterlist>;
+        
         public:
             static constexpr const char* Name = "Masterlist.manager";
         private:

@@ -38,6 +38,7 @@ namespace Vital::Engine {
         friend class Manager::Network;
         friend class Network;
         friend class Model;
+        
         public:
             // Constants //
             static constexpr int   SYNC_PACKET_MAX      = 56;     // largest entry (pos+rot+vel+scale)

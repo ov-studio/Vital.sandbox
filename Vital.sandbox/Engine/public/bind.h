@@ -24,6 +24,7 @@
 namespace Vital::Engine {
     class Bind : public Tool::Base<Bind> {
         friend class Tool::Base<Bind>;
+        
         public:
             static constexpr const char* Name = "Bind.engine";
         private:

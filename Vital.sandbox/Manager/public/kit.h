@@ -24,6 +24,7 @@
 namespace Vital::Manager {
     class Kit : public godot::Node, public Tool::Base<Kit> {
         friend class Tool::Base<Kit>;
+        
         public:
             static constexpr const char* Name = "Kit.manager";
         private:

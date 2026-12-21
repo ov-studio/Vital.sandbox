@@ -23,6 +23,7 @@
 namespace Vital::Manager {
     class Resource : public godot::Node, public Tool::Base<Resource> {
         friend class Tool::Base<Resource>;
+        
         public:
             static constexpr const char* Name = "Resource.manager";
             inline static const std::unordered_set<std::string> Types = {"shared", "server", "client"};

@@ -24,6 +24,7 @@
 namespace Vital::Manager {
     class Sandbox : public godot::Node, public Tool::Base<Sandbox> {
         friend class Tool::Base<Sandbox>;
+        
         public:
             static constexpr const char* Name = "Sandbox.manager";
         private:

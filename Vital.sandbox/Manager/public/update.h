@@ -27,6 +27,7 @@
 namespace Vital::Manager {
     class Update : public Tool::Base<Update> {
         friend class Tool::Base<Update>;
+        
         public:
             static constexpr const char* Name = "Update.manager";
             static constexpr const char* sandbox_releases = "https://github.com/" VSDK_REPO "/releases";

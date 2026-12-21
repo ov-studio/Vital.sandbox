@@ -25,6 +25,7 @@
 namespace Vital::Engine {
     class Splash : public godot::Control, public Tool::Base<Splash> {
         friend class Tool::Base<Splash>;
+        
         public:
             static constexpr const char* Name = "Splash.engine";
         private:
