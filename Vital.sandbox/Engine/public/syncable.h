@@ -178,8 +178,8 @@ namespace Vital::Engine {
             // Managers //
             virtual void destroy_sync() = 0;
             virtual void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) = 0;
-            virtual void sync_process(double delta);
             virtual void reset_sync_state();
+            virtual void sync_process(double delta);
             void sync_dimension(int dimension);
             void sync_interior(int interior);
             #if !defined(VSDK_Client)
