@@ -238,7 +238,7 @@ namespace Vital::Engine {
 
 
     // Managers //
-    void ISyncable::on_sync_process(double delta) {
+    void ISyncable::sync_process(double delta) {
         if (!is_sync_active() || !interp_ready || net_id == 0) return;
         auto net = Manager::Network::get_singleton();
         if (net && net -> get_peer_id() == sync_authority) return;

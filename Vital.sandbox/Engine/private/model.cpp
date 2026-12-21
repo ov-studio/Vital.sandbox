@@ -475,7 +475,7 @@ namespace Vital::Engine {
     void Model::_process(double delta) {
         if (anim_tree) update_animation_layers((float)delta);
         if (!proxy_pairs.empty()) sync_material_proxies();
-        on_sync_process(delta);
+        sync_process(delta);
     }
 
 

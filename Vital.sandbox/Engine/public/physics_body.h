@@ -79,7 +79,7 @@ namespace Vital::Engine {
                 sync_sleeping = false;
             }
 
-            // on_sync_process(): uses ISyncable's shared default (see
+            // sync_process(): uses ISyncable's shared default (see
             // syncable.cpp) — is_sync_active() and get_sync_node() below
             // already give it everything it needs for this type.
 

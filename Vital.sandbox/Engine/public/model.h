@@ -250,7 +250,7 @@ namespace Vital::Engine {
             // override needed — ISyncable's shared defaults (see
             // syncable.cpp) already handle this via get_sync_node() below.
             void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) override;
-            // on_sync_process(): no override needed — uses ISyncable's
+            // sync_process(): no override needed — uses ISyncable's
             // shared default (see syncable.cpp), driven by is_sync_active()
             // and get_sync_node() below.
             void destroy_sync() override { this -> queue_free(); }

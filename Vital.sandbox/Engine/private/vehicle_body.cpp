@@ -28,7 +28,7 @@ namespace Vital::Engine {
     }
 
     void Vehicle_Body::_process(double delta) { 
-        on_sync_process(delta); 
+        sync_process(delta); 
     }
 
 
