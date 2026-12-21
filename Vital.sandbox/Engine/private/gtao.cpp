@@ -617,7 +617,6 @@ namespace Vital::Engine {
 
 
     // Helpers //
-    // Godot's own console is not visible in the sandbox, so mirror errors there (marshalled to the main thread)
     void GTAO::Internal::report(const std::string& message, bool error) {
         if (error) godot::UtilityFunctions::push_error(godot::String::utf8(message.c_str()));
         auto core = Vital::Engine::Core::get_singleton();
@@ -635,6 +634,7 @@ namespace Vital::Engine {
             report(std::string("[GTAO] failed to compile '") + name + "': " + std::string(error.utf8().get_data()), true);
             return false;
         }
+
         shader = rd -> shader_create_from_spirv(spirv, name);
         if (!shader.is_valid()) return false;
         pipeline = rd -> compute_pipeline_create(shader);
@@ -674,7 +674,7 @@ namespace Vital::Engine {
         auto rs = godot::RenderingServer::get_singleton();
         auto rd = rs ? rs -> get_rendering_device() : nullptr;
         if (!rd) return;
-        // Pipelines are released together with their shader
+
         auto release = [&](godot::RID& rid) {
             if (rid.is_valid()) rd -> free_rid(rid);
             rid = godot::RID();
@@ -705,28 +705,27 @@ namespace Vital::Engine {
         auto scene = data -> get_render_scene_data();
         auto buffers = godot::Object::cast_to<godot::RenderSceneBuffersRD>(base_buffers.ptr());
         if (!rd || !buffers || !scene) return;
-        if (buffers -> get_view_count() != 1) return;   // stereo rendering is not supported
+        if (buffers -> get_view_count() != 1) return;
+
         godot::Projection proj = scene -> get_view_projection(0);
         if (proj.is_orthogonal()) return;
         if (!ready) {
             ready = Internal::init_resources(this, rd);
             if (!ready) { failed = true; return; }
         }
-
-        // Godot's smooth normals are required (forward_clustered / mobile renderers)
         godot::StringName normals_context = "forward_clustered", normals_name = "normal_roughness";
         if (!buffers -> has_texture(normals_context, normals_name)) {
             if (!warned_normals) { warned_normals = true; Internal::report("[GTAO] normal buffer unavailable, effect skipped", true); }
             return;
         }
 
-        godot::StringName context = "vital_gtao";   // never a global: StringName must not be constructed before the extension initializes
+        godot::StringName context = "vital_gtao";
         auto config = get_settings();
         if (!Internal::init_main(this, rd, config.quality)) { failed = true; return; }
         auto size = buffers -> get_internal_size();
         if (size.x < 1 || size.y < 1) return;
         auto frame = frame_index.fetch_add(1);
-        bool use_noise = config.denoise > 0 && buffers -> get_use_taa();   // temporal noise only resolves with TAA
+        bool use_noise = config.denoise > 0 && buffers -> get_use_taa();
         int passes = std::max(config.denoise, 1);
         bool half = config.half_res != 0;
         bool smooth = config.smooth_radius > 0;
@@ -750,7 +749,7 @@ namespace Vital::Engine {
             buffers -> create_texture(context, name, format, usage, godot::RenderingDevice::TEXTURE_SAMPLES_1, dim, 1, mips, true, false);
         };
 
-        godot::String res_tag = half ? "_h" : "_f";   // AO textures are sized per mode
+        godot::String res_tag = half ? "_h" : "_f";
         godot::StringName name_depth = "depth_mips";
         godot::StringName name_ao_a = godot::String("ao_a") + res_tag;
         godot::StringName name_ao_b = godot::String("ao_b") + res_tag;
@@ -760,8 +759,6 @@ namespace Vital::Engine {
         ensure(name_edges, godot::RenderingDevice::DATA_FORMAT_R8_UNORM, 1, ao_size);
         if (need_b) ensure(name_ao_b, godot::RenderingDevice::DATA_FORMAT_R8_UNORM, 1, ao_size);
 
-        // The view projection already carries Godot's Vulkan depth correction (reverse-Z, y-flip):
-        // depth = Q32 / z - Q22  =>  z = mul / (add - depth) with mul = -Q32, add = -Q22
         float mul = -(float)proj.columns[3][2];
         float add = -(float)proj.columns[2][2];
         float tan_x = std::abs(1.0f / (float)proj.columns[0][0]);
@@ -784,7 +781,7 @@ namespace Vital::Engine {
         c.effect_radius = config.radius;
         c.effect_falloff_range = config.falloff_range;
         c.radius_multiplier = config.radius_multiplier;
-        c.far_cut = (add < -1e-12f) ? 0.999f * (mul / add) : 1.0e18f;   // sky / far plane is skipped
+        c.far_cut = (add < -1e-12f) ? 0.999f * (mul / add) : 1.0e18f;
         c.final_value_power = config.final_value_power;
         c.denoise_blur_beta = config.denoise == 0 ? 1e4f : config.blur;
         c.sample_distribution_power = config.sample_distribution_power;
@@ -805,6 +802,7 @@ namespace Vital::Engine {
         godot::RID ao_a = buffers -> get_texture(context, name_ao_a);
         godot::RID ao_b = need_b ? buffers -> get_texture(context, name_ao_b) : godot::RID();
         godot::RID edges = buffers -> get_texture(context, name_edges);
+        godot::RID current = ao_a, other = ao_b;
 
         int w16 = (size.x + 15) / 16, w8 = (size.x + 7) / 8;
         int h16 = (size.y + 15) / 16, h8 = (size.y + 7) / 8;
@@ -825,7 +823,18 @@ namespace Vital::Engine {
             rd -> compute_list_add_barrier(list);
         };
 
-        // 1. Viewspace depth MIP chain
+        auto denoise = [&](int count) {
+            for (int i = 0; i < count; i++) {
+                dispatch("denoise", denoise_pipeline, denoise_shader, { sampled(0, current), sampled(1, edges), image(2, other) }, aw16, ah8);
+                std::swap(current, other);
+            }
+        };
+
+        auto blur = [&](godot::RID pipeline, godot::RID shader) {
+            dispatch("blur", pipeline, shader, { sampled(0, current), sampled(1, depth_tex), image(2, other) }, aw8, ah8);
+            std::swap(current, other);
+        };
+
         dispatch("prefilter", prefilter_pipeline, prefilter_shader, {
             sampled(0, depth_in),
             image(1, buffers -> get_texture_slice(context, name_depth, 0, 0, 1, 1)),
@@ -835,7 +844,6 @@ namespace Vital::Engine {
             image(5, buffers -> get_texture_slice(context, name_depth, 0, 4, 1, 1))
         }, w16, h16);
 
-        // 2. Main GTAO pass (AO term + edges)
         dispatch("main", main_pipeline[config.quality], main_shader[config.quality], {
             sampled(0, depth_tex),
             image(1, ao_a),
@@ -843,31 +851,15 @@ namespace Vital::Engine {
             sampled(3, normals)
         }, aw8, ah8);
 
-        godot::RID current = ao_a, other = ao_b;
-        auto denoise = [&](int count) {
-            for (int i = 0; i < count; i++) {
-                dispatch("denoise", denoise_pipeline, denoise_shader, { sampled(0, current), sampled(1, edges), image(2, other) }, aw16, ah8);
-                std::swap(current, other);
-            }
-        };
-        auto blur = [&](godot::RID pipeline, godot::RID shader) {
-            dispatch("blur", pipeline, shader, { sampled(0, current), sampled(1, depth_tex), image(2, other) }, aw8, ah8);
-            std::swap(current, other);
-        };
-
         if (half || smooth) {
-            // 3. Denoise at AO resolution, 4. separable depth-aware blur (horizontal, vertical)
             denoise(passes);
             if (smooth) {
                 blur(blur_h_pipeline, blur_h_shader);
                 blur(blur_v_pipeline, blur_v_shader);
             }
-
-            // 5. Upsample (half) / apply (full) onto the scene color
             dispatch("upsample", upsample_pipeline, upsample_shader, { sampled(0, current), sampled(1, depth_tex), image(2, color) }, w8, h8);
         }
         else {
-            // The last denoise pass applies the AO onto the scene color
             denoise(passes - 1);
             dispatch("final", final_pipeline, final_shader, { sampled(0, current), sampled(1, edges), image(2, color) }, w16, h8);
         }
@@ -923,11 +915,12 @@ namespace Vital::Engine {
     void GTAO::set_enabled(bool state) {
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if (!state && !enabled) return;   // nothing attached, leave the environment untouched
+            if (!state && !enabled) return;
             enabled = state;
         }
         auto compositor = Engine::Core::get_compositor();
         if (!compositor.is_valid()) return;
+
         auto effects = compositor -> get_compositor_effects();
         int found = -1;
         for (int i = 0; i < effects.size(); i++) {
