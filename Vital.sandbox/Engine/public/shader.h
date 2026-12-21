@@ -84,6 +84,8 @@ namespace Vital::Engine {
                 static godot::MeshInstance3D* get_postprocess_quad(const Shader* instance);
                 static void postprocess_init(Shader* instance);
                 static void postprocess_free(Shader* instance);
+                static void postprocess_draw(Shader* instance);
+                static void postprocess_flush();
                 static void prune_surface_materials(Shader* instance);
                 static bool apply_param(Shader* instance, const std::string& name, const godot::Variant& value);
                 static godot::Ref<godot::ShaderMaterial> build_surface_clone(Shader* instance, godot::Ref<godot::Shader> source, godot::Ref<godot::Material> original);
@@ -123,7 +125,7 @@ namespace Vital::Engine {
             static Shader* create(const std::string& base, const std::string& path, Mode mode = Mode::CanvasItem);
             static Shader* create_from_raw(const std::string& raw, Mode mode = Mode::CanvasItem);
             void destroy();
-            void draw_postprocess();
+            void draw();
             static void flush();
 
 
