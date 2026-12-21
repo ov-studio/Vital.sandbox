@@ -92,8 +92,8 @@ namespace Vital::Tool::LocalServer {
             if (!doc.IsObject()) continue;
             auto port = doc.FindMember("port");
             auto http = doc.FindMember("http_port");
-            if (port == doc.MemberEnd() || !port->value.IsInt() || http == doc.MemberEnd() || !http->value.IsInt()) continue;
-            entries.push_back({ port->value.GetInt(), http->value.GetInt() });
+            if (port == doc.MemberEnd() || !port -> value.IsInt() || http == doc.MemberEnd() || !http -> value.IsInt()) continue;
+            entries.push_back({ port -> value.GetInt(), http -> value.GetInt() });
         }
         return entries;
     }

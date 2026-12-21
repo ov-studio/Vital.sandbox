@@ -316,8 +316,8 @@ namespace Vital::Engine {
             postprocess_registry.end()
         );
         if (auto* quad = get_postprocess_quad(instance)) {
-            if (auto* parent = quad->get_parent()) parent->remove_child(quad);
-            quad->queue_free();
+            if (auto* parent = quad -> get_parent()) parent -> remove_child(quad);
+            quad -> queue_free();
         }
         instance -> postprocess.quad_id = godot::ObjectID();
         instance -> postprocess.material.unref();
@@ -325,41 +325,41 @@ namespace Vital::Engine {
 
     void Shader::Internal::postprocess_draw(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
+        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
         if (!tree) return;
-        auto* root = tree->get_root();
+        auto* root = tree -> get_root();
         if (!root) return;
 
-        auto* cam = root->get_camera_3d();
+        auto* cam = root -> get_camera_3d();
         auto* quad = get_postprocess_quad(instance);
         if (!cam) {
-            if (quad) quad->set_visible(false);
+            if (quad) quad -> set_visible(false);
             return;
         }
 
         if (!instance -> postprocess.material.is_valid()) {
             instance -> postprocess.material.instantiate();
-            instance -> postprocess.material->set_shader(instance -> shader);
-            instance -> postprocess.material->set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
+            instance -> postprocess.material -> set_shader(instance -> shader);
+            instance -> postprocess.material -> set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
         }
 
         if (!quad) {
             godot::Ref<godot::QuadMesh> mesh;
             mesh.instantiate();
-            mesh->set_size(godot::Vector2(2.0f, 2.0f));
+            mesh -> set_size(godot::Vector2(2.0f, 2.0f));
             quad = memnew(godot::MeshInstance3D);
-            quad->set_mesh(mesh);
-            quad->set_surface_override_material(0, instance -> postprocess.material);
-            quad->set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-            quad->set_gi_mode(godot::GeometryInstance3D::GI_MODE_DISABLED);
-            quad->set_visible(false);
-            instance -> postprocess.quad_id = godot::ObjectID(quad->get_instance_id());
+            quad -> set_mesh(mesh);
+            quad -> set_surface_override_material(0, instance -> postprocess.material);
+            quad -> set_cast_shadows_setting(godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+            quad -> set_gi_mode(godot::GeometryInstance3D::GI_MODE_DISABLED);
+            quad -> set_visible(false);
+            instance -> postprocess.quad_id = godot::ObjectID(quad -> get_instance_id());
         }
-        if (quad->get_parent() != cam) {
-            if (auto* old_parent = quad->get_parent()) old_parent->remove_child(quad);
-            cam->add_child(quad);
+        if (quad -> get_parent() != cam) {
+            if (auto* old_parent = quad -> get_parent()) old_parent -> remove_child(quad);
+            cam -> add_child(quad);
         }
-        quad->set_position(godot::Vector3(0, 0, -(cam->get_near() + 0.001f)));
+        quad -> set_position(godot::Vector3(0, 0, -(cam -> get_near() + 0.001f)));
 
         auto list = instance -> shader -> get_shader_uniform_list();
         for (int i = 0; i < list.size(); i++) {
@@ -369,19 +369,19 @@ namespace Vital::Engine {
             if (sname == SENTINEL) continue;
             godot::Variant v = instance -> material -> get_shader_parameter(name);
             if (v.get_type() != godot::Variant::NIL)
-                instance -> postprocess.material->set_shader_parameter(name, v);
+                instance -> postprocess.material -> set_shader_parameter(name, v);
         }
-        instance -> postprocess.last_frame = godot::Engine::get_singleton()->get_process_frames();
-        quad->set_visible(true);
+        instance -> postprocess.last_frame = godot::Engine::get_singleton() -> get_process_frames();
+        quad -> set_visible(true);
     }
 
     void Shader::Internal::postprocess_flush() {
         if (postprocess_registry.empty()) return;
-        const uint64_t frame = godot::Engine::get_singleton()->get_process_frames();
+        const uint64_t frame = godot::Engine::get_singleton() -> get_process_frames();
         for (auto* instance : postprocess_registry) {
-            if (!instance || instance->postprocess.last_frame == frame) continue;
+            if (!instance || instance -> postprocess.last_frame == frame) continue;
             auto* quad = get_postprocess_quad(instance);
-            if (quad && quad->is_visible()) quad->set_visible(false);
+            if (quad && quad -> is_visible()) quad -> set_visible(false);
         }
     }
 
@@ -481,7 +481,7 @@ namespace Vital::Engine {
 
 namespace Vital::Engine {
     godot::Ref<godot::ShaderMaterial> Shader::Draw_Clone_Pool::next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source) {
-        uint64_t current_frame = godot::Engine::get_singleton()->get_process_frames();
+        uint64_t current_frame = godot::Engine::get_singleton() -> get_process_frames();
         if (current_frame != last_frame) {
             used = 0;
             last_frame = current_frame;
@@ -489,19 +489,19 @@ namespace Vital::Engine {
         if (used >= clones.size()) {
             godot::Ref<godot::ShaderMaterial> clone;
             clone.instantiate();
-            clone->set_shader(shader);
+            clone -> set_shader(shader);
             clones.push_back(clone);
         }
         auto& clone = clones[used++];
-        auto list = shader->get_shader_uniform_list();
+        auto list = shader -> get_shader_uniform_list();
         for (int i = 0; i < list.size(); i++) {
             auto dict = static_cast<godot::Dictionary>(list[i]);
             godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
             std::string sname = Tool::to_std_string(godot::String(name));
             if (sname == Shader::Internal::SENTINEL) continue;
-            godot::Variant v = source->get_shader_parameter(name);
+            godot::Variant v = source -> get_shader_parameter(name);
             if (v.get_type() != godot::Variant::NIL)
-                clone->set_shader_parameter(name, v);
+                clone -> set_shader_parameter(name, v);
         }
         return clone;
     }

@@ -572,7 +572,7 @@ namespace Vital::Manager {
         auto it = spawn_queue.find(loaded_name);
         if (it == spawn_queue.end()) return;
 
-        std::vector<PendingSpawn> pending = std::move(it->second);
+        std::vector<PendingSpawn> pending = std::move(it -> second);
         spawn_queue.erase(it);
         const uint32_t gen = spawn_generation;
         Engine::Core::get_singleton() -> enqueue([this, loaded_name, gen, pending = std::move(pending)]() mutable {
@@ -586,7 +586,7 @@ namespace Vital::Manager {
             for (auto& entry : pending) {
                 auto placeholder = godot::Object::cast_to<Engine::Model>(godot::ObjectDB::get_instance(entry.placeholder));
                 if (!placeholder) continue;
-                placeholder->hydrate(entry.authority_peer);
+                placeholder -> hydrate(entry.authority_peer);
                 ++hydrated;
             }
             log("sbox", fmt::format("flushed spawn queue for '{}' ({} hydrated)",
@@ -602,7 +602,7 @@ namespace Vital::Manager {
 
     void Asset::clear_spawn_queue_prefix(const std::string& prefix) {
         for (auto it = spawn_queue.begin(); it != spawn_queue.end(); ) {
-            if (it->first.rfind(prefix, 0) == 0) it = spawn_queue.erase(it);
+            if (it -> first.rfind(prefix, 0) == 0) it = spawn_queue.erase(it);
             else ++it;
         }
         // Resource stop/restart: invalidate all deferred flushes from this life.

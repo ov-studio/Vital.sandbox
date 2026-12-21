@@ -174,9 +174,9 @@ namespace Vital::Engine {
                 net_mgr -> register_syncable(object);
                 // Apply server-supplied initial transform for remote bodies only.
                 // Own-authority bodies position themselves — never overwrite.
-                if (authority != net_mgr->get_peer_id()) {
-                    object->set_global_position(init_pos);
-                    object->set_rotation_degrees(init_rot);
+                if (authority != net_mgr -> get_peer_id()) {
+                    object -> set_global_position(init_pos);
+                    object -> set_rotation_degrees(init_rot);
                 }
                 net_mgr -> replay_pending_syncs(object);
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
@@ -229,11 +229,11 @@ namespace Vital::Engine {
                     net_mgr -> register_syncable(entity);
                     // Apply server-supplied initial transform for remote bodies only.
                     // Own-authority bodies position themselves via Lua — never overwrite.
-                    if (authority != net_mgr->get_peer_id()) {
-                        auto node = entity->get_sync_node();
+                    if (authority != net_mgr -> get_peer_id()) {
+                        auto node = entity -> get_sync_node();
                         if (node) {
-                            node->set_global_position(init_pos);
-                            node->set_rotation_degrees(init_rot);
+                            node -> set_global_position(init_pos);
+                            node -> set_rotation_degrees(init_rot);
                         }
                     }
                     net_mgr -> replay_pending_syncs(entity);
@@ -273,29 +273,29 @@ namespace Vital::Engine {
         if (!mgr) return;
 
         // Try to apply immediately; if either side isn't registered yet, buffer.
-        Engine::ISyncable* child_sync  = mgr->find_syncable((uint32_t)net_id);
-        Engine::ISyncable* parent_sync = (parent_net_id != 0) ? mgr->find_syncable((uint32_t)parent_net_id) : nullptr;
+        Engine::ISyncable* child_sync  = mgr -> find_syncable((uint32_t)net_id);
+        Engine::ISyncable* parent_sync = (parent_net_id != 0) ? mgr -> find_syncable((uint32_t)parent_net_id) : nullptr;
         bool child_ready = child_sync  != nullptr;
         bool parent_ready = (parent_net_id == 0) || (parent_sync != nullptr);
         if (child_ready && parent_ready) apply_reparent_entity((uint32_t)net_id, (uint32_t)parent_net_id);
         else {
-            mgr->buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
+            mgr -> buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
         }
         #endif
     }
 
     // Helper: given a net_id, return the VehicleBody3D node or nullptr.
     static godot::Node3D* find_vehicle_node(uint32_t net_id) {
-        Engine::ISyncable* entity = Manager::Network::get_singleton()->find_syncable(net_id);
+        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!entity) return nullptr;
         return godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
     }
 
     // Helper: find the wheel child by index.
     static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index) {
-        for (int i = 0; i < vehicle->get_child_count(); i++) {
-            auto w = godot::Object::cast_to<Engine::Vehicle_Wheel>(vehicle->get_child(i));
-            if (w && w->get_wheel_id() == index) return w;
+        for (int i = 0; i < vehicle -> get_child_count(); i++) {
+            auto w = godot::Object::cast_to<Engine::Vehicle_Wheel>(vehicle -> get_child(i));
+            if (w && w -> get_wheel_id() == index) return w;
         }
         return nullptr;
     }
@@ -311,10 +311,10 @@ namespace Vital::Engine {
         if (find_wheel(vehicle, wheel_id)) return;
 
         auto wheel = memnew(Engine::Vehicle_Wheel);
-        wheel->set_wheel_id(wheel_id);
-        wheel->set_position(position);
-        wheel->set_rotation(rotation);
-        vehicle->add_child(wheel);
+        wheel -> set_wheel_id(wheel_id);
+        wheel -> set_position(position);
+        wheel -> set_rotation(rotation);
+        vehicle -> add_child(wheel);
         // Same as remote collision shapes: lets the API layer create the Lua instance, which fires entity:create
         Tool::Event::emit("entity:spawn", Tool::Stack({wheel, true}));
         #endif
@@ -331,17 +331,17 @@ namespace Vital::Engine {
         if (!wheel) return;
 
         std::string k = Tool::to_std_string(key);
-        if      (k == "radius")                   wheel->set_radius((float)value);
-        else if (k == "suspension_rest_length")   wheel->set_suspension_rest_length((float)value);
-        else if (k == "suspension_travel")        wheel->set_suspension_travel((float)value);
-        else if (k == "suspension_stiffness")     wheel->set_suspension_stiffness((float)value);
-        else if (k == "suspension_max_force")     wheel->set_suspension_max_force((float)value);
-        else if (k == "damping_compression")      wheel->set_damping_compression((float)value);
-        else if (k == "damping_relaxation")       wheel->set_damping_relaxation((float)value);
-        else if (k == "use_as_traction")          wheel->set_use_as_traction((bool)value);
-        else if (k == "use_as_steering")          wheel->set_use_as_steering((bool)value);
-        else if (k == "friction_slip")            wheel->set_friction_slip((float)value);
-        else if (k == "roll_influence")           wheel->set_roll_influence((float)value);
+        if      (k == "radius")                   wheel -> set_radius((float)value);
+        else if (k == "suspension_rest_length")   wheel -> set_suspension_rest_length((float)value);
+        else if (k == "suspension_travel")        wheel -> set_suspension_travel((float)value);
+        else if (k == "suspension_stiffness")     wheel -> set_suspension_stiffness((float)value);
+        else if (k == "suspension_max_force")     wheel -> set_suspension_max_force((float)value);
+        else if (k == "damping_compression")      wheel -> set_damping_compression((float)value);
+        else if (k == "damping_relaxation")       wheel -> set_damping_relaxation((float)value);
+        else if (k == "use_as_traction")          wheel -> set_use_as_traction((bool)value);
+        else if (k == "use_as_steering")          wheel -> set_use_as_steering((bool)value);
+        else if (k == "friction_slip")            wheel -> set_friction_slip((float)value);
+        else if (k == "roll_influence")           wheel -> set_roll_influence((float)value);
         else godot::UtilityFunctions::push_warning("_sync_wheel_config: unknown key: ", key);
         #endif
     }
@@ -356,9 +356,9 @@ namespace Vital::Engine {
         if (!vehicle) return;
         auto wheel = find_wheel(vehicle, wheel_id);
         if (!wheel) return;
-        wheel->set_position(position);
-        wheel->set_rotation(rotation);
-        wheel->refresh();
+        wheel -> set_position(position);
+        wheel -> set_rotation(rotation);
+        wheel -> refresh();
         #endif
     }
 
@@ -381,14 +381,14 @@ namespace Vital::Engine {
     void Network::_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
             // Entity not registered yet — most commonly the late-joiner state-dump
             // RPC (send_full_state_to_peer step 2.7) racing that same player's own
             // _spawn_entity. Defer so replay_pending_syncs applies it on spawn.
-            mgr->defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
+            mgr -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
             return;
         }
         #else
@@ -396,12 +396,12 @@ namespace Vital::Engine {
         #endif
 
         #if !defined(VSDK_Client)
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-        int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
-        if (sender != 0 && sender != entity->get_sync_authority()) {
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        int sender = tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
+        if (sender != 0 && sender != entity -> get_sync_authority()) {
             godot::UtilityFunctions::push_warning("_sync_anim_layer: rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
+            mgr -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
             return;
         }
         Manager::Network::rpc(false, "_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
@@ -411,10 +411,10 @@ namespace Vital::Engine {
 
         std::string std_name = Tool::to_std_string(name);
         switch (mode) {
-            case 0: model->apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
-            case 1: model->apply_stop_animation_layer(layer, blend_time); break;
-            case 2: model->apply_set_animation_layer_weight(layer, weight, blend_time); break;
-            case 3: model->apply_set_animation_layer_speed(layer, speed); break;
+            case 0: model -> apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
+            case 1: model -> apply_stop_animation_layer(layer, blend_time); break;
+            case 2: model -> apply_set_animation_layer_weight(layer, weight, blend_time); break;
+            case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
             default: godot::UtilityFunctions::push_warning("_sync_anim_layer: unknown mode=", mode); break;
         }
         #endif
@@ -433,7 +433,7 @@ namespace Vital::Engine {
     void Network::_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
@@ -441,7 +441,7 @@ namespace Vital::Engine {
             std::vector<std::string> paths;
             paths.reserve(bones.size());
             for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            mgr->defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
+            mgr -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
             return;
         }
         #else
@@ -449,12 +449,12 @@ namespace Vital::Engine {
         #endif
 
         #if !defined(VSDK_Client)
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-        int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
-        if (sender != 0 && sender != entity->get_sync_authority()) {
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        int sender = tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
+        if (sender != 0 && sender != entity -> get_sync_authority()) {
             godot::UtilityFunctions::push_warning("_sync_anim_layer_filter: rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
+            mgr -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
             return;
         }
         // Persist on server model state if present (for late-join dump).
@@ -462,7 +462,7 @@ namespace Vital::Engine {
             std::vector<std::string> paths;
             paths.reserve(bones.size());
             for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            model->apply_set_animation_layer_filter(layer, enabled, paths);
+            model -> apply_set_animation_layer_filter(layer, enabled, paths);
         }
         Manager::Network::rpc(false, "_sync_anim_layer_filter", net_id, layer, enabled, bones);
         #else
@@ -471,7 +471,7 @@ namespace Vital::Engine {
         std::vector<std::string> paths;
         paths.reserve(bones.size());
         for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-        model->apply_set_animation_layer_filter(layer, enabled, paths);
+        model -> apply_set_animation_layer_filter(layer, enabled, paths);
         #endif
     }
 
@@ -482,10 +482,10 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(false, "_sync_component_visible", net_id, component, state);
         #else
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         if (!entity) {
             // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
-            mgr->defer_component_visible_sync((uint32_t)net_id, component, state);
+            mgr -> defer_component_visible_sync((uint32_t)net_id, component, state);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
@@ -495,7 +495,7 @@ namespace Vital::Engine {
         // if the model is still a placeholder, for hydrate() to re-apply
         // once its mesh tree actually exists (same race _sync_component_render
         // handles; see the comment there).
-        model->apply_component_visible(Tool::to_std_string(component), state);
+        model -> apply_component_visible(Tool::to_std_string(component), state);
         #endif
     }
 
@@ -509,10 +509,10 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(false, "_sync_component_render", net_id, component, state);
         #else
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         if (!entity) {
             // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
-            mgr->defer_component_render_sync((uint32_t)net_id, component, state);
+            mgr -> defer_component_render_sync((uint32_t)net_id, component, state);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
@@ -538,7 +538,7 @@ namespace Vital::Engine {
         // mesh tree once it exists, exactly like ensure_animation_layer()
         // replays anim_layers after hydrate. No retry/attempt-count needed —
         // the state isn't lost, it's just picked up on hydrate instead.
-        model->apply_component_rendered(Tool::to_std_string(component), state);
+        model -> apply_component_rendered(Tool::to_std_string(component), state);
         #endif
     }
 
@@ -551,32 +551,32 @@ namespace Vital::Engine {
     void Network::_sync_component_transform(int net_id, godot::String component, godot::Transform3D transform) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
 
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
             // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
-            mgr->defer_component_transform_sync((uint32_t)net_id, component, transform);
+            mgr -> defer_component_transform_sync((uint32_t)net_id, component, transform);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
         if (!model) return;
-        model->apply_component_transform(Tool::to_std_string(component), transform);
+        model -> apply_component_transform(Tool::to_std_string(component), transform);
         #else
         if (!entity) return;
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-        int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
-        if (sender != 0 && sender != entity->get_sync_authority()) {
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        int sender = tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
+        if (sender != 0 && sender != entity -> get_sync_authority()) {
             godot::UtilityFunctions::push_warning("_sync_component_transform: rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
+            mgr -> report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
         if (!model) return;
-        if (!model->apply_component_transform(Tool::to_std_string(component), transform)) return;
-        for (int pid : mgr->get_connected_peers()) {
+        if (!model -> apply_component_transform(Tool::to_std_string(component), transform)) return;
+        for (int pid : mgr -> get_connected_peers()) {
             if (pid == sender) continue;
             Manager::Network::rpc_id(false, pid, "_sync_component_transform", net_id, component, transform);
         }
@@ -592,32 +592,32 @@ namespace Vital::Engine {
     void Network::_sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
 
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
             // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
-            mgr->defer_blendshape_sync((uint32_t)net_id, component, blend_shape, value);
+            mgr -> defer_blendshape_sync((uint32_t)net_id, component, blend_shape, value);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
         if (!model) return;
-        model->apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value);
+        model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value);
         #else
         if (!entity) return;
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-        int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
-        if (sender != 0 && sender != entity->get_sync_authority()) {
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        int sender = tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
+        if (sender != 0 && sender != entity -> get_sync_authority()) {
             godot::UtilityFunctions::push_warning("_sync_blendshape: rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
+            mgr -> report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
             return;
         }
         auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
         if (!model) return;
-        if (!model->apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value)) return;
-        for (int pid : mgr->get_connected_peers()) {
+        if (!model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value)) return;
+        for (int pid : mgr -> get_connected_peers()) {
             if (pid == sender) continue;
             Manager::Network::rpc_id(false, pid, "_sync_blendshape", net_id, component, blend_shape, value);
         }
@@ -644,7 +644,7 @@ namespace Vital::Engine {
     void Network::sync_world(int net_id, int value, bool dimension) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         auto set_world = [&](godot::Node* node) {
             if (dimension) Engine::World::set_dimension(node, value);
             else Engine::World::set_interior(node, value);
@@ -652,7 +652,7 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         if (rpc_sender() != 1) return;
         if (!entity) {
-            mgr->defer_world_sync((uint32_t)net_id, value, dimension);
+            mgr -> defer_world_sync((uint32_t)net_id, value, dimension);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
@@ -661,18 +661,18 @@ namespace Vital::Engine {
         const char* axis = dimension ? "dimension" : "interior";
         const char* method = dimension ? "_sync_dimension" : "_sync_interior";
         if (!entity) return;
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
-        int sender = tree ? tree->get_multiplayer()->get_remote_sender_id() : 0;
-        if (sender != 0 && sender != entity->get_sync_authority()) {
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        int sender = tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
+        if (sender != 0 && sender != entity -> get_sync_authority()) {
             godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender,
                 " is not the sync authority for net_id=", net_id);
-            mgr->report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
+            mgr -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
             return;
         }
         if (sender != 0 && !Engine::World::is_valid(value)) {
             godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT,
                 " from sender ", sender, " for net_id=", net_id);
-            mgr->report_violation(sender, axis, "invalid", (uint32_t)net_id);
+            mgr -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
@@ -680,7 +680,7 @@ namespace Vital::Engine {
         if (sender != 0 && Engine::World::is_attached(node)) {
             godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id,
                 " is attached to a parent and follows its ", axis);
-            mgr->report_violation(sender, axis, "attached", (uint32_t)net_id);
+            mgr -> report_violation(sender, axis, "attached", (uint32_t)net_id);
             return;
         }
         set_world(node);
@@ -692,10 +692,10 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
-        Engine::ISyncable* entity = mgr->find_syncable((uint32_t)net_id);
+        Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         if (!entity) {
             // Entity not registered yet — buffer and replay from replay_pending_syncs().
-            mgr->buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+            mgr -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
             return;
         }
 
@@ -704,34 +704,34 @@ namespace Vital::Engine {
         // RPC is sent immediately, reparent RPC is enqueued a frame later).
         // Buffer and let replay / post-reparent force apply it in the correct
         // parent-relative space after reparent zeros local position.
-        if (entity->get_sync_parent_net_id() == 0 && mgr->has_pending_reparent((uint32_t)net_id)) {
-            mgr->buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+        if (entity -> get_sync_parent_net_id() == 0 && mgr -> has_pending_reparent((uint32_t)net_id)) {
+            mgr -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
             return;
         }
 
-        auto node = entity->get_sync_node();
+        auto node = entity -> get_sync_node();
         if (!node) return;
 
         // Parent-relative or global depending on sync coordinate space.
-        if (entity->get_sync_parent_net_id() != 0) {
-            node->set_position(pos);
-            node->set_rotation_degrees(rot);
+        if (entity -> get_sync_parent_net_id() != 0) {
+            node -> set_position(pos);
+            node -> set_rotation_degrees(rot);
         } 
         else {
-            node->set_global_position(pos);
-            node->set_rotation_degrees(rot);
+            node -> set_global_position(pos);
+            node -> set_rotation_degrees(rot);
         }
-        node->set_scale(scale);
+        node -> set_scale(scale);
 
         // Reseed baselines so this client's next _sync_client packet starts
         // from the new position.  Without this the client's upload would carry
         // a delta relative to the OLD origin, and the server would relay that
         // bad delta to every other peer — undoing the correction we just made.
-        entity->sync_last_pos  = pos;
-        entity->sync_last_rot  = rot;
-        entity->sync_last_vel  = godot::Vector3();
-        entity->sync_sleeping  = false;
-        entity->sync_accum     = 0.0f;
+        entity -> sync_last_pos  = pos;
+        entity -> sync_last_rot  = rot;
+        entity -> sync_last_vel  = godot::Vector3();
+        entity -> sync_sleeping  = false;
+        entity -> sync_accum     = 0.0f;
         #endif
     }
 
@@ -980,21 +980,21 @@ namespace Vital::Engine {
         auto core = Engine::Core::get_singleton();
         if (!mgr || !core) return;
 
-        Engine::ISyncable* child_sync = mgr->find_syncable(net_id);
+        Engine::ISyncable* child_sync = mgr -> find_syncable(net_id);
         if (!child_sync) return;
         auto child_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(child_sync));
         if (!child_node) return;
 
         godot::Node* target = core;
         if (parent_net_id != 0) {
-            Engine::ISyncable* parent_sync = mgr->find_syncable(parent_net_id);
+            Engine::ISyncable* parent_sync = mgr -> find_syncable(parent_net_id);
             if (!parent_sync) return;  // caller must retry
             auto parent_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(parent_sync));
             if (!parent_node) return;
             target = parent_node;
         }
 
-        if (child_node->is_inside_tree() && child_node->get_parent() != target) {
+        if (child_node -> is_inside_tree() && child_node -> get_parent() != target) {
             // FIXED (again, correctly this time): keep_global_transform=false.
             // _spawn_entity now sends a parented entity's raw LOCAL offset
             // directly (see the spawn-loop comment in
@@ -1006,7 +1006,7 @@ namespace Vital::Engine {
             // reparent instead of recomputing it from (racy) live global
             // positions, so it's already correct the instant parenting
             // actually happens.
-            child_node->reparent(target, false);
+            child_node -> reparent(target, false);
         }
         Engine::World::apply(child_node); // inheritance may have changed
 
@@ -1015,10 +1015,10 @@ namespace Vital::Engine {
         // set_sync_parent_net_id is defined once on ISyncable — no per-type
         // casting required here.  Baseline re-seed must happen AFTER reparent
         // so get_sync_position/rotation already return local-space values.
-        child_sync->set_sync_parent_net_id(parent_net_id);
-        child_sync->sync_last_pos  = child_sync->get_sync_position();
-        child_sync->sync_last_rot  = child_sync->get_sync_rotation();
-        child_sync->sync_last_vel  = godot::Vector3();
+        child_sync -> set_sync_parent_net_id(parent_net_id);
+        child_sync -> sync_last_pos  = child_sync -> get_sync_position();
+        child_sync -> sync_last_rot  = child_sync -> get_sync_rotation();
+        child_sync -> sync_last_vel  = godot::Vector3();
 
         // FIXED: the re-seed above only resets the last known transform, not the
         // INTERPOLATION ring buffer (sync_push_snapshot / interp_process).
@@ -1036,7 +1036,7 @@ namespace Vital::Engine {
         // buffer so the very next snapshot starts a clean interpolation
         // baseline in the new coordinate space — the same fix already
         // used for authority changes elsewhere in this file.
-        child_sync->reset_sync_state();
+        child_sync -> reset_sync_state();
 
         #if defined(VSDK_Client)
         // If a _force_transform was buffered because it arrived before this
@@ -1048,14 +1048,14 @@ namespace Vital::Engine {
         {
             godot::Vector3 fpos, frot;
             godot::Vector3 fscale = godot::Vector3(1,1,1);
-            if (mgr->take_pending_force_transform(net_id, fpos, frot, fscale)) {
-                child_node->set_position(fpos);
-                child_node->set_rotation_degrees(frot);
-                child_node->set_scale(fscale);
-                child_sync->sync_last_pos  = fpos;
-                child_sync->sync_last_rot  = frot;
-                child_sync->sync_sleeping  = false;
-                child_sync->sync_accum     = 0.0f;
+            if (mgr -> take_pending_force_transform(net_id, fpos, frot, fscale)) {
+                child_node -> set_position(fpos);
+                child_node -> set_rotation_degrees(frot);
+                child_node -> set_scale(fscale);
+                child_sync -> sync_last_pos  = fpos;
+                child_sync -> sync_last_rot  = frot;
+                child_sync -> sync_sleeping  = false;
+                child_sync -> sync_accum     = 0.0f;
             }
         }
         #endif

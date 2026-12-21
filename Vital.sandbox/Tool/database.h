@@ -112,7 +112,7 @@ namespace Vital::Tool {
 
             void assert_column(const std::string& table, const std::string& column) const {
                 auto it = schema.find(table);
-                if (it == schema.end() || it->second.find(column) == it->second.end()) throw Tool::Log::fetch("invalid-argument", Tool::Log::Type::error, fmt::format("column '{}' non-existent in table '{}'", column, table));
+                if (it == schema.end() || it -> second.find(column) == it -> second.end()) throw Tool::Log::fetch("invalid-argument", Tool::Log::Type::error, fmt::format("column '{}' non-existent in table '{}'", column, table));
             }
 
             void assert_session_and_table(const std::string& table) const {

@@ -47,7 +47,7 @@ namespace Vital::Tool::Crypto {
             BIO_flush(b64);
             BUF_MEM* buf{};
             BIO_get_mem_ptr(b64, &buf);
-            std::string out(buf->data, buf->length);
+            std::string out(buf -> data, buf -> length);
             BIO_free_all(b64);
             return out;
         }

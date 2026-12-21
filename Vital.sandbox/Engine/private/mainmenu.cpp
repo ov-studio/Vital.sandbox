@@ -69,8 +69,8 @@ namespace Vital::Engine {
                 file.Parse(raw.c_str());
                 if (file.HasParseError() || !file.IsObject()) return doc;
                 for (auto it = file.MemberBegin(); it != file.MemberEnd(); ++it) {
-                    rapidjson::Value key(it->name, doc.GetAllocator());
-                    rapidjson::Value val(it->value, doc.GetAllocator());
+                    rapidjson::Value key(it -> name, doc.GetAllocator());
+                    rapidjson::Value val(it -> value, doc.GetAllocator());
                     if (doc.HasMember(key)) doc[key] = val;
                     else doc.AddMember(key, val, doc.GetAllocator());
                 }
@@ -808,8 +808,8 @@ namespace Vital::Engine {
             auto merged = load_settings();
             const auto& incoming = document["settings"];
             for (auto it = incoming.MemberBegin(); it != incoming.MemberEnd(); ++it) {
-                rapidjson::Value key(it->name, merged.GetAllocator());
-                rapidjson::Value val(it->value, merged.GetAllocator());
+                rapidjson::Value key(it -> name, merged.GetAllocator());
+                rapidjson::Value val(it -> value, merged.GetAllocator());
                 if (merged.HasMember(key)) merged[key] = val;
                 else merged.AddMember(key, val, merged.GetAllocator());
             }

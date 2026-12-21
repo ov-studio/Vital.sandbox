@@ -395,7 +395,7 @@ namespace Vital::Manager {
     uint32_t Resource::Internal::lifecycle_get(const std::string& name) {
         std::lock_guard<std::mutex> lock(lifecycle_mutex);
         auto it = resource_lifecycle_gen.find(name);
-        return it == resource_lifecycle_gen.end() ? 0u : it->second;
+        return it == resource_lifecycle_gen.end() ? 0u : it -> second;
     }
 
     #if !defined(VSDK_Client)

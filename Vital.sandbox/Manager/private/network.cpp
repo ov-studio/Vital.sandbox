@@ -97,8 +97,8 @@ namespace Vital::Manager {
 
     static godot::Ref<godot::ENetPacketPeer> _enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id) {
         if (!peer.is_valid()) return {};
-        if (peer->get_connection_status() != godot::MultiplayerPeer::CONNECTION_CONNECTED) return {};
-        return peer->get_peer(peer_id);
+        if (peer -> get_connection_status() != godot::MultiplayerPeer::CONNECTION_CONNECTED) return {};
+        return peer -> get_peer(peer_id);
     }
 
     // ENet is only serviced from the main thread, so a script that hogs it (e.g. creating thousands of
@@ -106,7 +106,7 @@ namespace Vital::Manager {
     // default ~5s minimum timeout. Keep the tolerance wide enough that a long freeze isn't read as a dead link.
     static void _apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep) {
         if (!ep.is_valid()) return;
-        ep->set_timeout(32, 30000, 60000);   // limit (ENet default), min ms, max ms
+        ep -> set_timeout(32, 30000, 60000);   // limit (ENet default), min ms, max ms
     }
 
 
@@ -118,8 +118,8 @@ namespace Vital::Manager {
         #if defined(VSDK_Client)
         if (!nm -> is_connected()) return false;
         #endif
-        if (peer_id == 0) nm -> node->rpc("_receive", stack.to_dict());
-        else nm -> node->rpc_id(peer_id, "_receive", stack.to_dict());
+        if (peer_id == 0) nm -> node -> rpc("_receive", stack.to_dict());
+        else nm -> node -> rpc_id(peer_id, "_receive", stack.to_dict());
         return true;
     }
 
@@ -130,7 +130,7 @@ namespace Vital::Manager {
             return false;
         #else
             if (!nm -> node || !nm -> is_connected()) return false;
-            nm -> node->rpc("_sync_entities", data);
+            nm -> node -> rpc("_sync_entities", data);
             return true;
         #endif
     }
@@ -142,7 +142,7 @@ namespace Vital::Manager {
             return false;
         #else
             if (!nm -> node || !nm -> is_connected()) return false;
-            nm -> node->rpc_id(1, "_sync_client", data);
+            nm -> node -> rpc_id(1, "_sync_client", data);
             return true;
         #endif
     }
@@ -159,7 +159,7 @@ namespace Vital::Manager {
         nm -> fps_limit = limit;
         // Reliable broadcast to everyone already connected; peers joining later
         // are sent the current value from _on_peer_connected.
-        if (nm -> node && nm -> is_connected()) nm -> node->rpc("_sync_fps_limit", limit);
+        if (nm -> node && nm -> is_connected()) nm -> node -> rpc("_sync_fps_limit", limit);
         nm -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
     }
@@ -201,7 +201,7 @@ namespace Vital::Manager {
                         Tool::Event::emit("network:connect:fail", status);
                         return false;
                     }
-                    if (auto* am = Manager::Asset::get_singleton()) am->set_server_http_ip(ip);
+                    if (auto* am = Manager::Asset::get_singleton()) am -> set_server_http_ip(ip);
                     if (doc.HasMember("logo") && doc["logo"].IsString()) nm -> server_logo_url = doc["logo"].GetString();
                     if (doc.HasMember("name") && doc["name"].IsString()) nm -> server_name = doc["name"].GetString();
                     if (doc.HasMember("players") && doc["players"].IsInt()) nm -> server_players = doc["players"].GetInt();
@@ -221,7 +221,7 @@ namespace Vital::Manager {
         nm -> create();
         nm -> peer.instantiate();
 
-        godot::Error err = nm -> peer->create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
+        godot::Error err = nm -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
         if (err != godot::OK) {
             nm -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
             nm -> peer.unref();
@@ -246,7 +246,7 @@ namespace Vital::Manager {
             Tool::Event::emit("network:connect:fail", status);
             return false;
         }
-        tree->get_multiplayer()->set_multiplayer_peer(nm -> peer);
+        tree -> get_multiplayer() -> set_multiplayer_peer(nm -> peer);
         nm -> wire_signals();
         nm -> reconnect_ip = ip;
         nm -> reconnect_port = port;
@@ -278,10 +278,10 @@ namespace Vital::Manager {
         Internal::send(Tool::Stack::make_packet(Network::Name, { 
             Tool::StackValue(std::string("quit")) 
         }), 1);
-        nm -> peer->close();
+        nm -> peer -> close();
         nm -> peer.unref();
         auto tree = get_scene_tree();
-        if (tree) tree->get_multiplayer()->set_multiplayer_peer(nullptr);
+        if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         _reset_window_icon();
         nm -> log("sbox", "disconnected");
         Tool::Event::emit("network:disconnect", {});
@@ -301,14 +301,14 @@ namespace Vital::Manager {
         {
             godot::Ref<godot::UDPServer> probe;
             probe.instantiate();
-            if (probe->listen(net_port) != godot::OK) {
+            if (probe -> listen(net_port) != godot::OK) {
                 nm -> log("error", fmt::format("Port {} is already in use", net_port));
                 nm -> log("error", "Shutting down in 2.5 seconds...");
                 std::this_thread::sleep_for(std::chrono::milliseconds(2500));
                 std::exit(1);
                 return false;
             }
-            probe->stop();
+            probe -> stop();
         }
 
         nm -> server_config = &config;
@@ -316,7 +316,7 @@ namespace Vital::Manager {
         nm -> peer.instantiate();
 
         // ENet with default channel count (RPC via MultiplayerAPI)
-        godot::Error err = nm -> peer->create_server(net_port, config.get_max_peers(), 0, 0, 0);
+        godot::Error err = nm -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
         if (err != godot::OK) {
             nm -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
             nm -> peer.unref();
@@ -327,7 +327,7 @@ namespace Vital::Manager {
         if (!tree) { nm -> peer.unref(); nm -> server_config = nullptr; return false; }
         // Fail closed: never accept peers without the authentication step in place
         if (!nm -> setup_authentication()) { nm -> peer.unref(); nm -> server_config = nullptr; return false; }
-        tree->get_multiplayer()->set_multiplayer_peer(nm -> peer);
+        tree -> get_multiplayer() -> set_multiplayer_peer(nm -> peer);
         nm -> wire_signals();
         try {
             const std::string body = Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("ip", "api"), {}, 10);
@@ -344,7 +344,7 @@ namespace Vital::Manager {
         // giving the owner full control over both tick rate and sync rate from
         // config.yaml alone, with no rebuild required for any value we support.
         int physics_rate = config.get_physics_tick_rate();
-        godot::Engine::get_singleton()->set_physics_ticks_per_second(physics_rate);
+        godot::Engine::get_singleton() -> set_physics_ticks_per_second(physics_rate);
 
         // sync_rate can't usefully exceed physics_rate — a body's position can't
         // change more often than physics steps it, so sending faster than that
@@ -383,10 +383,10 @@ namespace Vital::Manager {
         nm -> connected_peers.clear();
         nm -> admitted_count = 0;
         nm -> peer_serials.clear();
-        nm -> peer->close();
+        nm -> peer -> close();
         nm -> peer.unref();
         auto tree = get_scene_tree();
-        if (tree) tree->get_multiplayer()->set_multiplayer_peer(nullptr);
+        if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         nm -> log("sbox", "server closed");
         Tool::LocalServer::retract_published(nm -> get_server_config().get_network_port());
         Tool::Event::emit("network:close", {});
@@ -414,7 +414,7 @@ namespace Vital::Manager {
     //--------------------//
 
     godot::SceneTree* Network::get_scene_tree() {
-        return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
+        return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
     }
 
     void Network::teardown() {
@@ -423,11 +423,11 @@ namespace Vital::Manager {
         #else
         Internal::close();
         #endif
-        singleton->unwire_signals();
-        singleton->destroy();
-        if (singleton->peer.is_valid()) {
-            singleton->peer->close();
-            singleton->peer.unref();
+        singleton -> unwire_signals();
+        singleton -> destroy();
+        if (singleton -> peer.is_valid()) {
+            singleton -> peer -> close();
+            singleton -> peer.unref();
         }
     }
 
@@ -450,52 +450,52 @@ namespace Vital::Manager {
     void Network::create() {
         if (node) return;
         node = memnew(Engine::Network);
-        node->set_name("VitalNetwork");
-        Engine::Core::get_scene_root()->add_child(node);
-        node->setup_rpc();
-        node->on_auth = [this](int id, const godot::PackedByteArray& data) { _on_auth_data(id, data); };
-        node->on_peer_authentication_failed = [this](int id) { _on_peer_authentication_failed(id); };
+        node -> set_name("VitalNetwork");
+        Engine::Core::get_scene_root() -> add_child(node);
+        node -> setup_rpc();
+        node -> on_auth = [this](int id, const godot::PackedByteArray& data) { _on_auth_data(id, data); };
+        node -> on_peer_authentication_failed = [this](int id) { _on_peer_authentication_failed(id); };
         #if defined(VSDK_Client)
-            node->on_peer_authenticating = [this](int id) { _on_peer_authenticating(id); };
-            node->on_connected_to_server = [this]() { _on_connected_to_server(); };
-            node->on_connection_failed   = [this]() { _on_connection_failed(); };
-            node->on_server_disconnected = [this]() { _on_server_disconnected(); };
+            node -> on_peer_authenticating = [this](int id) { _on_peer_authenticating(id); };
+            node -> on_connected_to_server = [this]() { _on_connected_to_server(); };
+            node -> on_connection_failed   = [this]() { _on_connection_failed(); };
+            node -> on_server_disconnected = [this]() { _on_server_disconnected(); };
         #else
-            node->on_peer_connected    = [this](int id) { _on_peer_connected(id); };
-            node->on_peer_disconnected = [this](int id) { _on_peer_disconnected(id); };
+            node -> on_peer_connected    = [this](int id) { _on_peer_connected(id); };
+            node -> on_peer_disconnected = [this](int id) { _on_peer_disconnected(id); };
         #endif
     }
 
     void Network::destroy() {
         if (!node) return;
-        node->queue_free();
+        node -> queue_free();
         node = nullptr;
     }
 
     void Network::wire_signals() {
         if (!node) return;
-        auto mp = get_scene_tree()->get_multiplayer();
+        auto mp = get_scene_tree() -> get_multiplayer();
         if (!mp.is_valid()) return;
-        mp->connect("peer_authentication_failed", godot::Callable(node, "_on_peer_authentication_failed"));
+        mp -> connect("peer_authentication_failed", godot::Callable(node, "_on_peer_authentication_failed"));
         #if defined(VSDK_Client)
-            mp->connect("peer_authenticating",   godot::Callable(node, "_on_peer_authenticating"));
-            mp->connect("connected_to_server", godot::Callable(node, "_on_connected_to_server"));
-            mp->connect("connection_failed",   godot::Callable(node, "_on_connection_failed"));
-            mp->connect("server_disconnected", godot::Callable(node, "_on_server_disconnected"));
+            mp -> connect("peer_authenticating",   godot::Callable(node, "_on_peer_authenticating"));
+            mp -> connect("connected_to_server", godot::Callable(node, "_on_connected_to_server"));
+            mp -> connect("connection_failed",   godot::Callable(node, "_on_connection_failed"));
+            mp -> connect("server_disconnected", godot::Callable(node, "_on_server_disconnected"));
         #else
-            mp->connect("peer_connected",    godot::Callable(node, "_on_peer_connected"));
-            mp->connect("peer_disconnected", godot::Callable(node, "_on_peer_disconnected"));
+            mp -> connect("peer_connected",    godot::Callable(node, "_on_peer_connected"));
+            mp -> connect("peer_disconnected", godot::Callable(node, "_on_peer_disconnected"));
         #endif
     }
 
     void Network::unwire_signals() {
         auto tree = get_scene_tree();
         if (!tree || !node) return;
-        auto mp = tree->get_multiplayer();
+        auto mp = tree -> get_multiplayer();
         if (!mp.is_valid()) return;
         auto try_disconnect = [&](const char* signal, const char* method) {
             godot::Callable cb(node, method);
-            if (mp->is_connected(signal, cb)) mp->disconnect(signal, cb);
+            if (mp -> is_connected(signal, cb)) mp -> disconnect(signal, cb);
         };
         try_disconnect("peer_authentication_failed", "_on_peer_authentication_failed");
         #if defined(VSDK_Client)
@@ -517,7 +517,7 @@ namespace Vital::Manager {
     godot::SceneMultiplayer* Network::get_scene_multiplayer() {
         auto tree = get_scene_tree();
         if (!tree) return nullptr;
-        auto mp = tree->get_multiplayer();
+        auto mp = tree -> get_multiplayer();
         if (!mp.is_valid()) return nullptr;
         return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
     }
@@ -530,8 +530,8 @@ namespace Vital::Manager {
             log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
             return false;
         }
-        sm->set_auth_callback(godot::Callable(node, "_on_auth"));
-        sm->set_auth_timeout(AUTH_TIMEOUT);
+        sm -> set_auth_callback(godot::Callable(node, "_on_auth"));
+        sm -> set_auth_timeout(AUTH_TIMEOUT);
         return true;
     }
 
@@ -549,8 +549,8 @@ namespace Vital::Manager {
         payload.push_back(AUTH_VERSION);
         payload.push_back(static_cast<uint8_t>(Tool::Version::SDK.get_network_major())); // dev (-1) travels as 255
         for (const char c : fingerprint) payload.push_back(static_cast<uint8_t>(c));
-        if (sm->send_auth(id, payload) != godot::OK) { log("error", "failed to send authentication data"); return; }
-        sm->complete_auth(id);
+        if (sm -> send_auth(id, payload) != godot::OK) { log("error", "failed to send authentication data"); return; }
+        sm -> complete_auth(id);
     }
 
     // The server never sends authentication data - nothing to process on the client
@@ -580,19 +580,19 @@ namespace Vital::Manager {
         // A client on an older/newer build speaks a different auth packet layout: say so instead of "malformed data"
         if (id > 0 && data.size() > 0 && data[0] != AUTH_VERSION) {
             log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(AUTH_VERSION), Tool::Version::SDK.to_string()));
-            sm->disconnect_peer(id);
+            sm -> disconnect_peer(id);
             return;
         }
         if (id <= 0 || !parse_auth_payload(data, client_major, fingerprint)) {
             log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
-            sm->disconnect_peer(id);
+            sm -> disconnect_peer(id);
             return;
         }
         // Server-side backstop for the client's HTTP /info pre-check, which fails open when the HTTP port is unreachable
         const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major()); // same u8 wrap as the client (dev -> 255)
         if (client_major != server_major) {
             log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
-            sm->disconnect_peer(id);
+            sm -> disconnect_peer(id);
             return;
         }
         // Per-IP limit on accepted authentications (network.auth_rate_max per network.auth_rate_window seconds),
@@ -601,11 +601,11 @@ namespace Vital::Manager {
         const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
         auto ep = _enet_peer_for(peer, id);
         if (rate_max > 0 && ep.is_valid()) {
-            const std::string ip = Tool::to_std_string(ep->get_remote_address());
+            const std::string ip = Tool::to_std_string(ep -> get_remote_address());
             const auto now = std::chrono::steady_clock::now();
             if (auth_rate.size() > 1024) {
                 for (auto it = auth_rate.begin(); it != auth_rate.end();) {
-                    if (now - it->second.start > rate_window) it = auth_rate.erase(it);
+                    if (now - it -> second.start > rate_window) it = auth_rate.erase(it);
                     else ++it;
                 }
             }
@@ -613,12 +613,12 @@ namespace Vital::Manager {
             if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
             if (++rate.count > rate_max) {
                 log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
-                sm->disconnect_peer(id);
+                sm -> disconnect_peer(id);
                 return;
             }
         }
         peer_serials[id] = fingerprint;
-        sm->complete_auth(id);
+        sm -> complete_auth(id);
     }
     #endif
 
@@ -631,12 +631,12 @@ namespace Vital::Manager {
     // Used by poll() (which locks the mutex itself before calling this) so we
     // never attempt a recursive lock on a non-recursive mutex.
     void Network::register_syncable_locked(Engine::ISyncable* entity) {
-        if (entity->sync_registered) return;
+        if (entity -> sync_registered) return;
         sync_models.push_back(entity);
-        sync_id_map[entity->get_net_id()] = entity;
-        entity->sync_registered = true;
-        entity->interp_step = sync_interval;
-        entity->sync_refresh = static_cast<float>(entity->get_net_id() % 61) / 61.0f * SYNC_REFRESH_INTERVAL;
+        sync_id_map[entity -> get_net_id()] = entity;
+        entity -> sync_registered = true;
+        entity -> interp_step = sync_interval;
+        entity -> sync_refresh = static_cast<float>(entity -> get_net_id() % 61) / 61.0f * SYNC_REFRESH_INTERVAL;
     }
 
     // Public entry point — acquires sync_models_mutex then delegates.
@@ -656,7 +656,7 @@ namespace Vital::Manager {
     // these entities and the replay blocks never fired — causing the floor
     // and ball to have no collision shape on the client.
     void Network::replay_pending_syncs(Engine::ISyncable* entity) {
-        uint32_t nid = entity->get_net_id();
+        uint32_t nid = entity -> get_net_id();
 
         // 1. Transform
         {
@@ -666,22 +666,22 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_transform_mutex);
                 auto it = pending_transform_syncs.find(nid);
                 if (it != pending_transform_syncs.end()) {
-                    state = it->second;
+                    state = it -> second;
                     pending_transform_syncs.erase(it);
                     found = true;
                 }
             }
-            if (found && entity->get_sync_authority() != get_peer_id()) {
+            if (found && entity -> get_sync_authority() != get_peer_id()) {
                 godot::Vector3 pos = std::get<0>(state);
                 godot::Vector3 rot = std::get<1>(state);
                 godot::Vector3 vel = std::get<2>(state);
                 godot::Vector3 scale = std::get<3>(state);
-                auto node = entity->get_sync_node();
-                if (node && node->is_inside_tree()) {
-                    if (entity->get_sync_parent_net_id() != 0) node->set_position(pos);
-                    else node->set_global_position(pos);
-                    node->set_rotation_degrees(rot);
-                    node->set_scale(scale);
+                auto node = entity -> get_sync_node();
+                if (node && node -> is_inside_tree()) {
+                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(pos);
+                    else node -> set_global_position(pos);
+                    node -> set_rotation_degrees(rot);
+                    node -> set_scale(scale);
                 }
             }
         }
@@ -694,7 +694,7 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_shape_mutex);
                 auto it = pending_shape_syncs.find(nid);
                 if (it != pending_shape_syncs.end()) {
-                    shape = it->second;
+                    shape = it -> second;
                     pending_shape_syncs.erase(it);
                     found = true;
                 }
@@ -710,12 +710,12 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_reparent_mutex);
                 auto it = pending_reparent_syncs.find(nid);
                 if (it != pending_reparent_syncs.end()) {
-                    to_apply.emplace_back(nid, it->second);
+                    to_apply.emplace_back(nid, it -> second);
                     pending_reparent_syncs.erase(it);
                 }
                 for (auto it2 = pending_reparent_syncs.begin(); it2 != pending_reparent_syncs.end(); ) {
-                    if (it2->second == nid) {
-                        to_apply.emplace_back(it2->first, it2->second);
+                    if (it2 -> second == nid) {
+                        to_apply.emplace_back(it2 -> first, it2 -> second);
                         it2 = pending_reparent_syncs.erase(it2);
                     } 
                     else ++it2;
@@ -737,27 +737,27 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
                 auto it = pending_force_transform_syncs.find(nid);
                 if (it != pending_force_transform_syncs.end()) {
-                    pos = std::get<0>(it->second);
-                    rot = std::get<1>(it->second);
-                    scale = std::get<2>(it->second);
+                    pos = std::get<0>(it -> second);
+                    rot = std::get<1>(it -> second);
+                    scale = std::get<2>(it -> second);
                     pending_force_transform_syncs.erase(it);
                     found = true;
                 }
             }
             if (found) {
-                auto node = entity->get_sync_node();
-                if (node && node->is_inside_tree()) {
-                    if (entity->get_sync_parent_net_id() != 0)
-                        node->set_position(pos);
+                auto node = entity -> get_sync_node();
+                if (node && node -> is_inside_tree()) {
+                    if (entity -> get_sync_parent_net_id() != 0)
+                        node -> set_position(pos);
                     else
-                        node->set_global_position(pos);
-                    node->set_rotation_degrees(rot);
+                        node -> set_global_position(pos);
+                    node -> set_rotation_degrees(rot);
                 }
-                entity->sync_last_pos  = pos;
-                entity->sync_last_rot  = rot;
-                entity->sync_last_vel  = godot::Vector3();
-                entity->sync_sleeping  = false;
-                entity->sync_accum     = 0.0f;
+                entity -> sync_last_pos  = pos;
+                entity -> sync_last_rot  = rot;
+                entity -> sync_last_vel  = godot::Vector3();
+                entity -> sync_sleeping  = false;
+                entity -> sync_accum     = 0.0f;
             }
         }
 
@@ -770,7 +770,7 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_world_mutex);
                 auto it = pending_world_syncs[axis].find(nid);
                 if (it != pending_world_syncs[axis].end()) {
-                    value = it->second;
+                    value = it -> second;
                     pending_world_syncs[axis].erase(it);
                     found = true;
                 }
@@ -792,14 +792,14 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_component_visible_mutex);
                 auto it = pending_component_visible_syncs.find(nid);
                 if (it != pending_component_visible_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_component_visible_syncs.erase(it);
                 }
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
                 for (const auto& [comp, state] : entries)
-                    model->set_component_visible(Tool::to_std_string(comp), state);
+                    model -> set_component_visible(Tool::to_std_string(comp), state);
             }
         }
 
@@ -811,14 +811,14 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_component_render_mutex);
                 auto it = pending_component_render_syncs.find(nid);
                 if (it != pending_component_render_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_component_render_syncs.erase(it);
                 }
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
                 for (const auto& [comp, state] : entries)
-                    model->set_component_rendered(Tool::to_std_string(comp), state);
+                    model -> set_component_rendered(Tool::to_std_string(comp), state);
             }
         }
 
@@ -830,14 +830,14 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_component_transform_mutex);
                 auto it = pending_component_transform_syncs.find(nid);
                 if (it != pending_component_transform_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_component_transform_syncs.erase(it);
                 }
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
                 for (const auto& [comp, transform] : entries)
-                    model->apply_component_transform(Tool::to_std_string(comp), transform);
+                    model -> apply_component_transform(Tool::to_std_string(comp), transform);
             }
         }
 
@@ -848,14 +848,14 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_blendshape_mutex);
                 auto it = pending_blendshape_syncs.find(nid);
                 if (it != pending_blendshape_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_blendshape_syncs.erase(it);
                 }
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
                 for (const auto& entry : entries)
-                    model->apply_blendshape_value(Tool::to_std_string(entry.component), Tool::to_std_string(entry.blend_shape), entry.value);
+                    model -> apply_blendshape_value(Tool::to_std_string(entry.component), Tool::to_std_string(entry.blend_shape), entry.value);
             }
         }
 
@@ -870,7 +870,7 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
                 auto it = pending_anim_layer_syncs.find(nid);
                 if (it != pending_anim_layer_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_anim_layer_syncs.erase(it);
                 }
             }
@@ -879,10 +879,10 @@ namespace Vital::Manager {
                 for (const auto& [layer, mode, name, loop, speed, weight, blend_time] : entries) {
                     std::string std_name = Tool::to_std_string(name);
                     switch (mode) {
-                        case 0: model->apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
-                        case 1: model->apply_stop_animation_layer(layer, blend_time); break;
-                        case 2: model->apply_set_animation_layer_weight(layer, weight, blend_time); break;
-                        case 3: model->apply_set_animation_layer_speed(layer, speed); break;
+                        case 0: model -> apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
+                        case 1: model -> apply_stop_animation_layer(layer, blend_time); break;
+                        case 2: model -> apply_set_animation_layer_weight(layer, weight, blend_time); break;
+                        case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
                         default: break;
                     }
                 }
@@ -897,14 +897,14 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_anim_layer_filter_mutex);
                 auto it = pending_anim_layer_filter_syncs.find(nid);
                 if (it != pending_anim_layer_filter_syncs.end()) {
-                    entries = std::move(it->second);
+                    entries = std::move(it -> second);
                     pending_anim_layer_filter_syncs.erase(it);
                 }
             }
             auto model = dynamic_cast<Engine::Model*>(entity);
             if (model) {
                 for (const auto& [layer, enabled, bones] : entries)
-                    model->apply_set_animation_layer_filter(layer, enabled, bones);
+                    model -> apply_set_animation_layer_filter(layer, enabled, bones);
             }
         }
     }
@@ -922,8 +922,8 @@ namespace Vital::Manager {
         }
         int my_id = get_peer_id();
         for (auto entity : snapshot) {
-            if (entity->get_sync_authority() == my_id) continue; // locally owned, resource handles it
-            entity->destroy_sync();
+            if (entity -> get_sync_authority() == my_id) continue; // locally owned, resource handles it
+            entity -> destroy_sync();
         }
         #endif
     }
@@ -999,14 +999,14 @@ namespace Vital::Manager {
                 std::remove(sync_models.begin(), sync_models.end(), entity),
                 sync_models.end()
             );
-            sync_id_map.erase(entity->get_net_id());
+            sync_id_map.erase(entity -> get_net_id());
         }
 
         // Also purge it from the pending-registration queue. An entity that
         // is created and destroyed inside the same tick (or any tick before
         // poll() next drains sync_pending) leaves a dangling raw pointer in
         // that queue — poll() would then dereference freed memory
-        // (entity->sync_registered, entity->get_net_id()) on the next flush.
+        // (entity -> sync_registered, entity -> get_net_id()) on the next flush.
         // Without this, that's a guaranteed use-after-free/crash any time a
         // resource creates and immediately destroys a body (e.g. a throwaway
         // physics entity), or destroys one mid-frame right after creation.
@@ -1025,7 +1025,7 @@ namespace Vital::Manager {
         // memory-wise (no dangling pointer — these are stored by value/
         // net_id, not by ISyncable*), but left forever they're a slow leak,
         // so clear them here too.
-        uint32_t nid = entity->get_net_id();
+        uint32_t nid = entity -> get_net_id();
         {
             std::lock_guard<std::mutex> lock(pending_shape_mutex);
             pending_shape_syncs.erase(nid);
@@ -1038,7 +1038,7 @@ namespace Vital::Manager {
             std::lock_guard<std::mutex> lock(pending_reparent_mutex);
             pending_reparent_syncs.erase(nid);
             for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
-                if (it->second == nid) it = pending_reparent_syncs.erase(it);
+                if (it -> second == nid) it = pending_reparent_syncs.erase(it);
                 else ++it;
             }
         }
@@ -1102,8 +1102,8 @@ namespace Vital::Manager {
 
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         for (auto model : sync_models) {
-            if (model->get_sync_authority() != my_id) continue;
-            model->sync_sleeping = false;
+            if (model -> get_sync_authority() != my_id) continue;
+            model -> sync_sleeping = false;
         }
     }
 
@@ -1167,7 +1167,7 @@ namespace Vital::Manager {
         sync_config.snap_threshold   = snap_threshold;
 
         std::lock_guard<std::mutex> lock(sync_models_mutex);
-        for (auto m : sync_models) m->interp_step = sync_interval;
+        for (auto m : sync_models) m -> interp_step = sync_interval;
 
         log("sbox", fmt::format("sync config confirmed by server -> {} Hz, delay_max={:.0f}ms, jitter={:.2f}x, snap={:.1f}u",
             rate, buffer_delay_max * 1000.0f, jitter_margin, snap_threshold));
@@ -1196,18 +1196,18 @@ namespace Vital::Manager {
     }
 
     bool Network::is_connected() const {
-        return peer.is_valid() && peer->get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTED;
+        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTED;
     }
 
     bool Network::is_connecting() const {
-        return peer.is_valid() && peer->get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTING;
+        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTING;
     }
 
     int Network::get_peer_id() const {
         auto tree = get_scene_tree();
         if (!tree) return 0;
-        auto mp = tree->get_multiplayer();
-        return mp.is_valid() ? mp->get_unique_id() : 0;
+        auto mp = tree -> get_multiplayer();
+        return mp.is_valid() ? mp -> get_unique_id() : 0;
     }
 
     double Network::get_peer_rtt(int peer_id) const {
@@ -1216,7 +1216,7 @@ namespace Vital::Manager {
         #endif
         auto ep = _enet_peer_for(peer, peer_id);
         if (!ep.is_valid()) return -1.0;
-        return ep->get_statistic(godot::ENetPacketPeer::PEER_ROUND_TRIP_TIME);
+        return ep -> get_statistic(godot::ENetPacketPeer::PEER_ROUND_TRIP_TIME);
     }
 
     double Network::get_peer_packet_loss(int peer_id) const {
@@ -1225,7 +1225,7 @@ namespace Vital::Manager {
         #endif
         auto ep = _enet_peer_for(peer, peer_id);
         if (!ep.is_valid()) return -1.0;
-        return ep->get_statistic(godot::ENetPacketPeer::PEER_PACKET_LOSS)/ENET_PEER_PACKET_LOSS_SCALE;
+        return ep -> get_statistic(godot::ENetPacketPeer::PEER_PACKET_LOSS)/ENET_PEER_PACKET_LOSS_SCALE;
     }
 
 
@@ -1236,8 +1236,8 @@ namespace Vital::Manager {
     void Network::_on_packet_received(godot::Dictionary data) {
         auto tree = get_scene_tree();
         if (!tree) return;
-        auto mp = tree->get_multiplayer();
-        int32_t sender = mp.is_valid() ? mp->get_remote_sender_id() : 0;
+        auto mp = tree -> get_multiplayer();
+        int32_t sender = mp.is_valid() ? mp -> get_remote_sender_id() : 0;
 
         // Only authenticated and admitted peers get this far (see setup_authentication / _on_peer_connected)
         #if !defined(VSDK_Client)
@@ -1254,7 +1254,7 @@ namespace Vital::Manager {
         if (stack.is_packet(Network::Name)) {
             // The only internal command left is "quit" - strictly ["quit"], nothing else
             if (stack.array.size() == 1 && stack.array[0].is<std::string>() && stack.array[0].as<std::string>() == "quit") {
-                if (peer.is_valid()) peer->disconnect_peer(sender);
+                if (peer.is_valid()) peer -> disconnect_peer(sender);
             }
             return;
         }
@@ -1276,7 +1276,7 @@ namespace Vital::Manager {
         }
         #endif
         if (stack.has("__event") || stack.has("__reply_serial")) {
-            auto vm = Manager::Sandbox::get_singleton()->get_vm();
+            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
             Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
             return;
         }
@@ -1324,15 +1324,15 @@ namespace Vital::Manager {
             offset += consumed;
 
             auto it_model = sync_id_map.find(net_id);
-            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model->second : nullptr;
-            const bool own = model && model->get_sync_authority() == my_id;
+            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model -> second : nullptr;
+            const bool own = model && model -> get_sync_authority() == my_id;
             #if defined(VSDK_Client)
             // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
             if (!model) defer_transform_sync(net_id, pos, rot, vel, scale);
             #endif
             if (!model || own) continue;
-            model->sync_rx_stamp = stamp;
-            model->apply_sync(pos, rot, vel, scale);
+            model -> sync_rx_stamp = stamp;
+            model -> apply_sync(pos, rot, vel, scale);
         }
     }
 
@@ -1363,23 +1363,23 @@ namespace Vital::Manager {
             if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
             auto it = sync_id_map.find(net_id);
-            Engine::ISyncable* model = (it != sync_id_map.end()) ? it->second : nullptr;
+            Engine::ISyncable* model = (it != sync_id_map.end()) ? it -> second : nullptr;
 
             // Only the entity's syncer may update it
-            const bool authorized = model && model->get_sync_authority() == sender;
+            const bool authorized = model && model -> get_sync_authority() == sender;
             // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
             if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
 
             if (authorized) {
-                model->sync_rx_stamp = stamp;
-                model->apply_sync(pos, rot, vel, scale);
-                model->sync_last_pos   = pos;
-                model->sync_last_rot   = rot;
-                model->sync_last_vel   = vel;
-                model->sync_last_scale = scale;
-                model->sync_idle       = 0.0f;
-                model->sync_dirty      = true;
-                model->sync_received   = true;
+                model -> sync_rx_stamp = stamp;
+                model -> apply_sync(pos, rot, vel, scale);
+                model -> sync_last_pos   = pos;
+                model -> sync_last_rot   = rot;
+                model -> sync_last_vel   = vel;
+                model -> sync_last_scale = scale;
+                model -> sync_idle       = 0.0f;
+                model -> sync_dirty      = true;
+                model -> sync_received   = true;
             }
             offset += consumed;
         }
@@ -1390,7 +1390,7 @@ namespace Vital::Manager {
     Engine::ISyncable* Network::find_syncable(uint32_t net_id) {
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         auto it = sync_id_map.find(net_id);
-        return (it != sync_id_map.end()) ? it->second : nullptr;
+        return (it != sync_id_map.end()) ? it -> second : nullptr;
     }
 
 
@@ -1439,7 +1439,7 @@ namespace Vital::Manager {
         unwire_signals();
         if (peer.is_valid()) peer.unref();
         auto tree = get_scene_tree();
-        if (tree) tree->get_multiplayer()->set_multiplayer_peer(nullptr);
+        if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         Tool::Stack status;
         if (kicked) {
             status.object["kicked"] = Tool::StackValue(true);
@@ -1532,20 +1532,20 @@ namespace Vital::Manager {
         // include every model in this dump using its real current transform.
         int cursor = 8;
         for (auto model : snapshot) {
-            godot::Vector3 pos = model->get_sync_position();
-            godot::Vector3 rot = model->get_sync_rotation();
-            godot::Vector3 scale = model->get_sync_scale();
+            godot::Vector3 pos = model -> get_sync_position();
+            godot::Vector3 rot = model -> get_sync_rotation();
+            godot::Vector3 scale = model -> get_sync_scale();
             // Always zero velocity in state dump — continuous _sync_entities corrects
             // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
             godot::Vector3 vel;
-            int written = Engine::ISyncable::encode_entry(buf, cursor, model->get_net_id(), Engine::ISyncable::clock_stamp(), pos, rot, vel, scale);
+            int written = Engine::ISyncable::encode_entry(buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), pos, rot, vel, scale);
             cursor += written;
         }
         buf.resize(cursor);
         wu32(4, (uint32_t)(cursor - 8)); // payload_bytes
 
         // Send reliable unicast to the joining peer via RPC.
-        if (node) node->rpc_id(peer_id, "_sync_state", buf);
+        if (node) node -> rpc_id(peer_id, "_sync_state", buf);
 
         log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)",
             peer_id, count, buf.size()));
@@ -1561,13 +1561,13 @@ namespace Vital::Manager {
         //    interpolated as if packets arrive at the 20 Hz client-side default
         //    (see sync_interval / ISyncable::sync_config.rate) instead of the
         //    server's configured physics_tick_rate/sync_rate.
-        if (node) node->rpc_id(id, "_sync_config", get_sync_config().rate,
+        if (node) node -> rpc_id(id, "_sync_config", get_sync_config().rate,
             get_server_config().get_sync_buffer_delay_max(),
             get_server_config().get_sync_jitter_margin(),
             get_server_config().get_sync_snap_threshold());
 
         // 0b. Same for the FPS cap, so late-joiners start under the current limit.
-        if (node) node->rpc_id(id, "_sync_fps_limit", fps_limit);
+        if (node) node -> rpc_id(id, "_sync_fps_limit", fps_limit);
 
         // 1. Flush pending so newly created models are in sync_models before we iterate.
         //    (send_full_state_to_peer does this too, but we need the list for spawns first.)
@@ -1604,13 +1604,13 @@ namespace Vital::Manager {
                 // a parented entity's local value survives the reparent
                 // untouched — already correct the moment parenting actually
                 // happens.
-                godot::Vector3 spawn_pos = e->get_sync_position();
-                godot::Vector3 spawn_rot = e->get_sync_rotation();
-                node->rpc_id(id, "_spawn_entity",
-                    (int)e->get_net_id(),
-                    (int)e->get_sync_type(),
-                    Tool::to_godot_string(e->get_sync_name()),
-                    e->get_sync_authority(),
+                godot::Vector3 spawn_pos = e -> get_sync_position();
+                godot::Vector3 spawn_rot = e -> get_sync_rotation();
+                node -> rpc_id(id, "_spawn_entity",
+                    (int)e -> get_net_id(),
+                    (int)e -> get_sync_type(),
+                    Tool::to_godot_string(e -> get_sync_name()),
+                    e -> get_sync_authority(),
                     spawn_pos,
                     spawn_rot);
             }
@@ -1644,9 +1644,9 @@ namespace Vital::Manager {
                 // send it as a single RPC after the loop.
                 // Shapes built from a model asset (set_shape_mesh) are described by a tiny reference instead of geometry
                 godot::Array mesh_ref_params;
-                for (int i = 0; i < parent_node->get_child_count(); i++) {
-                    auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node->get_child(i));
-                    if (ref_col && ref_col->mesh_ref.size() > 0) { mesh_ref_params = ref_col->mesh_ref; break; }
+                for (int i = 0; i < parent_node -> get_child_count(); i++) {
+                    auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
+                    if (ref_col && ref_col -> mesh_ref.size() > 0) { mesh_ref_params = ref_col -> mesh_ref; break; }
                 }
                 godot::Array mesh_children_params;
                 auto pack_mesh_entry = [&](godot::Ref<godot::Shape3D> s2, godot::Transform3D t) {
@@ -1657,7 +1657,7 @@ namespace Vital::Manager {
                     mesh_children_params.push_back(euler.x); mesh_children_params.push_back(euler.y); mesh_children_params.push_back(euler.z);
                     if (is_concave) {
                         auto cs = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr());
-                        auto faces = cs->get_faces();
+                        auto faces = cs -> get_faces();
                         mesh_children_params.push_back((int)faces.size());
                         for (int fi = 0; fi < faces.size(); fi++) {
                             mesh_children_params.push_back(faces[fi].x); mesh_children_params.push_back(faces[fi].y); mesh_children_params.push_back(faces[fi].z);
@@ -1665,7 +1665,7 @@ namespace Vital::Manager {
                     } 
                     else {
                         auto cs = godot::Object::cast_to<godot::ConvexPolygonShape3D>(s2.ptr());
-                        auto pts = cs->get_points();
+                        auto pts = cs -> get_points();
                         mesh_children_params.push_back((int)pts.size());
                         for (int pi = 0; pi < pts.size(); pi++) {
                             mesh_children_params.push_back(pts[pi].x); mesh_children_params.push_back(pts[pi].y); mesh_children_params.push_back(pts[pi].z);
@@ -1673,10 +1673,10 @@ namespace Vital::Manager {
                     }
                 };
 
-                for (int i = 0; i < parent_node->get_child_count(); i++) {
-                    auto col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node->get_child(i));
+                for (int i = 0; i < parent_node -> get_child_count(); i++) {
+                    auto col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
                     if (!col) continue;
-                    auto shape = col->get_shape();
+                    auto shape = col -> get_shape();
                     if (!shape.is_valid()) continue;
 
                     godot::String shape_type;
@@ -1684,30 +1684,30 @@ namespace Vital::Manager {
 
                     if (auto s = godot::Object::cast_to<godot::BoxShape3D>(shape.ptr())) {
                         shape_type = "box";
-                        auto sz = s->get_size();
+                        auto sz = s -> get_size();
                         params.push_back(sz.x); params.push_back(sz.y); params.push_back(sz.z);
                     }
                     else if (auto s = godot::Object::cast_to<godot::SphereShape3D>(shape.ptr())) {
                         shape_type = "sphere";
-                        params.push_back(s->get_radius());
+                        params.push_back(s -> get_radius());
                     }
                     else if (auto s = godot::Object::cast_to<godot::CapsuleShape3D>(shape.ptr())) {
                         shape_type = "capsule";
-                        params.push_back(s->get_radius()); params.push_back(s->get_height());
+                        params.push_back(s -> get_radius()); params.push_back(s -> get_height());
                     }
                     else if (auto s = godot::Object::cast_to<godot::CylinderShape3D>(shape.ptr())) {
                         shape_type = "cylinder";
-                        params.push_back(s->get_radius()); params.push_back(s->get_height());
+                        params.push_back(s -> get_radius()); params.push_back(s -> get_height());
                     }
                     else if (auto s = godot::Object::cast_to<godot::WorldBoundaryShape3D>(shape.ptr())) {
                         shape_type = "world_boundary";
-                        auto pl = s->get_plane();
+                        auto pl = s -> get_plane();
                         params.push_back(pl.normal.x); params.push_back(pl.normal.y);
                         params.push_back(pl.normal.z); params.push_back(pl.d);
                     }
                     else if (auto s = godot::Object::cast_to<godot::SeparationRayShape3D>(shape.ptr())) {
                         shape_type = "separation_ray";
-                        params.push_back(s->get_length());
+                        params.push_back(s -> get_length());
                     }
                     else if (godot::Object::cast_to<godot::ConvexPolygonShape3D>(shape.ptr()) ||
                              godot::Object::cast_to<godot::ConcavePolygonShape3D>(shape.ptr())) {
@@ -1728,55 +1728,55 @@ namespace Vital::Manager {
                         // never sent per-col (see the stomping bug explained above).
                         if (mesh_ref_params.size() > 0) continue; // covered by the mesh_ref sent after this loop
                         bool has_mesh_children = false;
-                        for (int ci = 0; ci < col->get_child_count(); ci++) {
-                            if (godot::Object::cast_to<Engine::Collision_Shape>(col->get_child(ci))) { has_mesh_children = true; break; }
+                        for (int ci = 0; ci < col -> get_child_count(); ci++) {
+                            if (godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci))) { has_mesh_children = true; break; }
                         }
                         if (has_mesh_children) {
-                            for (int ci = 0; ci < col->get_child_count(); ci++) {
-                                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col->get_child(ci));
+                            for (int ci = 0; ci < col -> get_child_count(); ci++) {
+                                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci));
                                 if (!child_col) continue;
-                                auto cs = child_col->get_shape();
-                                if (cs.is_valid()) pack_mesh_entry(cs, child_col->get_transform());
+                                auto cs = child_col -> get_shape();
+                                if (cs.is_valid()) pack_mesh_entry(cs, child_col -> get_transform());
                             }
                         } 
                         else {
-                            pack_mesh_entry(shape, col->get_transform());
+                            pack_mesh_entry(shape, col -> get_transform());
                         }
                         continue; // accumulated, not sent individually
                     }
                     else continue; // unknown shape type — skip
 
-                    node->rpc_id(id, "_sync_shape", (int)e->get_net_id(), shape_type, params);
+                    node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), shape_type, params);
                 }
 
                 if (mesh_ref_params.size() > 0)
-                    node->rpc_id(id, "_sync_shape", (int)e->get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
+                    node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
                 else if (mesh_children_params.size() > 0)
-                    node->rpc_id(id, "_sync_shape", (int)e->get_net_id(), godot::String("mesh_children"), mesh_children_params);
+                    node -> rpc_id(id, "_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
 
                 // 2.5b. Send wheel spawn + config for any Vehicle_Wheel children.
                 // Per-tick inputs (engine_force/brake/steering) are NOT sent —
                 // they only matter on the authority peer.
-                for (int wi = 0; wi < parent_node->get_child_count(); wi++) {
-                    auto wheel = godot::Object::cast_to<Engine::Vehicle_Wheel>(parent_node->get_child(wi));
+                for (int wi = 0; wi < parent_node -> get_child_count(); wi++) {
+                    auto wheel = godot::Object::cast_to<Engine::Vehicle_Wheel>(parent_node -> get_child(wi));
                     if (!wheel) continue;
 
-                    node->rpc_id(id, "_spawn_wheel", (int)e->get_net_id(), wheel->get_wheel_id(), wheel->get_position(), wheel->get_rotation());
+                    node -> rpc_id(id, "_spawn_wheel", (int)e -> get_net_id(), wheel -> get_wheel_id(), wheel -> get_position(), wheel -> get_rotation());
 
                     auto send_cfg = [&](const char* key, godot::Variant val) {
-                        node->rpc_id(id, "_sync_wheel_config", (int)e->get_net_id(), wheel->get_wheel_id(), Tool::to_godot_string(key), val);
+                        node -> rpc_id(id, "_sync_wheel_config", (int)e -> get_net_id(), wheel -> get_wheel_id(), Tool::to_godot_string(key), val);
                     };
-                    send_cfg("radius",                 wheel->get_radius());
-                    send_cfg("suspension_rest_length", wheel->get_suspension_rest_length());
-                    send_cfg("suspension_travel",      wheel->get_suspension_travel());
-                    send_cfg("suspension_stiffness",   wheel->get_suspension_stiffness());
-                    send_cfg("suspension_max_force",   wheel->get_suspension_max_force());
-                    send_cfg("damping_compression",    wheel->get_damping_compression());
-                    send_cfg("damping_relaxation",     wheel->get_damping_relaxation());
-                    send_cfg("use_as_traction",        wheel->is_used_as_traction());
-                    send_cfg("use_as_steering",        wheel->is_used_as_steering());
-                    send_cfg("friction_slip",          wheel->get_friction_slip());
-                    send_cfg("roll_influence",         wheel->get_roll_influence());
+                    send_cfg("radius",                 wheel -> get_radius());
+                    send_cfg("suspension_rest_length", wheel -> get_suspension_rest_length());
+                    send_cfg("suspension_travel",      wheel -> get_suspension_travel());
+                    send_cfg("suspension_stiffness",   wheel -> get_suspension_stiffness());
+                    send_cfg("suspension_max_force",   wheel -> get_suspension_max_force());
+                    send_cfg("damping_compression",    wheel -> get_damping_compression());
+                    send_cfg("damping_relaxation",     wheel -> get_damping_relaxation());
+                    send_cfg("use_as_traction",        wheel -> is_used_as_traction());
+                    send_cfg("use_as_steering",        wheel -> is_used_as_steering());
+                    send_cfg("friction_slip",          wheel -> get_friction_slip());
+                    send_cfg("roll_influence",         wheel -> get_roll_influence());
                 }
             }
         }
@@ -1793,9 +1793,9 @@ namespace Vital::Manager {
             for (auto e : sync_models) {
                 auto model = dynamic_cast<Engine::Model*>(e);
                 if (!model) continue;
-                uint32_t parent_net_id = model->get_parent_net_id();
+                uint32_t parent_net_id = model -> get_parent_net_id();
                 if (parent_net_id == 0) continue;  // parented to Core, no replay needed
-                node->rpc_id(id, "_reparent_entity", (int)e->get_net_id(), (int)parent_net_id);
+                node -> rpc_id(id, "_reparent_entity", (int)e -> get_net_id(), (int)parent_net_id);
             }
         }
 
@@ -1810,15 +1810,15 @@ namespace Vital::Manager {
                     auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
                     if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
                     int depth = 0;
-                    for (auto it = dim_node->get_parent(); it; it = it->get_parent()) depth++;
+                    for (auto it = dim_node -> get_parent(); it; it = it -> get_parent()) depth++;
                     entries.emplace_back(depth, e);
                 }
             }
             std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
             for (const auto& [depth, e] : entries) {
                 auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                if (Engine::World::has_dimension(dim_node)) node->rpc_id(id, "_sync_dimension", (int)e->get_net_id(), Engine::World::get_dimension(dim_node));
-                if (Engine::World::has_interior(dim_node)) node->rpc_id(id, "_sync_interior", (int)e->get_net_id(), Engine::World::get_interior(dim_node));
+                if (Engine::World::has_dimension(dim_node)) node -> rpc_id(id, "_sync_dimension", (int)e -> get_net_id(), Engine::World::get_dimension(dim_node));
+                if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "_sync_interior", (int)e -> get_net_id(), Engine::World::get_interior(dim_node));
             }
         }
 
@@ -1835,18 +1835,18 @@ namespace Vital::Manager {
             for (auto e : sync_models) {
                 auto model = dynamic_cast<Engine::Model*>(e);
                 if (!model) continue;
-                for (int layer = 0; layer < model->get_animation_layer_count(); layer++) {
-                    auto& state = model->anim_layers[layer];
+                for (int layer = 0; layer < model -> get_animation_layer_count(); layer++) {
+                    auto& state = model -> anim_layers[layer];
                     if (state.current_anim.empty()) continue;
-                    node->rpc_id(id, "_sync_anim_layer", (int)e->get_net_id(), layer, 0, Tool::to_godot_string(state.current_anim), state.loop, state.speed, state.weight_target, 0.0f);
+                    node -> rpc_id(id, "_sync_anim_layer", (int)e -> get_net_id(), layer, 0, Tool::to_godot_string(state.current_anim), state.loop, state.speed, state.weight_target, 0.0f);
                 }
                 // Bone filters (not part of play packet).
-                for (int layer = 1; layer < model->get_animation_layer_count(); layer++) {
-                    auto& state = model->anim_layers[layer];
+                for (int layer = 1; layer < model -> get_animation_layer_count(); layer++) {
+                    auto& state = model -> anim_layers[layer];
                     if (!state.filter_enabled) continue;
                     godot::PackedStringArray bones;
                     for (const auto& b : state.filter_bones) bones.push_back(Tool::to_godot_string(b));
-                    node->rpc_id(id, "_sync_anim_layer_filter", (int)e->get_net_id(), layer, true, bones);
+                    node -> rpc_id(id, "_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, bones);
                 }
             }
         }
@@ -1868,15 +1868,15 @@ namespace Vital::Manager {
             for (auto e : sync_models) {
                 auto model = dynamic_cast<Engine::Model*>(e);
                 if (!model) continue;
-                for (const auto& name : model->get_components_hidden())
-                    node->rpc_id(id, "_sync_component_visible", (int)e->get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& name : model->get_components_detached())
-                    node->rpc_id(id, "_sync_component_render", (int)e->get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& [name, transform] : model->get_component_transforms())
-                    node->rpc_id(id, "_sync_component_transform", (int)e->get_net_id(), Tool::to_godot_string(name), transform);
-                for (const auto& [component, shapes] : model->get_blendshape_values())
+                for (const auto& name : model -> get_components_hidden())
+                    node -> rpc_id(id, "_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                for (const auto& name : model -> get_components_detached())
+                    node -> rpc_id(id, "_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                for (const auto& [name, transform] : model -> get_component_transforms())
+                    node -> rpc_id(id, "_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
+                for (const auto& [component, shapes] : model -> get_blendshape_values())
                     for (const auto& [name, value] : shapes)
-                        node->rpc_id(id, "_sync_blendshape", (int)e->get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
+                        node -> rpc_id(id, "_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
             }
         }
 
@@ -1896,7 +1896,7 @@ namespace Vital::Manager {
         // connected peer to do the same for the bodies they own. The new peer
         // itself doesn't need the RPC (it has no owned models yet).
         wake_all_syncables();
-        if (node) node->rpc("_wake_sync");
+        if (node) node -> rpc("_wake_sync");
 
         // The peer already passed authentication (peer_connected only fires afterwards), so admit it now.
         // Done last so scripts see the peer only after it has been sent the full world state.
@@ -1929,12 +1929,12 @@ namespace Vital::Manager {
                     snapshot = sync_models;
                 }
                 for (auto entity : snapshot) {
-                    if (entity->get_sync_authority() == id) {
-                        entity->sync_authority = 1;
-                        entity->sync_sleeping  = false;
-                        if (node) node->rpc("_set_authority", (int)entity->get_net_id(), 1);
+                    if (entity -> get_sync_authority() == id) {
+                        entity -> sync_authority = 1;
+                        entity -> sync_sleeping  = false;
+                        if (node) node -> rpc("_set_authority", (int)entity -> get_net_id(), 1);
                         log("sbox", fmt::format("auto-revoke: net_id={} -> server (peer {} disconnected)",
-                        entity->get_net_id(), id));
+                        entity -> get_net_id(), id));
                     }
                 }
             }
@@ -2058,22 +2058,22 @@ namespace Vital::Manager {
                 {
                     std::lock_guard<std::mutex> lock(pending_transform_mutex);
                     for (auto entity : incoming) {
-                        uint32_t nid = entity->get_net_id();
+                        uint32_t nid = entity -> get_net_id();
                         auto it = pending_transform_syncs.find(nid);
                         if (it != pending_transform_syncs.end()) {
-                            to_apply.emplace_back(entity, it->second);
+                            to_apply.emplace_back(entity, it -> second);
                             pending_transform_syncs.erase(it);
                         }
                     }
                 }
                 for (size_t i = 0; i < to_apply.size(); ++i) {
                     auto entity = to_apply[i].first;
-                    if (entity->get_sync_authority() == my_id) continue;
+                    if (entity -> get_sync_authority() == my_id) continue;
                     godot::Vector3 pos = std::get<0>(to_apply[i].second);
                     godot::Vector3 rot = std::get<1>(to_apply[i].second);
                     godot::Vector3 vel = std::get<2>(to_apply[i].second);
                     godot::Vector3 scale = std::get<3>(to_apply[i].second);
-                    entity->apply_sync(pos, rot, vel, scale);
+                    entity -> apply_sync(pos, rot, vel, scale);
                 }
             }
 
@@ -2083,10 +2083,10 @@ namespace Vital::Manager {
                 {
                     std::lock_guard<std::mutex> lock(pending_shape_mutex);
                     for (auto entity : incoming) {
-                        uint32_t nid = entity->get_net_id();
+                        uint32_t nid = entity -> get_net_id();
                         auto it = pending_shape_syncs.find(nid);
                         if (it != pending_shape_syncs.end()) {
-                            to_apply.emplace_back(nid, it->second);
+                            to_apply.emplace_back(nid, it -> second);
                             pending_shape_syncs.erase(it);
                         }
                     }
@@ -2101,17 +2101,17 @@ namespace Vital::Manager {
                 {
                     std::lock_guard<std::mutex> lock(pending_reparent_mutex);
                     for (auto entity : incoming) {
-                        uint32_t nid = entity->get_net_id();
+                        uint32_t nid = entity -> get_net_id();
                         // Child just registered.
                         auto it = pending_reparent_syncs.find(nid);
                         if (it != pending_reparent_syncs.end()) {
-                            reparents_to_apply.emplace_back(nid, it->second);
+                            reparents_to_apply.emplace_back(nid, it -> second);
                             pending_reparent_syncs.erase(it);
                         }
                         // Parent just registered — child was already registered.
                         for (auto it2 = pending_reparent_syncs.begin(); it2 != pending_reparent_syncs.end(); ) {
-                            if (it2->second == nid) {
-                                reparents_to_apply.emplace_back(it2->first, it2->second);
+                            if (it2 -> second == nid) {
+                                reparents_to_apply.emplace_back(it2 -> first, it2 -> second);
                                 it2 = pending_reparent_syncs.erase(it2);
                             } 
                             else ++it2;
@@ -2162,53 +2162,53 @@ namespace Vital::Manager {
             const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
             std::vector<Update> updates;
             for (auto model : snapshot) {
-                if (!model->is_sync_active()) continue;
-                const bool refresh = _sync_refresh_due(model->sync_refresh, step);
-                if (refresh && (++model->sync_far_age >= SYNC_FAR_IDLE_PERIODS || model->get_sync_position() != model->sync_far_pos)) model->sync_far_due = true;
+                if (!model -> is_sync_active()) continue;
+                const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
+                if (refresh && (++model -> sync_far_age >= SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_pos)) model -> sync_far_due = true;
 
                 // Client-synced: relay what the syncer uploaded
-                if (model->get_sync_authority() != 1) {
-                    model->sync_idle += step;
-                    const bool stale = model->sync_idle >= SYNC_STALE_UPLOAD;
-                    if (!model->sync_dirty && !(refresh && stale)) continue;
-                    model->sync_dirty = false;
-                    if (model->sync_received) updates.push_back({model, model->sync_last_pos, model->sync_last_rot, stale ? godot::Vector3() : model->sync_last_vel, model->sync_last_scale, static_cast<uint16_t>(model->sync_rx_stamp + (stale ? static_cast<int>(model->sync_idle * 1000.0f) : 0))});
-                    else updates.push_back({model, model->get_sync_position(), model->get_sync_rotation(), godot::Vector3(), model->get_sync_scale(), now_stamp});
+                if (model -> get_sync_authority() != 1) {
+                    model -> sync_idle += step;
+                    const bool stale = model -> sync_idle >= SYNC_STALE_UPLOAD;
+                    if (!model -> sync_dirty && !(refresh && stale)) continue;
+                    model -> sync_dirty = false;
+                    if (model -> sync_received) updates.push_back({model, model -> sync_last_pos, model -> sync_last_rot, stale ? godot::Vector3() : model -> sync_last_vel, model -> sync_last_scale, static_cast<uint16_t>(model -> sync_rx_stamp + (stale ? static_cast<int>(model -> sync_idle * 1000.0f) : 0))});
+                    else updates.push_back({model, model -> get_sync_position(), model -> get_sync_rotation(), godot::Vector3(), model -> get_sync_scale(), now_stamp});
                     continue;
                 }
 
-                godot::Vector3 cur_pos = model->get_sync_position();
-                godot::Vector3 cur_rot = model->get_sync_rotation();
-                godot::Vector3 cur_scale = model->get_sync_scale();
-                bool moved = model->has_sync_moved(cur_pos, cur_rot, cur_scale);
+                godot::Vector3 cur_pos = model -> get_sync_position();
+                godot::Vector3 cur_rot = model -> get_sync_rotation();
+                godot::Vector3 cur_scale = model -> get_sync_scale();
+                bool moved = model -> has_sync_moved(cur_pos, cur_rot, cur_scale);
 
                 // One send on the sleep transition and one on wake, without waiting for the rate limit
-                bool was_sleeping = model->sync_sleeping;
+                bool was_sleeping = model -> sync_sleeping;
                 if (!moved) {
-                    if (model->sync_sleeping) {
+                    if (model -> sync_sleeping) {
                         if (refresh) updates.push_back({model, cur_pos, cur_rot, godot::Vector3(), cur_scale, now_stamp});
                         continue;
                     }
-                    model->sync_sleeping = true;
+                    model -> sync_sleeping = true;
                 }
-                else model->sync_sleeping = false;
-                bool woke_up = was_sleeping && !model->sync_sleeping;
-                model->sync_accum += step;
-                if (model->sync_accum < sync_interval && !model->sync_sleeping && !woke_up) continue;
+                else model -> sync_sleeping = false;
+                bool woke_up = was_sleeping && !model -> sync_sleeping;
+                model -> sync_accum += step;
+                if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
 
                 // Velocity over the time actually elapsed since the last send
-                godot::Vector3 cur_vel = (cur_pos - model->sync_last_pos) / model->sync_accum;
-                model->sync_accum      = 0.0f;
-                model->sync_last_pos   = cur_pos;
-                model->sync_last_rot   = cur_rot;
-                model->sync_last_scale = cur_scale;
-                model->sync_last_vel   = cur_vel;
+                godot::Vector3 cur_vel = (cur_pos - model -> sync_last_pos) / model -> sync_accum;
+                model -> sync_accum      = 0.0f;
+                model -> sync_last_pos   = cur_pos;
+                model -> sync_last_rot   = cur_rot;
+                model -> sync_last_scale = cur_scale;
+                model -> sync_last_vel   = cur_vel;
                 updates.push_back({model, cur_pos, cur_rot, cur_vel, cur_scale, now_stamp});
             }
             if (updates.empty() || connected_peers.empty()) return;
 
             // 2. Index where each peer is (the entities it syncs) into a grid, so an update only looks at nearby peers
-            const float radius = server_config ? server_config->get_sync_interest_radius() : 0.0f;
+            const float radius = server_config ? server_config -> get_sync_interest_radius() : 0.0f;
             const float cell = std::max(radius, 1.0f);
             const std::vector<int> peers(connected_peers.begin(), connected_peers.end());
             std::unordered_map<int, int> peer_index;
@@ -2226,14 +2226,14 @@ namespace Vital::Manager {
             };
             if (radius > 0.0f) {
                 for (auto model : snapshot) {
-                    auto owner = peer_index.find(model->get_sync_authority());
-                    if (owner == peer_index.end() || !model->is_sync_active()) continue;
-                    auto body = model->get_sync_node();
+                    auto owner = peer_index.find(model -> get_sync_authority());
+                    if (owner == peer_index.end() || !model -> is_sync_active()) continue;
+                    auto body = model -> get_sync_node();
                     if (!body) continue;
-                    const godot::Vector3 pos = body->get_global_position();
+                    const godot::Vector3 pos = body -> get_global_position();
                     const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
-                    grid[cell_key(dimension, interior, cell_of(pos.x), cell_of(pos.z))].push_back({owner->second, pos, dimension, interior});
-                    located[owner->second] = true;
+                    grid[cell_key(dimension, interior, cell_of(pos.x), cell_of(pos.z))].push_back({owner -> second, pos, dimension, interior});
+                    located[owner -> second] = true;
                 }
             }
             // Peers with no known position (nothing to sync yet, or filtering is off) receive everything
@@ -2247,10 +2247,10 @@ namespace Vital::Manager {
             entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
             for (size_t u = 0; u < updates.size(); u++) {
                 const Update& update = updates[u];
-                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model->get_net_id(), update.stamp, update.pos, update.rot, update.vel, update.scale);
+                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model -> get_net_id(), update.stamp, update.pos, update.rot, update.vel, update.scale);
                 if (entry_size == 0) continue;
                 const uint8_t* bytes = entry.ptr();
-                const int owner = update.model->get_sync_authority();
+                const int owner = update.model -> get_sync_authority();
                 auto append = [&](int i) {
                     if (added[i] == u + 1 || peers[i] == owner) return; // a syncer is never sent its own entity
                     added[i] = u + 1;
@@ -2260,24 +2260,24 @@ namespace Vital::Manager {
                 };
                 for (int i : everywhere) append(i);
                 if (grid.empty()) continue;
-                if (update.model->sync_far_due) {
-                    update.model->sync_far_due = false;
-                    update.model->sync_far_age = 0;
-                    update.model->sync_far_pos = update.model->get_sync_position();
+                if (update.model -> sync_far_due) {
+                    update.model -> sync_far_due = false;
+                    update.model -> sync_far_age = 0;
+                    update.model -> sync_far_pos = update.model -> get_sync_position();
                     for (int i = 0; i < (int)peers.size(); i++) append(i);
                     continue;
                 }
 
-                auto body = update.model->get_sync_node();
+                auto body = update.model -> get_sync_node();
                 if (!body) continue;
-                const godot::Vector3 pos = body->get_global_position();
+                const godot::Vector3 pos = body -> get_global_position();
                 const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
                 const int cx = cell_of(pos.x), cz = cell_of(pos.z);
                 for (int x = cx - 1; x <= cx + 1; x++) {
                     for (int z = cz - 1; z <= cz + 1; z++) {
                         auto found = grid.find(cell_key(dimension, interior, x, z));
                         if (found == grid.end()) continue;
-                        for (const Observer& observer : found->second) {
+                        for (const Observer& observer : found -> second) {
                             if (observer.dimension == dimension && observer.interior == interior && observer.pos.distance_squared_to(pos) <= radius * radius) append(observer.peer);
                         }
                     }
@@ -2296,7 +2296,7 @@ namespace Vital::Manager {
                         out[4 + b] = (static_cast<uint32_t>(size) >> (8 * b)) & 0xFF;
                     }
                     memcpy(out + 8, payload.data(), size);
-                    node->rpc_id(peers[i], "_sync_entities", packet);
+                    node -> rpc_id(peers[i], "_sync_entities", packet);
                 }
             }
         }
@@ -2317,42 +2317,42 @@ namespace Vital::Manager {
                 wu32(0, (uint32_t)my_id);
                 wu32(4, STATE_DUMP_MAGIC);
                 wu32(8, (uint32_t)(cursor - 12));
-                node->rpc_id(1, "_sync_client", sync_batch_buf);
+                node -> rpc_id(1, "_sync_client", sync_batch_buf);
                 cursor = 12;
             };
 
             for (auto model : snapshot) {
-                if (!model->is_sync_active()) continue;
-                if (model->get_sync_authority() != my_id) continue;
-                const bool refresh = _sync_refresh_due(model->sync_refresh, step);
-                godot::Vector3 cur_pos = model->get_sync_position();
-                godot::Vector3 cur_rot = model->get_sync_rotation();
-                godot::Vector3 cur_scale = model->get_sync_scale();
-                bool moved = model->has_sync_moved(cur_pos, cur_rot, cur_scale);
-                bool was_sleeping = model->sync_sleeping;
+                if (!model -> is_sync_active()) continue;
+                if (model -> get_sync_authority() != my_id) continue;
+                const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
+                godot::Vector3 cur_pos = model -> get_sync_position();
+                godot::Vector3 cur_rot = model -> get_sync_rotation();
+                godot::Vector3 cur_scale = model -> get_sync_scale();
+                bool moved = model -> has_sync_moved(cur_pos, cur_rot, cur_scale);
+                bool was_sleeping = model -> sync_sleeping;
                 bool keepalive = false;
                 if (!moved) {
-                    if (model->sync_sleeping) {
+                    if (model -> sync_sleeping) {
                         if (!refresh) continue;
                         keepalive = true;
                     }
-                    model->sync_sleeping = true;
+                    model -> sync_sleeping = true;
                 }
-                else model->sync_sleeping = false;
+                else model -> sync_sleeping = false;
                 godot::Vector3 cur_vel;
                 if (!keepalive) {
-                    bool woke_up = was_sleeping && !model->sync_sleeping;
-                    model->sync_accum += step;
-                    if (model->sync_accum < sync_interval && !model->sync_sleeping && !woke_up) continue;
-                    cur_vel = (cur_pos - model->sync_last_pos) / model->sync_accum;
+                    bool woke_up = was_sleeping && !model -> sync_sleeping;
+                    model -> sync_accum += step;
+                    if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
+                    cur_vel = (cur_pos - model -> sync_last_pos) / model -> sync_accum;
                 }
-                model->sync_accum      = 0.0f;
-                model->sync_last_pos   = cur_pos;
-                model->sync_last_rot   = cur_rot;
-                model->sync_last_scale = cur_scale;
-                model->sync_last_vel   = cur_vel;
+                model -> sync_accum      = 0.0f;
+                model -> sync_last_pos   = cur_pos;
+                model -> sync_last_rot   = cur_rot;
+                model -> sync_last_scale = cur_scale;
+                model -> sync_last_vel   = cur_vel;
                 sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
-                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model->get_net_id(), Engine::ISyncable::clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
+                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
                 if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + SYNC_PAYLOAD_LIMIT) flush();
             }
             flush();

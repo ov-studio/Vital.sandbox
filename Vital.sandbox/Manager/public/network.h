@@ -197,9 +197,9 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
                 auto it = pending_force_transform_syncs.find(net_id);
                 if (it == pending_force_transform_syncs.end()) return false;
-                out_pos = std::get<0>(it->second);
-                out_rot = std::get<1>(it->second);
-                out_scale = std::get<2>(it->second);
+                out_pos = std::get<0>(it -> second);
+                out_rot = std::get<1>(it -> second);
+                out_scale = std::get<2>(it -> second);
                 pending_force_transform_syncs.erase(it);
                 return true;
             }

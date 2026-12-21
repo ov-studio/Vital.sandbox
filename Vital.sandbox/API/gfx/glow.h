@@ -246,7 +246,7 @@ namespace Vital::Sandbox::API {
                 auto base = API::File::assert_file(vm, path);
                 auto texture= Vital::Engine::Texture::get_from_reference(ref);
                 if (!texture) texture= Vital::Engine::Image::create(base, path, false, ref);
-                base_class::get_environment() -> set_glow_map(texture-> get_texture());
+                base_class::get_environment() -> set_glow_map(texture -> get_texture());
                 vm -> push_value(path);
                 vm -> set_reference("sandbox", map_reference, -1);
                 vm -> pop(1);

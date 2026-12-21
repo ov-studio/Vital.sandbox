@@ -164,8 +164,8 @@ namespace Vital::Engine {
             T* find_node(godot::Node* node, T*& cache) {
                 if (!node || cache) return cache;
                 if (auto result = godot::Object::cast_to<T>(node)) { cache = result; return cache; }
-                for (int i = 0; i < node->get_child_count(); i++) {
-                    if (find_node(node->get_child(i), cache)) break;
+                for (int i = 0; i < node -> get_child_count(); i++) {
+                    if (find_node(node -> get_child(i), cache)) break;
                 }
                 return cache;
             }
@@ -173,12 +173,12 @@ namespace Vital::Engine {
             template<typename F>
             bool apply_standard_material(godot::MeshInstance3D* mesh, int idx, F&& exec) {
                 if (idx < 0) return false;
-                godot::Ref<godot::Material> mat = mesh->get_active_material(idx);
+                godot::Ref<godot::Material> mat = mesh -> get_active_material(idx);
                 godot::Ref<godot::StandardMaterial3D> std_mat = godot::Object::cast_to<godot::StandardMaterial3D>(mat.ptr());
                 if (!std_mat.is_valid()) {
                     if (mat.is_valid()) return false;
                     std_mat = godot::Ref<godot::StandardMaterial3D>(memnew(godot::StandardMaterial3D));
-                    mesh->set_surface_override_material(idx, std_mat);
+                    mesh -> set_surface_override_material(idx, std_mat);
                 }
                 exec(std_mat);
                 return true;
@@ -253,7 +253,7 @@ namespace Vital::Engine {
             // on_sync_process(): no override needed — uses ISyncable's
             // shared default (see syncable.cpp), driven by is_sync_active()
             // and get_sync_node() below.
-            void destroy_sync() override { this->queue_free(); }
+            void destroy_sync() override { this -> queue_free(); }
             godot::Node3D* get_sync_node() override { return this; }
 
 
