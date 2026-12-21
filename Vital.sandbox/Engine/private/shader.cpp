@@ -368,8 +368,7 @@ namespace Vital::Engine {
             std::string sname = Tool::to_std_string(godot::String(name));
             if (sname == SENTINEL) continue;
             godot::Variant v = instance -> material -> get_shader_parameter(name);
-            if (v.get_type() != godot::Variant::NIL)
-                instance -> postprocess.material -> set_shader_parameter(name, v);
+            if (v.get_type() != godot::Variant::NIL) instance -> postprocess.material -> set_shader_parameter(name, v);
         }
         instance -> postprocess.last_frame = godot::Engine::get_singleton() -> get_process_frames();
         quad -> set_visible(true);
@@ -500,8 +499,7 @@ namespace Vital::Engine {
             std::string sname = Tool::to_std_string(godot::String(name));
             if (sname == Shader::Internal::SENTINEL) continue;
             godot::Variant v = source -> get_shader_parameter(name);
-            if (v.get_type() != godot::Variant::NIL)
-                clone -> set_shader_parameter(name, v);
+            if (v.get_type() != godot::Variant::NIL) clone -> set_shader_parameter(name, v);
         }
         return clone;
     }
@@ -514,8 +512,7 @@ namespace Vital::Engine {
 
     Shader* Shader::create_from_raw(const std::string& raw, Mode mode) {
         const auto output_names = Internal::scan_outputs(raw);
-        if (!output_names.empty() && mode == Mode::Postprocess)
-            throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
+        if (!output_names.empty() && mode == Mode::Postprocess) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT outputs are not supported by post_process shaders");
 
         auto instance = new Shader();
         instance -> mode = mode;
