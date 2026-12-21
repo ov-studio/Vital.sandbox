@@ -363,15 +363,7 @@ namespace Vital::Engine {
         const godot::Color& color
     ) {
         if (!shader) return;
-        if (shader -> get_mode() == Engine::Shader::Mode::Postprocess) {
-            // Postprocess shaders render fullscreen on a quad parented to the camera.
-            // Position and size are intentionally ignored — the quad always covers
-            // the entire screen. Use set_param_rt to write results to a rendertarget
-            // if you need to composite the output at a specific size.
-            shader -> draw_postprocess();
-            return;
-        }
-        
+        if (shader -> get_mode() == Engine::Shader::Mode::Postprocess) return shader -> draw();
         draw_material(position, size, shader -> snapshot_draw_material(), rotation, pivot, color);
         for (size_t i = 0; i < shader -> get_output_count(); i++) {
             auto* target = shader -> get_output_target(i);
