@@ -68,6 +68,20 @@ namespace Vital::Engine {
                 #endif
             }
         public:
+            // Members //
+            std::function<void(int, const godot::PackedByteArray&)> on_auth;
+            std::function<void(int)> on_peer_authentication_failed;
+            #if defined(VSDK_Client)
+            std::function<void(int)> on_peer_authenticating;
+            std::function<void()> on_connected_to_server;
+            std::function<void()> on_connection_failed;
+            std::function<void()> on_server_disconnected;
+            #else
+            std::function<void(int)> on_peer_connected;
+            std::function<void(int)> on_peer_disconnected;
+            #endif
+
+
             // Managers //
             void setup_rpc();
 
