@@ -299,11 +299,11 @@ namespace Vital::Engine {
 
     void ISyncable::flush_pending_force_transform() {
         if (!pending_force_transform.has_value()) return;
-        if (sync_authority <= 1) { 
-            pending_force_transform.reset(); 
+        if (sync_authority <= 1) {
+            pending_force_transform.reset();
             return;
         }
-        
+
         Manager::Network::rpc(false, "_force_transform", (int)net_id, pending_force_transform -> pos, pending_force_transform -> rot, pending_force_transform -> scale);
         pending_force_transform.reset();
     }
