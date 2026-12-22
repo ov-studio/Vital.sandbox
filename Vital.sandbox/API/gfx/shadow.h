@@ -75,17 +75,14 @@ namespace Vital::Sandbox::API {
 
             static State capture(godot::Viewport* root) {
                 State state;
-                auto settings = godot::ProjectSettings::get_singleton();
-                if (settings) {
-                    state.directional_size = (int)settings -> get_setting("rendering/lights_and_shadows/directional_shadow/size", state.directional_size);
-                    state.directional_16bits = (bool)settings -> get_setting("rendering/lights_and_shadows/directional_shadow/16_bits", state.directional_16bits);
-                    state.directional_quality = (int)settings -> get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", state.directional_quality);
-                    state.positional_quality = (int)settings -> get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", state.positional_quality);
-                    state.canvas_size = (int)settings -> get_setting("rendering/2d/shadow_atlas/size", state.canvas_size);
-                    state.contact_enabled = (bool)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/enabled", state.contact_enabled);
-                    state.contact_length = (int)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", state.contact_length);
-                    state.contact_thickness = (float)settings -> get_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", state.contact_thickness);
-                }
+                state.directional_size = (int)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/directional_shadow/size", state.directional_size);
+                state.directional_16bits = (bool)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/directional_shadow/16_bits", state.directional_16bits);
+                state.directional_quality = (int)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", state.directional_quality);
+                state.positional_quality = (int)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", state.positional_quality);
+                state.canvas_size = (int)godot::ProjectSettings::get_singleton() -> get_setting("rendering/2d/shadow_atlas/size", state.canvas_size);
+                state.contact_enabled = (bool)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/contact_shadow/enabled", state.contact_enabled);
+                state.contact_length = (int)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", state.contact_length);
+                state.contact_thickness = (float)godot::ProjectSettings::get_singleton() -> get_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", state.contact_thickness);
                 state.positional_size = root -> get_positional_shadow_atlas_size();
                 state.positional_16bits = root -> get_positional_shadow_atlas_16_bits();
                 for (int i = 0; i < QUADRANT_COUNT; i++) {
@@ -133,11 +130,9 @@ namespace Vital::Sandbox::API {
         }
 
         static void apply_contact() {
-            auto settings = godot::ProjectSettings::get_singleton();
-            if (!settings) return;
-            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/enabled", current.contact_enabled);
-            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", current.contact_length);
-            settings -> set_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", current.contact_thickness);
+            godot::ProjectSettings::get_singleton() -> set_setting("rendering/lights_and_shadows/contact_shadow/enabled", current.contact_enabled);
+            godot::ProjectSettings::get_singleton() -> set_setting("rendering/lights_and_shadows/contact_shadow/shadow_length", current.contact_length);
+            godot::ProjectSettings::get_singleton() -> set_setting("rendering/lights_and_shadows/contact_shadow/surface_thickness", current.contact_thickness);
         }
 
         static void apply_all() {
