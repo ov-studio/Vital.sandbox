@@ -357,13 +357,11 @@ namespace Vital::Engine {
     }
 
     void Network::on_receive(godot::Dictionary data) {
-        // Untrusted peers reach this RPC - never let a C++ exception escape into the engine
         try { Manager::Network::get_singleton() -> on_packet_received(data); }
         catch (const std::exception& e) { godot::UtilityFunctions::push_warning(godot::String("Vital.network: dropped malformed packet - ") + e.what()); }
         catch (...) { godot::UtilityFunctions::push_warning("Vital.network: dropped malformed packet"); }
     }
 
-    // Server -> client, right before it drops us
     void Network::on_kick(godot::String reason) {
         #if defined(VSDK_Client)
         if (Internal::rpc_sender() != 1) return;
