@@ -138,7 +138,7 @@ namespace Vital::Manager {
         node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth_data(payload.id, payload.data); });
         node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
         #if defined(VSDK_Client)
-            node -> set_handler("peer_authenticating", [this](const Engine::Network::Payload& payload) { on_peer_authenticating(payload.id); });
+            node -> set_handler("authenticating", [this](const Engine::Network::Payload& payload) { on_authenticating(payload.id); });
             node -> set_handler("connected_to_server", [this](const Engine::Network::Payload&) { on_connected_to_server(); });
             node -> set_handler("connection_failed", [this](const Engine::Network::Payload&) { on_connection_failed(); });
             node -> set_handler("server_disconnected", [this](const Engine::Network::Payload&) { on_server_disconnected(); });
@@ -160,7 +160,7 @@ namespace Vital::Manager {
         if (!mp.is_valid()) return;
         mp -> connect("peer_authentication_failed", godot::Callable(node, "on_peer_authentication_failed"));
         #if defined(VSDK_Client)
-            mp -> connect("peer_authenticating",   godot::Callable(node, "on_peer_authenticating"));
+            mp -> connect("peer_authenticating",   godot::Callable(node, "on_authenticating"));
             mp -> connect("connected_to_server", godot::Callable(node, "on_connected_to_server"));
             mp -> connect("connection_failed",   godot::Callable(node, "on_connection_failed"));
             mp -> connect("server_disconnected", godot::Callable(node, "on_server_disconnected"));
@@ -181,7 +181,7 @@ namespace Vital::Manager {
         };
         try_disconnect("peer_authentication_failed", "on_peer_authentication_failed");
         #if defined(VSDK_Client)
-            try_disconnect("peer_authenticating", "on_peer_authenticating");
+            try_disconnect("peer_authenticating", "on_authenticating");
             try_disconnect("connected_to_server", "on_connected_to_server");
             try_disconnect("connection_failed",   "on_connection_failed");
             try_disconnect("server_disconnected", "on_server_disconnected");
@@ -1560,7 +1560,7 @@ namespace Vital::Manager {
     }
 
     // Client: send our credentials, then mark our side complete. The server decides whether the connection is admitted.
-    void Network::on_peer_authenticating(int id) {
+    void Network::on_authenticating(int id) {
         auto sm = get_scene_multiplayer();
         if (!sm) return;
         const std::string fingerprint = Tool::Inspect::fingerprint();
