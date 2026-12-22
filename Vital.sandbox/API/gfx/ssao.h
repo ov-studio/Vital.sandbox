@@ -30,13 +30,11 @@ namespace Vital::Sandbox::API {
         inline static std::optional<bool> multi_bounce_original;
 
         static bool get_multi_bounce() {
-            auto settings = godot::ProjectSettings::get_singleton();
-            return settings ? (bool)settings -> get_setting(MULTI_BOUNCE_SETTING, false) : false;
+            return (bool)godot::ProjectSettings::get_singleton() -> get_setting(MULTI_BOUNCE_SETTING, false);
         }
 
         static void set_multi_bounce(bool state) {
-            auto settings = godot::ProjectSettings::get_singleton();
-            if (settings) settings -> set_setting(MULTI_BOUNCE_SETTING, state);
+            godot::ProjectSettings::get_singleton() -> set_setting(MULTI_BOUNCE_SETTING, state);
         }
 
         static void init(Machine* vm) {
