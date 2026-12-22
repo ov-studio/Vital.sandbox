@@ -739,19 +739,19 @@ namespace Vital::Engine {
         std::vector<std::string> validated;
         for (const auto& file : files) {
             if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Vital::Manager::Resource::get_resources_root(), resource, file))) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
             validated.push_back(file);
         }
         return validated;
     }
 
     void Model::load_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        const std::string base = Vital::Manager::Resource::get_resource_base(resource);
+        const std::string base = Manager::Resource::get_resource_base(resource);
         std::vector<std::string> loaded, failed;
         for (const auto& file : files) {
             if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
             const std::string mn = fmt::format(":{}/{}", resource, file);
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Vital::Manager::Resource::get_resources_root(), resource, file))) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
             try {
                 const bool was_loaded = is_model_loaded(mn);
                 const std::string before = was_loaded ? cache_hashes[mn] : "";
@@ -766,12 +766,12 @@ namespace Vital::Engine {
         if (!loaded.empty()) {
             std::string report = fmt::format("resource `{}` registered {} model asset(s):\n", resource, loaded.size());
             for (const auto& n : loaded) report += fmt::format("> `{}`\n", n);
-            Vital::Manager::Resource::get_singleton() -> log("sbox", report);
+            Manager::Resource::get_singleton() -> log("sbox", report);
         }
         if (!failed.empty()) {
             std::string report = fmt::format("resource `{}` failed to load {} model asset(s):\n", resource, failed.size());
             for (const auto& n : failed) report += fmt::format("> `{}`\n", n);
-            Vital::Manager::Resource::get_singleton() -> log("error", report);
+            Manager::Resource::get_singleton() -> log("error", report);
         }
         #if defined(VSDK_Client)
         Manager::Asset::get_singleton() -> flush_ready_spawns();
@@ -798,7 +798,7 @@ namespace Vital::Engine {
             #endif
         }
         if (!to_unload.empty()) {
-            Vital::Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
+            Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
         }
         load_resource_models(resource, files);
     }
@@ -818,7 +818,7 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(prefix);
         #endif
-        if (!to_unload.empty()) Vital::Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
+        if (!to_unload.empty()) Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
     }
 
 

@@ -201,7 +201,7 @@ namespace Vital::Engine {
             if (!__node) return;
             godot::Node* __target = target_id.is_valid() ? godot::Object::cast_to<godot::Node>(godot::ObjectDB::get_instance(target_id)) : nullptr;
             if (target_id.is_valid() && !__target) return;
-            Core::get_singleton() -> execute_when_ready(__node, __target, exec);
+            Engine::Core::get_singleton() -> execute_when_ready(__node, __target, exec);
         });
     }
 

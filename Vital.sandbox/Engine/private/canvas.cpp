@@ -65,7 +65,7 @@ namespace Vital::Engine {
     std::pair<Canvas::Draw_Pool*, godot::RID> Canvas::get_target() {
         auto rendertarget = Engine::Rendertarget::get_active();
         if (rendertarget) return {&rendertarget -> get_pool(), rendertarget -> get_canvas_item()};
-        return {&Canvas::get_singleton() -> pool, Canvas::get_singleton() -> get_canvas_item()};
+        return {&Engine::Canvas::get_singleton() -> pool, Engine::Canvas::get_singleton() -> get_canvas_item()};
     }
 
     void Canvas::notify_drawn() {

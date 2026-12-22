@@ -29,23 +29,23 @@ namespace Vital::Manager {
     }
 
     const std::string& Kit::Internal::get_version() {
-        if (!Kit::get_singleton() -> version.empty()) return Kit::get_singleton() -> version;
+        if (!Manager::Kit::get_singleton() -> version.empty()) return Manager::Kit::get_singleton() -> version;
         const std::string checksum_path = fmt::format("{}/{}/checksum.json", std::string(toolkit_base), std::string(toolkit_name));
         std::ifstream file(checksum_path, std::ios::binary);
-        if (!file) return Kit::get_singleton() -> version;
+        if (!file) return Manager::Kit::get_singleton() -> version;
 
         std::string raw{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
         rapidjson::Document doc;
         doc.Parse(raw.c_str());
-        if (doc.HasParseError() || !doc.IsObject()) return Kit::get_singleton() -> version;
-        if (doc.HasMember("version") && doc["version"].IsString()) Kit::get_singleton() -> version = doc["version"].GetString();
-        return Kit::get_singleton() -> version;
+        if (doc.HasParseError() || !doc.IsObject()) return Manager::Kit::get_singleton() -> version;
+        if (doc.HasMember("version") && doc["version"].IsString()) Manager::Kit::get_singleton() -> version = doc["version"].GetString();
+        return Manager::Kit::get_singleton() -> version;
     }
 
     const std::string& Kit::Internal::get_content(std::string_view path) {
         std::string key(path);
-        auto it = Kit::get_singleton() -> content_cache.find(key);
-        if (it != Kit::get_singleton() -> content_cache.end()) return it -> second;
+        auto it = Manager::Kit::get_singleton() -> content_cache.find(key);
+        if (it != Manager::Kit::get_singleton() -> content_cache.end()) return it -> second;
 
         std::filesystem::path full = std::filesystem::path(toolkit_base)/toolkit_name/path;
         std::ifstream file(full, std::ios::binary);
@@ -58,12 +58,12 @@ namespace Vital::Manager {
             static const std::string empty{};
             return empty;
         }
-        return Kit::get_singleton() -> content_cache.emplace(key, std::move(value)).first -> second;
+        return Manager::Kit::get_singleton() -> content_cache.emplace(key, std::move(value)).first -> second;
     }
 
     rapidjson::Document& Kit::Internal::get_json(const std::string& name) {
-        auto it = Kit::get_singleton() -> json_cache.find(name);
-        if (it != Kit::get_singleton() -> json_cache.end()) return it -> second;
+        auto it = Manager::Kit::get_singleton() -> json_cache.find(name);
+        if (it != Manager::Kit::get_singleton() -> json_cache.end()) return it -> second;
         
         rapidjson::Document document;
         document.Parse(get_content(fmt::format("{}.json", name)).c_str());
@@ -71,7 +71,7 @@ namespace Vital::Manager {
             static rapidjson::Document empty_doc;
             return empty_doc;
         }
-        return Kit::get_singleton() -> json_cache.emplace(name, std::move(document)).first -> second;
+        return Manager::Kit::get_singleton() -> json_cache.emplace(name, std::move(document)).first -> second;
     }
 
     bool Kit::Internal::resolve_entry(const std::filesystem::path& root, const std::string& entry, std::filesystem::path& out) {
@@ -95,33 +95,33 @@ namespace Vital::Manager {
     }
 
     bool Kit::Internal::verify_tree(const std::filesystem::path& root, const rapidjson::Document& checksum_doc, const std::string& remote_hash) {
-        if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { Kit::get_singleton() -> log("error", "verify ~ invalid checksum | reason ~ missing files"); return false; }
+        if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { Manager::Kit::get_singleton() -> log("error", "verify ~ invalid checksum | reason ~ missing files"); return false; }
 
         std::unordered_set<std::string> listed;
         const auto& files = checksum_doc["files"];
         for (auto it = files.MemberBegin(); it != files.MemberEnd(); ++it) {
             const std::string rel = it -> name.GetString();
-            if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { Kit::get_singleton() -> log("error", fmt::format("verify ~ malformed checksum | file ~ {}", rel)); return false; }
+            if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ malformed checksum | file ~ {}", rel)); return false; }
             std::filesystem::path full;
-            if (!resolve_entry(root, rel, full)) { Kit::get_singleton() -> log("error", fmt::format("verify ~ unsafe path | file ~ {}", rel)); return false; }
+            if (!resolve_entry(root, rel, full)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ unsafe path | file ~ {}", rel)); return false; }
             std::error_code ec;
-            if (!std::filesystem::is_regular_file(full, ec)) { Kit::get_singleton() -> log("error", fmt::format("verify ~ file missing | file ~ {}", rel)); return false; }
-            if (to_lower(Tool::Crypto::hash_file("sha256", full.string())) != to_lower(it -> value["sha256"].GetString())) { Kit::get_singleton() -> log("error", fmt::format("verify ~ checksum mismatch | file ~ {}", rel)); return false; }
+            if (!std::filesystem::is_regular_file(full, ec)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ file missing | file ~ {}", rel)); return false; }
+            if (to_lower(Tool::Crypto::hash_file("sha256", full.string())) != to_lower(it -> value["sha256"].GetString())) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ checksum mismatch | file ~ {}", rel)); return false; }
             listed.insert(std::filesystem::path(rel).lexically_normal().generic_string());
         }
 
         std::error_code ec;
         const std::filesystem::path checksum_file = root/"checksum.json";
-        if (!std::filesystem::is_regular_file(checksum_file, ec)) { Kit::get_singleton() -> log("error", "verify ~ checksum.json missing from archive"); return false; }
-        if (!remote_hash.empty() && to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != to_lower(remote_hash)) { Kit::get_singleton() -> log("error", "verify ~ checksum.json does not match release asset"); return false; }
+        if (!std::filesystem::is_regular_file(checksum_file, ec)) { Manager::Kit::get_singleton() -> log("error", "verify ~ checksum.json missing from archive"); return false; }
+        if (!remote_hash.empty() && to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != to_lower(remote_hash)) { Manager::Kit::get_singleton() -> log("error", "verify ~ checksum.json does not match release asset"); return false; }
         for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
             const auto status = std::filesystem::symlink_status(it -> path(), ec);
             if (ec) return false;
             if (std::filesystem::is_directory(status)) continue;
             const std::string rel = it -> path().lexically_relative(root).generic_string();
-            if (!std::filesystem::is_regular_file(status)) { Kit::get_singleton() -> log("error", fmt::format("verify ~ non-regular file | file ~ {}", rel)); return false; }
+            if (!std::filesystem::is_regular_file(status)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ non-regular file | file ~ {}", rel)); return false; }
             if (rel == "checksum.json") continue;
-            if (!listed.count(rel)) { Kit::get_singleton() -> log("error", fmt::format("verify ~ unlisted file | file ~ {}", rel)); return false; }
+            if (!listed.count(rel)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ unlisted file | file ~ {}", rel)); return false; }
         }
         if (ec) return false;
         return true;
@@ -438,6 +438,6 @@ namespace Vital::Manager {
 
 namespace Vital::Tool::Version {
     std::string get_kit() {
-        return Vital::Manager::Kit::get_singleton() -> get_version();
+        return Manager::Kit::get_singleton() -> get_version();
     }
 }
