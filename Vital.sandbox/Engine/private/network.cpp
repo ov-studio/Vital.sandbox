@@ -62,7 +62,6 @@ namespace Vital::Engine {
             if (node) set_world(node);
         #else
             if (!entity) return;
-
             int sender = Internal::rpc_sender();
             const char* axis = dimension ? "dimension" : "interior";
             const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
@@ -118,7 +117,6 @@ namespace Vital::Engine {
                 const std::string key = fmt::format("{}|{}|{}", model_name, component, shape_type);
                 auto cached = Engine::Model::shape_cache.find(key);
                 if (cached != Engine::Model::shape_cache.end() && cached -> second.is_valid()) return cached -> second;
-
                 auto scene = Engine::Model::get_scene(model_name);
                 if (scene.is_null()) return {};
                 godot::Node* instance = scene -> instantiate();
