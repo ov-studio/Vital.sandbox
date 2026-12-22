@@ -41,22 +41,6 @@ namespace Vital::Engine {
         return tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
     }
 
-    godot::Node3D* Network::Internal::find_vehicle_node(uint32_t net_id) {
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
-        if (!entity) return nullptr;
-        return godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
-    }
-
-    Engine::Vehicle_Wheel* Network::Internal::find_wheel(godot::Node3D* vehicle, int index) {
-        for (int i = 0; i < vehicle -> get_child_count(); i++) {
-            auto w = godot::Object::cast_to<Engine::Vehicle_Wheel>(vehicle -> get_child(i));
-            if (w && w -> get_wheel_id() == index) return w;
-        }
-        return nullptr;
-    }
-
-
-    // Misc //
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
@@ -103,23 +87,11 @@ namespace Vital::Engine {
         #endif
     }
 
-    // apply_mesh_ref: client-side counterpart of the "mesh_ref" broadcast in
-    // Collision_Shape::set_shape_mesh. Instead of receiving raw convex/concave
-    // geometry over the wire (which gets large fast - a few hundred verts per
-    // convex hull, far more for concave/trimesh, times however many bodies use
-    // it) we only receive which model ASSET to look at (by name), which of its
-    // meshes to use, and where to put the resulting shape. The client already
-    // has the asset loaded (it renders it), so it rebuilds the exact same shape
-    // from the local mesh data via the same build_convex_shape/build_concave_shape
-    // helpers the server used. The asset is referenced by name, not by the model
-    // entity: the entity may already be destroyed by the time this runs, and the
-    // asset may still be downloading - in that case the call waits for it.
     void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
         #if defined(VSDK_Client)
         auto* net_mgr = Manager::Network::get_singleton();
         Engine::ISyncable* body_entity = net_mgr -> find_syncable(net_id);
         if (!body_entity) {
-            // The body's on_spawn_entity RPC can arrive after this one on the same frame. Retry next frame, but never forever.
             if (attempt >= 600) return;
             Engine::Core::get_singleton() -> enqueue([net_id, model_name, mode, entries, attempt]() {
                 Internal::apply_mesh_ref(net_id, model_name, mode, entries, attempt + 1);
@@ -195,7 +167,22 @@ namespace Vital::Engine {
         #endif
     }
 
+    godot::Node3D* Network::Internal::find_vehicle_node(uint32_t net_id) {
+        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
+        if (!entity) return nullptr;
+        return godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
+    }
 
+    Engine::Vehicle_Wheel* Network::Internal::find_wheel(godot::Node3D* vehicle, int index) {
+        for (int i = 0; i < vehicle -> get_child_count(); i++) {
+            auto w = godot::Object::cast_to<Engine::Vehicle_Wheel>(vehicle -> get_child(i));
+            if (w && w -> get_wheel_id() == index) return w;
+        }
+        return nullptr;
+    }
+}
+
+namespace Vital::Engine {
     // Managers //
     void Network::setup_rpc() {
         // Bidirectional: clients may call these on the server (their handlers validate the sender).
@@ -475,6 +462,10 @@ namespace Vital::Engine {
 
 
     // Events //
+    void Network::on_auth(int id, godot::PackedByteArray data) { 
+        signal("auth", { id, data }); 
+    }
+
     void Network::on_receive(godot::Dictionary data) {
         // Untrusted peers reach this RPC - never let a C++ exception escape into the engine
         try { Manager::Network::get_singleton() -> on_packet_received(data); }
@@ -490,6 +481,35 @@ namespace Vital::Engine {
         #endif
     }
 
+    void Network::on_peer_authentication_failed(int id) { 
+        signal("peer_authentication_failed", { id }); 
+    }
+
+    #if defined(VSDK_Client)
+    void Network::on_authenticating(int id) { 
+        signal("authenticating", { id }); 
+    }
+
+    void Network::on_connected_to_server() { 
+        signal("connected_to_server"); 
+    }
+
+    void Network::on_connection_failed() { 
+        signal("connection_failed"); 
+    }
+
+    void Network::on_server_disconnected() { 
+        signal("server_disconnected"); 
+    }
+    #else
+    void Network::on_peer_connected(int id) { 
+        signal("peer_connected", { id }); 
+    }
+
+    void Network::on_peer_disconnected(int id) { 
+        signal("peer_disconnected", { id }); 
+    }
+    #endif
 
     void Network::on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot) {
         #if defined(VSDK_Client)
@@ -514,13 +534,8 @@ namespace Vital::Engine {
                     Manager::Asset::get_singleton() -> queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
                 }
                 Engine::Core::get_singleton() -> add_child(object);
-                // Register immediately so get_entity_by_net_id() works inside
-                // the entity:create Lua handler fired by "entity:spawn".
-                // register_syncable() is idempotent, so poll() will skip it.
                 auto net_mgr = Manager::Network::get_singleton();
                 net_mgr -> register_syncable(object);
-                // Apply server-supplied initial transform for remote bodies only.
-                // Own-authority bodies position themselves — never overwrite.
                 if (authority != net_mgr -> get_peer_id()) {
                     object -> set_global_position(init_pos);
                     object -> set_rotation_degrees(init_rot);
@@ -569,13 +584,8 @@ namespace Vital::Engine {
                     entity -> net_id = (uint32_t)net_id;
                     entity -> sync_authority = authority;
                     entity -> reset_sync_state();
-                    // Register immediately so get_entity_by_net_id() works inside
-                    // the entity:create Lua handler fired by "entity:spawn".
-                    // register_syncable() is idempotent, so poll() will skip it.
                     auto net_mgr = Manager::Network::get_singleton();
                     net_mgr -> register_syncable(entity);
-                    // Apply server-supplied initial transform for remote bodies only.
-                    // Own-authority bodies position themselves via Lua — never overwrite.
                     if (authority != net_mgr -> get_peer_id()) {
                         auto node = entity -> get_sync_node();
                         if (node) {
@@ -619,7 +629,6 @@ namespace Vital::Engine {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
 
-        // Try to apply immediately; if either side isn't registered yet, buffer.
         Engine::ISyncable* child_sync  = mgr -> find_syncable((uint32_t)net_id);
         Engine::ISyncable* parent_sync = (parent_net_id != 0) ? mgr -> find_syncable((uint32_t)parent_net_id) : nullptr;
         bool child_ready = child_sync  != nullptr;
@@ -631,15 +640,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_force_transform: server → owning peer (reliable, rpc_id).
-    // Applies a server-mandated position/rotation to an entity regardless of
-    // whether the receiving peer holds sync authority over it.  Unlike the
-    // unreliable on_sync_entities batch, apply_sync() will NOT drop this on the
-    // authority peer — we write directly to the node and reseed the sync
-    // baseline so the client's next on_sync_client upload starts from the new
-    // origin instead of snapping the entity back to wherever it was before.
-    // The server also calls broadcast_sync() separately for all OTHER clients,
-    // so this RPC only needs to handle the owning peer's side.
     void Network::on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale) {
         #if defined(VSDK_Client)
         auto mgr = Manager::Network::get_singleton();
@@ -650,17 +650,10 @@ namespace Vital::Engine {
             mgr -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
             return;
         }
-
-        // Force arrived before the matching on_reparent_entity was applied (common
-        // when set_parent + set_position run in the same server Lua tick: force
-        // RPC is sent immediately, reparent RPC is enqueued a frame later).
-        // Buffer and let replay / post-reparent force apply it in the correct
-        // parent-relative space after reparent zeros local position.
         if (entity -> get_sync_parent_net_id() == 0 && mgr -> has_pending_reparent((uint32_t)net_id)) {
             mgr -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
             return;
         }
-
         auto node = entity -> get_sync_node();
         if (!node) return;
 
@@ -675,10 +668,6 @@ namespace Vital::Engine {
         }
         node -> set_scale(scale);
 
-        // Reseed baselines so this client's next on_sync_client packet starts
-        // from the new position.  Without this the client's upload would carry
-        // a delta relative to the OLD origin, and the server would relay that
-        // bad delta to every other peer — undoing the correction we just made.
         entity -> sync_last_pos  = pos;
         entity -> sync_last_rot  = rot;
         entity -> sync_last_vel  = godot::Vector3();
@@ -693,8 +682,6 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
         if (!vehicle) return;
-
-        // Don't double-create
         if (Internal::find_wheel(vehicle, wheel_id)) return;
 
         auto wheel = memnew(Engine::Vehicle_Wheel);
@@ -702,11 +689,14 @@ namespace Vital::Engine {
         wheel -> set_position(position);
         wheel -> set_rotation(rotation);
         vehicle -> add_child(wheel);
-        // Same as remote collision shapes: lets the API layer create the Lua instance, which fires entity:create
         Tool::Event::emit("entity:spawn", Tool::Stack({wheel, true}));
         #endif
     }
 
+
+    void Network::on_wake_sync() {
+        Manager::Network::get_singleton() -> wake_all_syncables();
+    }
 
     void Network::on_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold) {
         #if defined(VSDK_Client)
@@ -716,7 +706,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_fps_limit(int limit) {
         #if defined(VSDK_Client)
-        // RPC mode is ANY_PEER, so only trust the server (peer 1) to set the cap.
         if (Internal::rpc_sender() != 1) return;
         Manager::Network::get_singleton() -> apply_server_fps_limit(limit);
         #endif
@@ -737,19 +726,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    void Network::on_wake_sync() {
-        Manager::Network::get_singleton() -> wake_all_syncables();
-    }
-
-    // on_sync_dimension / on_sync_interior (reliable, ANY_PEER): the two axes of an entity's world,
-    //   both handled by sync_world (they only differ in which World setter / RPC they use).
-    //   server → all clients: broadcast from set_dimension / set_interior / set_parent (see
-    //     API::Node_3D, ISyncable::apply_parent); clients apply, or defer until the entity registers.
-    //   authority client → server: the owner of a replicated entity reports its own set_dimension /
-    //     set_interior. The server only trusts the entity's sync authority, rejects the INHERIT
-    //     sentinel (a server-side value, never client-settable) and attached entities (they follow
-    //     their parent), applies, then relays to every client.
-    //     The owner receives its own echo too; applying the same value again is idempotent.
     void Network::on_sync_dimension(int net_id, int dimension) {
         Internal::sync_world(net_id, dimension, true);
     }
@@ -758,16 +734,8 @@ namespace Vital::Engine {
         Internal::sync_world(net_id, interior, false);
     }
 
-    // on_sync_shape: called on clients when server assigns/changes a collision shape on a synced body.
-    // Finds or creates our Engine::Collision_Shape child on the matching body node and applies the shape.
-    // Vehicle wheels are children of their vehicle body and driven by Godot's physics — no sync needed.
     void Network::on_sync_shape(int net_id, godot::String shape_type, godot::Array params) {
         #if defined(VSDK_Client)
-        // The server sends this the moment a shape is set — which can be the same
-        // script tick the body was created, before the body's own spawn RPC has
-        // even reached the network (Rigid_Body::create defers its registration+RPC
-        // by a frame). If the body isn't registered here yet, buffer this shape and
-        // let Manager::Network::poll() replay it once the net_id shows up.
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         if (!entity) {
             Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
@@ -777,9 +745,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_sync_wheel_config: client applies a single setup-time property to a wheel.
-    // Per-tick inputs (engine_force, brake, steering) are NOT sent — the authority
-    // peer runs those locally; the result is captured in the body transform sync.
     void Network::on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value) {
         #if defined(VSDK_Client)
         auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
@@ -803,9 +768,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_sync_wheel_transform: client applies local position + rotation to a wheel.
-    // Used for customization (repositioning, camber, tire size changes etc.).
-    // Always local-space — wheels are children of the vehicle body.
     void Network::on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation) {
         #if defined(VSDK_Client)
         auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
@@ -818,21 +780,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_sync_anim_layer: replicates Model animation-layer state (see
-    // Model::broadcast_animation_layer). mode: 0=play, 1=stop, 2=set weight,
-    // 3=set speed.
-    //
-    // Server: relays whichever peer currently holds sync authority over the
-    // target model — anyone else's packet for that net_id is dropped as a
-    // spoof attempt — then rebroadcasts reliably to every connected client
-    // (same relay shape as on_sync_client uses for client-authoritative
-    // movement). Server build never applies the animation locally; Model
-    // only carries a live AnimationPlayer/AnimationTree on the client.
-    //
-    // Client: applies the animation state to the matching Model directly via
-    // its private apply_*() helpers (Network is a friend of Model) — never
-    // through the public play_animation_layer()/etc, which would re-trigger
-    // another broadcast and echo the packet back onto the network.
     void Network::on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
@@ -840,9 +787,6 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         if (Internal::rpc_sender() != 1) return;
         if (!entity) {
-            // Entity not registered yet — most commonly the late-joiner state-dump
-            // RPC (send_full_state_to_peer step 2.7) racing that same player's own
-            // on_spawn_entity. Defer so replay_pending_syncs applies it on spawn.
             mgr -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
             return;
         }
@@ -933,18 +877,10 @@ namespace Vital::Engine {
             }
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
-            // apply_component_visible() never throws — see its declaration in
-            // model.h — and persists the requested state into component_hidden
-            // if the model is still a placeholder, for hydrate() to re-apply
-            // once its mesh tree actually exists (same race on_sync_component_render
-            // handles; see the comment there).
             model -> apply_component_visible(Tool::to_std_string(component), state);
         #endif
     }
 
-    // on_sync_component_render: server → all clients.
-    // state=false → detach (remove from tree). state=true → reattach.
-    // Client: applies directly, or defers into pending map if entity not yet registered.
     void Network::on_sync_component_render(int net_id, godot::String component, bool state) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
@@ -961,36 +897,10 @@ namespace Vital::Engine {
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
 
-            // The entity can finish registering (find_syncable succeeds above)
-            // before its mesh subtree has actually finished building — a
-            // second/late-joining peer's state dump replays every existing
-            // model's component-render state as soon as each net_id registers,
-            // but the model is still a `placeholder` at that point (see
-            // hydrate()) whenever this peer hadn't already cached that model's
-            // asset. set_component_rendered() throws Tool::Log::error when the
-            // named component can't be found — correct for direct API/Lua
-            // callers who want immediate feedback, but fatal from an RPC
-            // callback: an uncaught C++ exception unwinding back through Godot's
-            // GDExtensionCallError/MethodBind RPC dispatch is undefined behavior
-            // and crashes the client instead of just failing the call.
-            //
-            // apply_component_rendered() is the non-throwing counterpart (same
-            // relationship set_component_rendered has to apply_play_animation_layer
-            // and friends): while placeholder it only persists the requested
-            // state into component_detached; hydrate() re-applies it to the real
-            // mesh tree once it exists, exactly like ensure_animation_layer()
-            // replays anim_layers after hydrate. No retry/attempt-count needed —
-            // the state isn't lost, it's just picked up on hydrate instead.
             model -> apply_component_rendered(Tool::to_std_string(component), state);
         #endif
     }
 
-    // on_sync_component_transform (reliable, ANY_PEER): a component's local transform.
-    //   server → all clients: the server changed it (or replays it to a late-joiner).
-    //     Clients apply it, or defer until the entity registers.
-    //   owning client → server: only the entity's sync authority is trusted, anyone else is dropped.
-    //     The server applies it (so it stays authoritative + feeds the late-join dump) and relays it
-    //     to every other client, skipping the sender so it never gets its own stale value echoed back.
     void Network::on_sync_component_transform(int net_id, godot::String component, godot::Transform3D transform) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
@@ -1025,12 +935,6 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_sync_blendshape (reliable, ANY_PEER): a blendshape value, `blend_shape` may be a wildcard pattern.
-    //   server → all clients: the server changed it (or replays it to a late-joiner).
-    //     Clients apply it, or defer until the entity registers.
-    //   owning client → server: only the entity's sync authority is trusted, anyone else is dropped.
-    //     The server applies it (so it stays authoritative + feeds the late-join dump) and relays it
-    //     to every other client, skipping the sender.
     void Network::on_sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
@@ -1064,41 +968,4 @@ namespace Vital::Engine {
             }
         #endif
     }
-
-
-    void Network::on_auth(int id, godot::PackedByteArray data) { 
-        signal("auth", { id, data }); 
-    }
-
-    void Network::on_peer_authentication_failed(int id) { 
-        signal("peer_authentication_failed", { id }); 
-    }
-
-
-    #if defined(VSDK_Client)
-    void Network::on_peer_authenticating(int id) { 
-        signal("peer_authenticating", { id }); 
-    }
-
-    void Network::on_connected_to_server() { 
-        signal("connected_to_server"); 
-    }
-
-    void Network::on_connection_failed() { 
-        signal("connection_failed"); 
-    }
-
-    void Network::on_server_disconnected() { 
-        signal("server_disconnected"); 
-    }
-    
-    #else
-    void Network::on_peer_connected(int id) { 
-        signal("peer_connected", { id }); 
-    }
-
-    void Network::on_peer_disconnected(int id) { 
-        signal("peer_disconnected", { id }); 
-    }
-    #endif
 }
