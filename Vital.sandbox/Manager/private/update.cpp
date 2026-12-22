@@ -65,10 +65,9 @@ namespace Vital::Manager {
     }
 
     bool Update::Internal::launch(const std::filesystem::path& src, const std::filesystem::path& zip, const std::filesystem::path& pending) {
-        auto* os = godot::OS::get_singleton();
-        const std::string exe = Internal::to_native(Tool::to_std_string(os -> get_executable_path()));
-        const std::string dst = Internal::to_native(Tool::to_std_string(os -> get_executable_path().get_base_dir()));
-        const int64_t pid = os -> get_process_id();
+        const std::string exe = Internal::to_native(Tool::to_std_string(godot::OS::get_singleton() -> get_executable_path()));
+        const std::string dst = Internal::to_native(Tool::to_std_string(godot::OS::get_singleton() -> get_executable_path().get_base_dir()));
+        const int64_t pid = godot::OS::get_singleton() -> get_process_id();
         const auto dir = Internal::get_directory();
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
@@ -120,7 +119,7 @@ namespace Vital::Manager {
             godot::PackedStringArray args;
             args.push_back("/c");
             args.push_back(Tool::to_godot_string(Internal::to_native(script.string())));
-            return os -> create_process("cmd.exe", args, false) > 0;
+            return godot::OS::get_singleton() -> create_process("cmd.exe", args, false) > 0;
         #else
             auto quote = [](const std::string& v) {
                 std::string out = "'";
@@ -140,7 +139,7 @@ namespace Vital::Manager {
             f.close();
             godot::PackedStringArray args;
             args.push_back(Tool::to_godot_string(script.string()));
-            return os -> create_process("/bin/sh", args, false) > 0;
+            return godot::OS::get_singleton() -> create_process("/bin/sh", args, false) > 0;
         #endif
     }
 
