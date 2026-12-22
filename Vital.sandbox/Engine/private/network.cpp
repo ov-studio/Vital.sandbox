@@ -61,11 +61,11 @@ namespace Vital::Engine {
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
             if (node) set_world(node);
         #else
-            const char* axis = dimension ? "dimension" : "interior";
-            const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
             if (!entity) return;
 
             int sender = Internal::rpc_sender();
+            const char* axis = dimension ? "dimension" : "interior";
+            const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
             if (sender != 0 && sender != entity -> get_sync_authority()) {
                 godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
                 nm -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
