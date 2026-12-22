@@ -283,7 +283,7 @@ namespace Vital::Manager {
             void on_connected_to_server();
             void on_connection_failed();
             void on_server_disconnected();
-            void on_peer_authenticating(int id);
+            void on_authenticating(int id);
             #else
             void host(Config::Server& config);
             void close();
