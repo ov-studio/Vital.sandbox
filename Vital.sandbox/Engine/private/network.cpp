@@ -522,7 +522,7 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
                 return;
             }
-
+            
             auto node = entity -> get_sync_node();
             if (!node) return;
             if (entity -> get_sync_parent_net_id() != 0) {
