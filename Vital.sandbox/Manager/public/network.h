@@ -183,8 +183,7 @@ namespace Vital::Manager {
 
             template<typename... Args>
             static void dispatch_rpc(int peer_id, const char* method, const Args&... args) {
-                auto manager = get_singleton();
-                auto net_node = manager ? manager -> get_node() : nullptr;
+                auto net_node = get_singleton() -> get_node();
                 if (!net_node) return;
                 if (peer_id < 0) net_node -> rpc(godot::StringName(method), args...);
                 else net_node -> rpc_id(peer_id, godot::StringName(method), args...);
