@@ -226,7 +226,7 @@ namespace Vital::Engine {
 
             auto syncable = dynamic_cast<ISyncable*>(node);
             if (!syncable || syncable -> get_net_id() != captured_net_id) return;
-            if (syncable -> get_sync_authority() > 1) syncable -> force_transform_broadcast();
+            if (syncable -> get_sync_authority() > 1) syncable -> sync_force_transform();
         });
     }
     #endif
@@ -270,12 +270,12 @@ namespace Vital::Engine {
     }
 
     #if !defined(VSDK_Client)
-    void ISyncable::force_transform_broadcast() {
+    void ISyncable::sync_force_transform() {
         godot::Vector3 cur_pos = get_sync_position();
         godot::Vector3 cur_rot = get_sync_rotation();
         godot::Vector3 cur_scale = get_sync_scale();
         if (net_id == 0) {
-            pending_force_transform = PendingForceTransform{ cur_pos, cur_rot, cur_scale };
+            sync_force_pending = ForceTransform{ cur_pos, cur_rot, cur_scale };
             return;
         }
 
@@ -298,15 +298,15 @@ namespace Vital::Engine {
         if (sync_authority > 1) Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
     }
 
-    void ISyncable::flush_pending_force_transform() {
-        if (!pending_force_transform.has_value()) return;
+    void ISyncable::flush_force_transform() {
+        if (!sync_force_pending.has_value()) return;
         if (sync_authority <= 1) {
-            pending_force_transform.reset();
+            sync_force_pending.reset();
             return;
         }
 
-        Manager::Network::rpc(false, "_force_transform", (int)net_id, pending_force_transform -> pos, pending_force_transform -> rot, pending_force_transform -> scale);
-        pending_force_transform.reset();
+        Manager::Network::rpc(false, "_force_transform", (int)net_id, sync_force_pending -> pos, sync_force_pending -> rot, sync_force_pending -> scale);
+        sync_force_pending.reset();
     }
     #endif
 
