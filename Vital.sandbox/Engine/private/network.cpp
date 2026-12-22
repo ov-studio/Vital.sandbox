@@ -670,7 +670,7 @@ namespace Vital::Engine {
             return;
         }
         #else
-        if (!entity) return;
+            if (!entity) return;
         #endif
 
         #if !defined(VSDK_Client)
@@ -700,17 +700,16 @@ namespace Vital::Engine {
         auto nm = Manager::Network::get_singleton();
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
-        if (Internal::rpc_sender() != 1) return;
-        if (!entity) {
-            // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
-            std::vector<std::string> paths;
-            paths.reserve(bones.size());
-            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            nm -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
-            return;
-        }
+            if (Internal::rpc_sender() != 1) return;
+            if (!entity) {
+                std::vector<std::string> paths;
+                paths.reserve(bones.size());
+                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
+                nm -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
+                return;
+            }
         #else
-        if (!entity) return;
+            if (!entity) return;
         #endif
 
         #if !defined(VSDK_Client)
@@ -720,7 +719,7 @@ namespace Vital::Engine {
                 nm -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
                 return;
             }
-            // Persist on server model state if present (for late-join dump).
+
             if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) {
                 std::vector<std::string> paths;
                 paths.reserve(bones.size());
@@ -745,10 +744,10 @@ namespace Vital::Engine {
         #else
             Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
             if (!entity) {
-                // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
                 nm -> defer_component_visible_sync((uint32_t)net_id, component, state);
                 return;
             }
+
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             model -> apply_component_visible(Tool::to_std_string(component), state);
@@ -762,13 +761,12 @@ namespace Vital::Engine {
         #else
             Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
             if (!entity) {
-                // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
                 nm -> defer_component_render_sync((uint32_t)net_id, component, state);
                 return;
             }
+
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
-
             model -> apply_component_rendered(Tool::to_std_string(component), state);
         #endif
     }
@@ -780,10 +778,10 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
             if (Internal::rpc_sender() != 1) return;
             if (!entity) {
-                // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
                 nm -> defer_component_transform_sync((uint32_t)net_id, component, transform);
                 return;
             }
+
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             model -> apply_component_transform(Tool::to_std_string(component), transform);
@@ -795,6 +793,7 @@ namespace Vital::Engine {
                 nm -> report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
                 return;
             }
+
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             if (!model -> apply_component_transform(Tool::to_std_string(component), transform)) return;
@@ -812,10 +811,10 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
             if (Internal::rpc_sender() != 1) return;
             if (!entity) {
-                // Entity not registered yet — defer so replay_pending_syncs applies it on spawn.
                 nm -> defer_blendshape_sync((uint32_t)net_id, component, blend_shape, value);
                 return;
             }
+            
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value);
@@ -827,6 +826,7 @@ namespace Vital::Engine {
                 nm -> report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
                 return;
             }
+            
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             if (!model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value)) return;
