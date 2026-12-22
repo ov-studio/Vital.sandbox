@@ -40,9 +40,11 @@ namespace Vital::Engine {
                     // Helpers //
                     static int rpc_sender();
                     static void sync_world(int net_id, int value, bool dimension);
+                    #if defined(VSDK_Client)
                     static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
                     static godot::Node3D* find_vehicle_node(uint32_t net_id);
                     static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
+                    #endif
             };
 
 
@@ -94,8 +96,10 @@ namespace Vital::Engine {
         public:
             // Managers //
             void setup_rpc();
+            #if defined(VSDK_Client)
             static void apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params);
             static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
+            #endif
 
 
             // Setters //
