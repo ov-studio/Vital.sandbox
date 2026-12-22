@@ -26,9 +26,8 @@ namespace Vital::Engine {
     Rendertarget::~Rendertarget() {
         pool.free_all();
         if (camera) {
-            auto rs = godot::RenderingServer::get_singleton();
             auto callable = godot::Callable(this, "on_frame_pre_draw");
-            if (rs && rs -> is_connected("frame_pre_draw", callable)) rs -> disconnect("frame_pre_draw", callable);
+            if (godot::RenderingServer::get_singleton() -> is_connected("frame_pre_draw", callable)) godot::RenderingServer::get_singleton() -> disconnect("frame_pre_draw", callable);
         }
         if (layer_bit >= 0) {
             layers_used &= ~(1u << layer_bit);
@@ -74,11 +73,10 @@ namespace Vital::Engine {
     }
 
     void Rendertarget::update() {
-        auto rs = Engine::Core::get_rendering_server();
         auto viewport_main = Engine::Core::get_scene_root() -> get_viewport_rid();
-        rs -> viewport_set_active(viewport_main, false);
-        rs -> force_draw();
-        rs -> viewport_set_active(viewport_main, true);
+        Engine::Core::get_rendering_server() -> viewport_set_active(viewport_main, false);
+        Engine::Core::get_rendering_server() -> force_draw();
+        Engine::Core::get_rendering_server() -> viewport_set_active(viewport_main, true);
     }
 
     void Rendertarget::notify_drawn() {
