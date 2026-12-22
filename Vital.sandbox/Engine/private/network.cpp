@@ -104,11 +104,9 @@ namespace Vital::Engine {
 
         auto* body_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(body_entity));
         if (!body_node) return;
-
-        // Wait for the asset, otherwise the body is left without collision.
         if (!Engine::Model::is_model_loaded(model_name)) {
             Engine::Model::when_loaded(model_name, [net_id, model_name, mode, entries]() {
-                if (!Manager::Network::get_singleton() -> find_syncable(net_id)) return; // destroyed while waiting
+                if (!Manager::Network::get_singleton() -> find_syncable(net_id)) return;
                 Internal::apply_mesh_ref(net_id, model_name, mode, entries);
             });
             return;
