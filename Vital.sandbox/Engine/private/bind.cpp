@@ -162,8 +162,7 @@ namespace Vital::Engine {
                 }
             }
             if (!x11.display) return -1;
-            auto display_server = godot::DisplayServer::get_singleton();
-            if (!display_server || display_server -> get_name() != godot::String("X11")) return -1;
+            if (godot::DisplayServer::get_singleton() -> get_name() != godot::String("X11")) return -1;
             const unsigned char keycode = x11.keysym_to_keycode(x11.display, static_cast<unsigned long>(keysym));
             if (!keycode) return -1;
             char keymap[32] = {};
@@ -182,8 +181,7 @@ namespace Vital::Engine {
             GetWindowThreadProcessId(window, &process);
             return process == GetCurrentProcessId();
         #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
-            auto display_server = godot::DisplayServer::get_singleton();
-            return display_server && display_server -> window_is_focused();
+            return godot::DisplayServer::get_singleton() -> window_is_focused();
         #else
             return true;
         #endif
@@ -248,7 +246,6 @@ namespace Vital::Engine {
     }
 
     void Bind::poll(double delta) {
-        if (!Manager::Kit::get_singleton()) return;
         refresh_timer -= delta;
         if (refresh_timer <= 0.0) {
             refresh_timer = 1.0;
