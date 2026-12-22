@@ -607,11 +607,11 @@ namespace Vital::Manager {
                 for (size_t i = 0; i < to_apply.size(); ++i) {
                     auto entity = to_apply[i].first;
                     if (entity -> get_sync_authority() == my_id) continue;
-                    godot::Vector3 pos = std::get<0>(to_apply[i].second);
-                    godot::Vector3 rot = std::get<1>(to_apply[i].second);
-                    godot::Vector3 vel = std::get<2>(to_apply[i].second);
+                    godot::Vector3 position = std::get<0>(to_apply[i].second);
+                    godot::Vector3 rotation = std::get<1>(to_apply[i].second);
+                    godot::Vector3 velocity = std::get<2>(to_apply[i].second);
                     godot::Vector3 scale = std::get<3>(to_apply[i].second);
-                    entity -> apply_sync(pos, rot, vel, scale);
+                    entity -> apply_sync(position, rotation, velocity, scale);
                 }
             }
 
@@ -689,13 +689,13 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
         {
             // 1. Collect what has to go out this tick
-            struct Update { Engine::ISyncable* model; godot::Vector3 pos, rot, vel, scale; uint16_t stamp; };
+            struct Update { Engine::ISyncable* model; godot::Vector3 position, rotation, velocity, scale; uint16_t stamp; };
             const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
             std::vector<Update> updates;
             for (auto model : snapshot) {
                 if (!model -> is_sync_active()) continue;
                 const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
-                if (refresh && (++model -> sync_far_age >= SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_pos)) model -> sync_far_due = true;
+                if (refresh && (++model -> sync_far_age >= SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_position)) model -> sync_far_due = true;
 
                 // Client-synced: relay what the syncer uploaded
                 if (model -> get_sync_authority() != 1) {
@@ -703,21 +703,21 @@ namespace Vital::Manager {
                     const bool stale = model -> sync_idle >= SYNC_STALE_UPLOAD;
                     if (!model -> sync_dirty && !(refresh && stale)) continue;
                     model -> sync_dirty = false;
-                    if (model -> sync_received) updates.push_back({model, model -> sync_last_pos, model -> sync_last_rot, stale ? godot::Vector3() : model -> sync_last_vel, model -> sync_last_scale, static_cast<uint16_t>(model -> sync_rx_stamp + (stale ? static_cast<int>(model -> sync_idle * 1000.0f) : 0))});
+                    if (model -> sync_received) updates.push_back({model, model -> sync_last_position, model -> sync_last_rotation, stale ? godot::Vector3() : model -> sync_last_velocity, model -> sync_last_scale, static_cast<uint16_t>(model -> sync_rx_stamp + (stale ? static_cast<int>(model -> sync_idle * 1000.0f) : 0))});
                     else updates.push_back({model, model -> get_sync_position(), model -> get_sync_rotation(), godot::Vector3(), model -> get_sync_scale(), now_stamp});
                     continue;
                 }
 
-                godot::Vector3 cur_pos = model -> get_sync_position();
-                godot::Vector3 cur_rot = model -> get_sync_rotation();
-                godot::Vector3 cur_scale = model -> get_sync_scale();
-                bool moved = model -> has_sync_moved(cur_pos, cur_rot, cur_scale);
+                godot::Vector3 current_position = model -> get_sync_position();
+                godot::Vector3 current_rotation = model -> get_sync_rotation();
+                godot::Vector3 current_scale = model -> get_sync_scale();
+                bool moved = model -> has_sync_moved(current_position, current_rotation, current_scale);
 
                 // One send on the sleep transition and one on wake, without waiting for the rate limit
                 bool was_sleeping = model -> sync_sleeping;
                 if (!moved) {
                     if (model -> sync_sleeping) {
-                        if (refresh) updates.push_back({model, cur_pos, cur_rot, godot::Vector3(), cur_scale, now_stamp});
+                        if (refresh) updates.push_back({model, current_position, current_rotation, godot::Vector3(), current_scale, now_stamp});
                         continue;
                     }
                     model -> sync_sleeping = true;
@@ -728,13 +728,13 @@ namespace Vital::Manager {
                 if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
 
                 // Velocity over the time actually elapsed since the last send
-                godot::Vector3 cur_vel = (cur_pos - model -> sync_last_pos) / model -> sync_accum;
+                godot::Vector3 current_velocity = (current_position - model -> sync_last_position) / model -> sync_accum;
                 model -> sync_accum      = 0.0f;
-                model -> sync_last_pos   = cur_pos;
-                model -> sync_last_rot   = cur_rot;
-                model -> sync_last_scale = cur_scale;
-                model -> sync_last_vel   = cur_vel;
-                updates.push_back({model, cur_pos, cur_rot, cur_vel, cur_scale, now_stamp});
+                model -> sync_last_position   = current_position;
+                model -> sync_last_rotation   = current_rotation;
+                model -> sync_last_scale = current_scale;
+                model -> sync_last_velocity   = current_velocity;
+                updates.push_back({model, current_position, current_rotation, current_velocity, current_scale, now_stamp});
             }
             if (updates.empty() || connected_peers.empty()) return;
 
@@ -745,7 +745,7 @@ namespace Vital::Manager {
             std::unordered_map<int, int> peer_index;
             for (int i = 0; i < (int)peers.size(); i++) peer_index[peers[i]] = i;
 
-            struct Observer { int peer; godot::Vector3 pos; int dimension, interior; };
+            struct Observer { int peer; godot::Vector3 position; int dimension, interior; };
             std::unordered_map<uint64_t, std::vector<Observer>> grid;
             std::vector<bool> located(peers.size(), false);
             auto cell_of = [&](float value) { return static_cast<int>(std::floor(value / cell)); };
@@ -761,9 +761,9 @@ namespace Vital::Manager {
                     if (owner == peer_index.end() || !model -> is_sync_active()) continue;
                     auto body = model -> get_sync_node();
                     if (!body) continue;
-                    const godot::Vector3 pos = body -> get_global_position();
+                    const godot::Vector3 position = body -> get_global_position();
                     const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
-                    grid[cell_key(dimension, interior, cell_of(pos.x), cell_of(pos.z))].push_back({owner -> second, pos, dimension, interior});
+                    grid[cell_key(dimension, interior, cell_of(position.x), cell_of(position.z))].push_back({owner -> second, position, dimension, interior});
                     located[owner -> second] = true;
                 }
             }
@@ -778,7 +778,7 @@ namespace Vital::Manager {
             entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
             for (size_t u = 0; u < updates.size(); u++) {
                 const Update& update = updates[u];
-                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model -> get_net_id(), update.stamp, update.pos, update.rot, update.vel, update.scale);
+                const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model -> get_net_id(), update.stamp, update.position, update.rotation, update.velocity, update.scale);
                 if (entry_size == 0) continue;
                 const uint8_t* bytes = entry.ptr();
                 const int owner = update.model -> get_sync_authority();
@@ -794,22 +794,22 @@ namespace Vital::Manager {
                 if (update.model -> sync_far_due) {
                     update.model -> sync_far_due = false;
                     update.model -> sync_far_age = 0;
-                    update.model -> sync_far_pos = update.model -> get_sync_position();
+                    update.model -> sync_far_position = update.model -> get_sync_position();
                     for (int i = 0; i < (int)peers.size(); i++) append(i);
                     continue;
                 }
 
                 auto body = update.model -> get_sync_node();
                 if (!body) continue;
-                const godot::Vector3 pos = body -> get_global_position();
+                const godot::Vector3 position = body -> get_global_position();
                 const int dimension = Engine::World::get_dimension(body), interior = Engine::World::get_interior(body);
-                const int cx = cell_of(pos.x), cz = cell_of(pos.z);
+                const int cx = cell_of(position.x), cz = cell_of(position.z);
                 for (int x = cx - 1; x <= cx + 1; x++) {
                     for (int z = cz - 1; z <= cz + 1; z++) {
                         auto found = grid.find(cell_key(dimension, interior, x, z));
                         if (found == grid.end()) continue;
                         for (const Observer& observer : found -> second) {
-                            if (observer.dimension == dimension && observer.interior == interior && observer.pos.distance_squared_to(pos) <= radius * radius) append(observer.peer);
+                            if (observer.dimension == dimension && observer.interior == interior && observer.position.distance_squared_to(position) <= radius * radius) append(observer.peer);
                         }
                     }
                 }
@@ -856,10 +856,10 @@ namespace Vital::Manager {
                 if (!model -> is_sync_active()) continue;
                 if (model -> get_sync_authority() != my_id) continue;
                 const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
-                godot::Vector3 cur_pos = model -> get_sync_position();
-                godot::Vector3 cur_rot = model -> get_sync_rotation();
-                godot::Vector3 cur_scale = model -> get_sync_scale();
-                bool moved = model -> has_sync_moved(cur_pos, cur_rot, cur_scale);
+                godot::Vector3 current_position = model -> get_sync_position();
+                godot::Vector3 current_rotation = model -> get_sync_rotation();
+                godot::Vector3 current_scale = model -> get_sync_scale();
+                bool moved = model -> has_sync_moved(current_position, current_rotation, current_scale);
                 bool was_sleeping = model -> sync_sleeping;
                 bool keepalive = false;
                 if (!moved) {
@@ -870,20 +870,20 @@ namespace Vital::Manager {
                     model -> sync_sleeping = true;
                 }
                 else model -> sync_sleeping = false;
-                godot::Vector3 cur_vel;
+                godot::Vector3 current_velocity;
                 if (!keepalive) {
                     bool woke_up = was_sleeping && !model -> sync_sleeping;
                     model -> sync_accum += step;
                     if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
-                    cur_vel = (cur_pos - model -> sync_last_pos) / model -> sync_accum;
+                    current_velocity = (current_position - model -> sync_last_position) / model -> sync_accum;
                 }
                 model -> sync_accum      = 0.0f;
-                model -> sync_last_pos   = cur_pos;
-                model -> sync_last_rot   = cur_rot;
-                model -> sync_last_scale = cur_scale;
-                model -> sync_last_vel   = cur_vel;
+                model -> sync_last_position   = current_position;
+                model -> sync_last_rotation   = current_rotation;
+                model -> sync_last_scale = current_scale;
+                model -> sync_last_velocity   = current_velocity;
                 sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
-                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
+                cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), current_position, current_rotation, current_velocity, current_scale);
                 if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + SYNC_PAYLOAD_LIMIT) flush();
             }
             flush();
@@ -1132,15 +1132,15 @@ namespace Vital::Manager {
                 }
             }
             if (found && entity -> get_sync_authority() != get_peer_id()) {
-                godot::Vector3 pos = std::get<0>(state);
-                godot::Vector3 rot = std::get<1>(state);
-                godot::Vector3 vel = std::get<2>(state);
+                godot::Vector3 position = std::get<0>(state);
+                godot::Vector3 rotation = std::get<1>(state);
+                godot::Vector3 velocity = std::get<2>(state);
                 godot::Vector3 scale = std::get<3>(state);
                 auto node = entity -> get_sync_node();
                 if (node && node -> is_inside_tree()) {
-                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(pos);
-                    else node -> set_global_position(pos);
-                    node -> set_rotation_degrees(rot);
+                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(position);
+                    else node -> set_global_position(position);
+                    node -> set_rotation_degrees(rotation);
                     node -> set_scale(scale);
                 }
             }
@@ -1189,14 +1189,14 @@ namespace Vital::Manager {
         //    NO authority check — the whole point of on_force_transform is to override
         //    the owning client's position regardless of who holds sync authority.
         {
-            godot::Vector3 pos, rot, scale = godot::Vector3(1,1,1);
+            godot::Vector3 position, rotation, scale = godot::Vector3(1,1,1);
             bool found = false;
             {
                 std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
                 auto it = pending_force_transform_syncs.find(nid);
                 if (it != pending_force_transform_syncs.end()) {
-                    pos = std::get<0>(it -> second);
-                    rot = std::get<1>(it -> second);
+                    position = std::get<0>(it -> second);
+                    rotation = std::get<1>(it -> second);
                     scale = std::get<2>(it -> second);
                     pending_force_transform_syncs.erase(it);
                     found = true;
@@ -1205,13 +1205,13 @@ namespace Vital::Manager {
             if (found) {
                 auto node = entity -> get_sync_node();
                 if (node && node -> is_inside_tree()) {
-                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(pos);
-                    else node -> set_global_position(pos);
-                    node -> set_rotation_degrees(rot);
+                    if (entity -> get_sync_parent_net_id() != 0) node -> set_position(position);
+                    else node -> set_global_position(position);
+                    node -> set_rotation_degrees(rotation);
                 }
-                entity -> sync_last_pos  = pos;
-                entity -> sync_last_rot  = rot;
-                entity -> sync_last_vel  = godot::Vector3();
+                entity -> sync_last_position  = position;
+                entity -> sync_last_rotation  = rotation;
+                entity -> sync_last_velocity  = godot::Vector3();
                 entity -> sync_sleeping  = false;
                 entity -> sync_accum     = 0.0f;
             }
@@ -1427,9 +1427,9 @@ namespace Vital::Manager {
         pending_shape_syncs[net_id] = { shape_type, params };
     }
 
-    void Network::defer_transform_sync(uint32_t net_id, const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& vel, const godot::Vector3& scale) {
+    void Network::defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
         std::lock_guard<std::mutex> lock(pending_transform_mutex);
-        pending_transform_syncs[net_id] = { pos, rot, vel, scale };
+        pending_transform_syncs[net_id] = { position, rotation, velocity, scale };
     }
 
     void Network::defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state) {
@@ -2009,13 +2009,13 @@ namespace Vital::Manager {
         // include every model in this dump using its real current transform.
         int cursor = 8;
         for (auto model : snapshot) {
-            godot::Vector3 pos = model -> get_sync_position();
-            godot::Vector3 rot = model -> get_sync_rotation();
+            godot::Vector3 position = model -> get_sync_position();
+            godot::Vector3 rotation = model -> get_sync_rotation();
             godot::Vector3 scale = model -> get_sync_scale();
             // Always zero velocity in state dump — continuous on_sync_entities corrects
             // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
-            godot::Vector3 vel;
-            int written = Engine::ISyncable::encode_entry(buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), pos, rot, vel, scale);
+            godot::Vector3 velocity;
+            int written = Engine::ISyncable::encode_entry(buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), position, rotation, velocity, scale);
             cursor += written;
         }
         buf.resize(cursor);
@@ -2172,9 +2172,9 @@ namespace Vital::Manager {
         while (offset < end) {
             uint32_t net_id = 0;
             uint16_t stamp = 0;
-            godot::Vector3 pos, rot, vel, scale;
+            godot::Vector3 position, rotation, velocity, scale;
 
-            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, pos, rot, vel, scale);
+            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, position, rotation, velocity, scale);
             if (consumed < 0) break;
             offset += consumed;
 
@@ -2183,11 +2183,11 @@ namespace Vital::Manager {
             const bool own = model && model -> get_sync_authority() == my_id;
             #if defined(VSDK_Client)
             // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
-            if (!model) defer_transform_sync(net_id, pos, rot, vel, scale);
+            if (!model) defer_transform_sync(net_id, position, rotation, velocity, scale);
             #endif
             if (!model || own) continue;
             model -> sync_rx_stamp = stamp;
-            model -> apply_sync(pos, rot, vel, scale);
+            model -> apply_sync(position, rotation, velocity, scale);
         }
     }
 
@@ -2213,8 +2213,8 @@ namespace Vital::Manager {
         while (offset < end) {
             uint32_t net_id = 0;
             uint16_t stamp = 0;
-            godot::Vector3 pos, rot, vel, scale;
-            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, pos, rot, vel, scale);
+            godot::Vector3 position, rotation, velocity, scale;
+            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, position, rotation, velocity, scale);
             if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
 
             auto it = sync_id_map.find(net_id);
@@ -2227,10 +2227,10 @@ namespace Vital::Manager {
 
             if (authorized) {
                 model -> sync_rx_stamp = stamp;
-                model -> apply_sync(pos, rot, vel, scale);
-                model -> sync_last_pos   = pos;
-                model -> sync_last_rot   = rot;
-                model -> sync_last_vel   = vel;
+                model -> apply_sync(position, rotation, velocity, scale);
+                model -> sync_last_position   = position;
+                model -> sync_last_rotation   = rotation;
+                model -> sync_last_velocity   = velocity;
                 model -> sync_last_scale = scale;
                 model -> sync_idle       = 0.0f;
                 model -> sync_dirty      = true;

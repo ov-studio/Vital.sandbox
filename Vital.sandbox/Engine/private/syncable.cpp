@@ -74,15 +74,15 @@ namespace Vital::Engine {
 
 namespace Vital::Engine {
     // Helpers //
-    bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
+    bool ISyncable::has_sync_moved(const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& scale) const {
         return (
-            (pos - sync_last_pos).length() > MOVE_EPSILON ||
-            (rot - sync_last_rot).length() > MOVE_EPSILON ||
+            (position - sync_last_position).length() > MOVE_EPSILON ||
+            (rotation - sync_last_rotation).length() > MOVE_EPSILON ||
             (scale - sync_last_scale).length() > MOVE_EPSILON
         );
     }
 
-    void ISyncable::sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel) {
+    void ISyncable::sync_push_snapshot(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity) {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const double arrival_gap = now - real_arrival_time;
         const double sent_gap = static_cast<int16_t>(static_cast<uint16_t>(sync_rx_stamp - sync_last_stamp)) / 1000.0;
@@ -124,15 +124,15 @@ namespace Vital::Engine {
         sync_last_stamp = sync_rx_stamp;
         real_arrival_time = now;
         Snapshot& slot = snap_buf[snap_head];
-        slot.pos = pos;
-        slot.rot = rot;
-        slot.vel = vel;
+        slot.position = position;
+        slot.rotation = rotation;
+        slot.velocity = velocity;
         slot.time = time;
         snap_head = (snap_head + 1) % SNAPSHOT_COUNT;
         if (snap_count < SNAPSHOT_COUNT) snap_count++;
     }
 
-    void ISyncable::interp_process(double delta, godot::Vector3& out_pos, godot::Vector3& out_rot) {
+    void ISyncable::interp_process(double delta, godot::Vector3& out_position, godot::Vector3& out_rotation) {
         if (!interp_ready || snap_count == 0) return;
 
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -153,36 +153,36 @@ namespace Vital::Engine {
         }
         if (!before && !after) return;
         if (!before) {
-            out_pos = after -> pos;
-            out_rot = after -> rot;
+            out_position = after -> position;
+            out_rotation = after -> rotation;
             return;
         }
         if (!after) {
-            if (before -> vel.length() > VEL_THRESHOLD) {
+            if (before -> velocity.length() > VEL_THRESHOLD) {
                 const float extra = std::min(static_cast<float>(render_time - before -> time), std::max(3.0f * interp_step, 0.1f));
-                out_pos = before -> pos + before -> vel * extra;
+                out_position = before -> position + before -> velocity * extra;
             }
-            else out_pos = before -> pos;
-            out_rot = before -> rot;
+            else out_position = before -> position;
+            out_rotation = before -> rotation;
             return;
         }
 
         double from = before -> time;
-        if (before -> vel.length() <= VEL_THRESHOLD && after -> time - from > 3.0 * interp_step) from = after -> time - interp_step;
+        if (before -> velocity.length() <= VEL_THRESHOLD && after -> time - from > 3.0 * interp_step) from = after -> time - interp_step;
         const double span = after -> time - from;
         const float t = span > 0.0 ? std::clamp(static_cast<float>((render_time - from) / span), 0.0f, 1.0f) : 1.0f;
-        if (before -> pos.distance_to(after -> pos) > sync_config.snap_threshold) {
-            out_pos = after -> pos;
-            out_rot = after -> rot;
+        if (before -> position.distance_to(after -> position) > sync_config.snap_threshold) {
+            out_position = after -> position;
+            out_rotation = after -> rotation;
         }
         else {
-            out_pos = before -> pos.lerp(after -> pos, t);
+            out_position = before -> position.lerp(after -> position, t);
             static constexpr float DEG2RAD = 3.14159265358979323846f / 180.0f;
             static constexpr float RAD2DEG = 180.0f / 3.14159265358979323846f;
-            godot::Quaternion q_before = godot::Basis::from_euler(before -> rot * DEG2RAD).get_quaternion();
-            godot::Quaternion q_after = godot::Basis::from_euler(after -> rot * DEG2RAD).get_quaternion();
+            godot::Quaternion q_before = godot::Basis::from_euler(before -> rotation * DEG2RAD).get_quaternion();
+            godot::Quaternion q_after = godot::Basis::from_euler(after -> rotation * DEG2RAD).get_quaternion();
             godot::Quaternion q_interp = q_before.slerp(q_after, t);
-            out_rot = godot::Basis(q_interp).get_euler() * RAD2DEG;
+            out_rotation = godot::Basis(q_interp).get_euler() * RAD2DEG;
         }
     }
 
@@ -207,9 +207,9 @@ namespace Vital::Engine {
         Engine::World::set_dimension(self_node, captured_dimension);
         Engine::World::set_interior(self_node, captured_interior);
         sync_parent_net_id = parent_net_id;
-        sync_last_pos = get_sync_position();
-        sync_last_rot = get_sync_rotation();
-        sync_last_vel = godot::Vector3();
+        sync_last_position = get_sync_position();
+        sync_last_rotation = get_sync_rotation();
+        sync_last_velocity = godot::Vector3();
         sync_sleeping = false;
 
         uint32_t captured_net_id = net_id;
@@ -251,11 +251,11 @@ namespace Vital::Engine {
         auto node = get_sync_node();
         if (!node) return;
         
-        godot::Vector3 out_pos, out_rot;
-        interp_process(delta, out_pos, out_rot);
-        if (sync_parent_net_id != 0) node -> set_position(out_pos);
-        else node -> set_global_position(out_pos);
-        node -> set_rotation_degrees(out_rot);
+        godot::Vector3 out_position, out_rotation;
+        interp_process(delta, out_position, out_rotation);
+        if (sync_parent_net_id != 0) node -> set_position(out_position);
+        else node -> set_global_position(out_position);
+        node -> set_rotation_degrees(out_rotation);
     }
 
     void ISyncable::sync_dimension(int dimension) {
@@ -268,31 +268,31 @@ namespace Vital::Engine {
 
     #if !defined(VSDK_Client)
     void ISyncable::sync_force_transform() {
-        godot::Vector3 cur_pos = get_sync_position();
-        godot::Vector3 cur_rot = get_sync_rotation();
-        godot::Vector3 cur_scale = get_sync_scale();
+        godot::Vector3 current_position = get_sync_position();
+        godot::Vector3 current_rotation = get_sync_rotation();
+        godot::Vector3 current_scale = get_sync_scale();
         if (net_id == 0) {
-            sync_force_pending = ForceTransform{ cur_pos, cur_rot, cur_scale };
+            sync_force_pending = ForceTransform{ current_position, current_rotation, current_scale };
             return;
         }
 
-        godot::Vector3 cur_vel = godot::Vector3();
+        godot::Vector3 current_velocity = godot::Vector3();
         godot::PackedByteArray buf;
-        sync_last_pos = cur_pos;
-        sync_last_rot = cur_rot;
-        sync_last_vel = cur_vel;
-        sync_last_scale = cur_scale;
+        sync_last_position = current_position;
+        sync_last_rotation = current_rotation;
+        sync_last_velocity = current_velocity;
+        sync_last_scale = current_scale;
         sync_sleeping = false;
         sync_accum = 0.0f;
         buf.resize(8 + SYNC_PACKET_MAX);
-        int written = encode_entry(buf, 8, net_id, clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
+        int written = encode_entry(buf, 8, net_id, clock_stamp(), current_position, current_rotation, current_velocity, current_scale);
         if (written <= 0) return;
 
         buf.resize(8 + written);
         Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
         Internal::write_u32(buf, 4, (uint32_t)written);
         Manager::Network::get_singleton() -> broadcast_sync(buf);
-        if (sync_authority > 1) Manager::Network::rpc(true, "on_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
+        if (sync_authority > 1) Manager::Network::rpc(true, "on_force_transform", (int)net_id, current_position, current_rotation, current_scale);
     }
 
     void ISyncable::flush_force_transform() {
@@ -302,7 +302,7 @@ namespace Vital::Engine {
             return;
         }
 
-        Manager::Network::rpc(false, "on_force_transform", (int)net_id, sync_force_pending -> pos, sync_force_pending -> rot, sync_force_pending -> scale);
+        Manager::Network::rpc(false, "on_force_transform", (int)net_id, sync_force_pending -> position, sync_force_pending -> rotation, sync_force_pending -> scale);
         sync_force_pending.reset();
     }
     #endif
@@ -365,12 +365,12 @@ namespace Vital::Engine {
         return static_cast<uint16_t>(godot::Engine::get_singleton() -> get_physics_frames() * 1000 / godot::Engine::get_singleton() -> get_physics_ticks_per_second());
     }
 
-    int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
-        if (!pos.is_finite() || !rot.is_finite() || !vel.is_finite() || !scale.is_finite()) return 0;
+    int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
+        if (!position.is_finite() || !rotation.is_finite() || !velocity.is_finite() || !scale.is_finite()) return 0;
         uint16_t mask = Internal::MASK_TRANSFORM;
-        if (std::abs(vel.x) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VX;
-        if (std::abs(vel.y) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VY;
-        if (std::abs(vel.z) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VZ;
+        if (std::abs(velocity.x) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VX;
+        if (std::abs(velocity.y) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VY;
+        if (std::abs(velocity.z) > SYNC_VEL_EPSILON) mask |= Internal::MASK_VZ;
         if (std::abs(scale.x - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SX;
         if (std::abs(scale.y - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SY;
         if (std::abs(scale.z - 1.0f) > SYNC_SCALE_EPSILON) mask |= Internal::MASK_SZ;
@@ -379,7 +379,7 @@ namespace Vital::Engine {
         Internal::write_u16(buffer, offset + 4, mask);
         Internal::write_u16(buffer, offset + 6, stamp);
         int cursor = offset + 8;
-        const float values[] = { pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, vel.x, vel.y, vel.z, scale.x, scale.y, scale.z };
+        const float values[] = { position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, velocity.x, velocity.y, velocity.z, scale.x, scale.y, scale.z };
         for (int i = 0; i < 12; i++) {
             if (!(mask & (1 << i))) continue;
             Internal::write_f32(buffer, cursor, values[i]);
@@ -388,7 +388,7 @@ namespace Vital::Engine {
         return cursor - offset;
     }
 
-    int ISyncable::decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale) {
+    int ISyncable::decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_velocity, godot::Vector3& out_scale) {
         if (offset + 8 > buf_size) return -1;
         out_id = Internal::read_u32(buffer, offset);
         const uint16_t mask = Internal::read_u16(buffer, offset + 4);
@@ -404,9 +404,9 @@ namespace Vital::Engine {
             if (!std::isfinite(values[i])) return -1;
             cursor += 4;
         }
-        out_pos = godot::Vector3(values[0], values[1], values[2]);
-        out_rot = godot::Vector3(values[3], values[4], values[5]);
-        out_vel = godot::Vector3(values[6], values[7], values[8]);
+        out_position = godot::Vector3(values[0], values[1], values[2]);
+        out_rotation = godot::Vector3(values[3], values[4], values[5]);
+        out_velocity = godot::Vector3(values[6], values[7], values[8]);
         out_scale = godot::Vector3(values[9], values[10], values[11]);
         return cursor - offset;
     }

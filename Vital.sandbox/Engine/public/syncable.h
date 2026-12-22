@@ -41,10 +41,10 @@ namespace Vital::Engine {
         
         public:
             // Constants //
-            static constexpr int   SYNC_PACKET_MAX      = 56;     // largest entry (pos+rot+vel+scale)
+            static constexpr int   SYNC_PACKET_MAX      = 56;     // largest entry (position+rotation+velocity+scale)
             static constexpr float SYNC_VEL_EPSILON     = 0.01f;  // velocity this close to 0 is left out of an entry
             static constexpr float SYNC_SCALE_EPSILON   = 0.001f; // scale this close to 1 is left out of an entry
-            static constexpr float MOVE_EPSILON         = 0.001f; // has_sync_moved() cutoff — pos(m)/rot(deg)/scale delta magnitude below which a transform counts as unchanged
+            static constexpr float MOVE_EPSILON         = 0.001f; // has_sync_moved() cutoff — position(m)/rotation(deg)/scale delta magnitude below which a transform counts as unchanged
             static constexpr int   SYNC_RATE            = 60;     // default sync rate in Hz
             static constexpr int   SNAPSHOT_COUNT       = 32;     // ~530ms of history at 60Hz — headroom above BUFFER_DELAY_MAX so a big adaptive buffer still has real snapshots behind it.
             static constexpr float BUFFER_DELAY         = 0.100f; // seed — ~6 packets at 60Hz; starts wide enough for high-latency links before adaptation kicks in
@@ -69,16 +69,16 @@ namespace Vital::Engine {
             };
             
             struct Snapshot {
-                godot::Vector3 pos;
-                godot::Vector3 rot;
-                godot::Vector3 vel;
+                godot::Vector3 position;
+                godot::Vector3 rotation;
+                godot::Vector3 velocity;
                 double time = -1.0;
             };
 
             #if !defined(VSDK_Client)
             struct ForceTransform {
-                godot::Vector3 pos;
-                godot::Vector3 rot;
+                godot::Vector3 position;
+                godot::Vector3 rotation;
                 godot::Vector3 scale = godot::Vector3(1, 1, 1);
             };
             #endif
@@ -125,9 +125,9 @@ namespace Vital::Engine {
             // Send //
             bool sync_sleeping = false;
             float sync_accum = 0.0f;
-            godot::Vector3 sync_last_pos;
-            godot::Vector3 sync_last_rot;
-            godot::Vector3 sync_last_vel;
+            godot::Vector3 sync_last_position;
+            godot::Vector3 sync_last_rotation;
+            godot::Vector3 sync_last_velocity;
             godot::Vector3 sync_last_scale = godot::Vector3(1, 1, 1);
             #if !defined(VSDK_Client)
             std::optional<ForceTransform> sync_force_pending;
@@ -141,7 +141,7 @@ namespace Vital::Engine {
             bool sync_received = false;
             bool sync_far_due = false;
             int sync_far_age = 0;
-            godot::Vector3 sync_far_pos;
+            godot::Vector3 sync_far_position;
 
 
             // Interpolation //
@@ -169,16 +169,16 @@ namespace Vital::Engine {
 
 
             // Helpers //
-            bool has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const;
-            void sync_push_snapshot(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel);
-            void interp_process(double delta, godot::Vector3& out_pos, godot::Vector3& out_rot);
+            bool has_sync_moved(const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& scale) const;
+            void sync_push_snapshot(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity);
+            void interp_process(double delta, godot::Vector3& out_position, godot::Vector3& out_rotation);
             #if !defined(VSDK_Client)
             void apply_parent(godot::Node* parent_node);
             #endif
         public:
             // Managers //
             virtual void destroy_sync() = 0;
-            virtual void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) = 0;
+            virtual void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) = 0;
             virtual void reset_sync_state();
             virtual void sync_process(double delta);
             void sync_dimension(int dimension);
@@ -221,8 +221,8 @@ namespace Vital::Engine {
             // Misc //
             static uint16_t clock_stamp();
             static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
-            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale);
-            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_vel, godot::Vector3& out_scale);
+            static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale);
+            static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_velocity, godot::Vector3& out_scale);
     };
 
     // Net id of the replicated entity `node` is parented under, 0 if it has none (local, unparented or the parent isn't syncable).

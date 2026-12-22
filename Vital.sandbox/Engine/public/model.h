@@ -249,7 +249,7 @@ namespace Vital::Engine {
             // get_sync_position()/get_sync_rotation()/get_sync_scale(): no
             // override needed — ISyncable's shared defaults (see
             // syncable.cpp) already handle this via get_sync_node() below.
-            void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) override;
+            void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override;
             // sync_process(): no override needed — uses ISyncable's
             // shared default (see syncable.cpp), driven by is_sync_active()
             // and get_sync_node() below.

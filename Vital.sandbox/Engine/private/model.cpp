@@ -446,8 +446,8 @@ namespace Vital::Engine {
         find_node(this, skeleton);
         find_node(this, anim_player);
         sync_authority = pending_authority;
-        sync_last_pos = get_global_position();
-        sync_last_rot = get_rotation_degrees();
+        sync_last_position = get_global_position();
+        sync_last_rotation = get_rotation_degrees();
         sync_sleeping = false;
         sync_accum = 0.0f;
         reset_sync_state();
@@ -482,16 +482,16 @@ namespace Vital::Engine {
         return const_cast<Model*>(this) -> is_inside_tree() && !placeholder;
     }
 
-    void Model::apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
+    void Model::apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
 
         if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
 
-        sync_push_snapshot(pos, rot, vel);
+        sync_push_snapshot(position, rotation, velocity);
         set_scale(scale);
-        sync_last_pos = pos;
-        sync_last_rot = rot;
-        sync_last_vel = vel;
+        sync_last_position = position;
+        sync_last_rotation = rotation;
+        sync_last_velocity = velocity;
         sync_last_scale = scale;
         sync_sleeping = false;
     }
@@ -710,8 +710,8 @@ namespace Vital::Engine {
         if (wireframe_all) set_component_wireframe("*", true);
 
         sync_authority = authority_peer;
-        sync_last_pos  = get_global_position();
-        sync_last_rot  = get_rotation_degrees();
+        sync_last_position  = get_global_position();
+        sync_last_rotation  = get_rotation_degrees();
         if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
         Engine::World::set_node_visible(this, true);
         Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));

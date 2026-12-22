@@ -306,19 +306,19 @@ namespace Vital::Engine {
         if (child_node -> is_inside_tree() && child_node -> get_parent() != target) child_node -> reparent(target, false);
         Engine::World::apply(child_node);
         child_sync -> set_sync_parent_net_id(parent_net_id);
-        child_sync -> sync_last_pos  = child_sync -> get_sync_position();
-        child_sync -> sync_last_rot  = child_sync -> get_sync_rotation();
-        child_sync -> sync_last_vel  = godot::Vector3();
+        child_sync -> sync_last_position  = child_sync -> get_sync_position();
+        child_sync -> sync_last_rotation  = child_sync -> get_sync_rotation();
+        child_sync -> sync_last_velocity  = godot::Vector3();
         child_sync -> reset_sync_state();
         {
-            godot::Vector3 fpos, frot;
-            godot::Vector3 fscale = godot::Vector3(1, 1, 1);
-            if (Manager::Network::get_singleton() -> take_pending_force_transform(net_id, fpos, frot, fscale)) {
-                child_node -> set_position(fpos);
-                child_node -> set_rotation_degrees(frot);
-                child_node -> set_scale(fscale);
-                child_sync -> sync_last_pos = fpos;
-                child_sync -> sync_last_rot = frot;
+            godot::Vector3 force_position, force_rotation;
+            godot::Vector3 force_scale = godot::Vector3(1, 1, 1);
+            if (Manager::Network::get_singleton() -> take_pending_force_transform(net_id, force_position, force_rotation, force_scale)) {
+                child_node -> set_position(force_position);
+                child_node -> set_rotation_degrees(force_rotation);
+                child_node -> set_scale(force_scale);
+                child_sync -> sync_last_position = force_position;
+                child_sync -> sync_last_rotation = force_rotation;
                 child_sync -> sync_sleeping = false;
                 child_sync -> sync_accum = 0.0f;
             }
@@ -388,7 +388,7 @@ namespace Vital::Engine {
     }
     #endif
 
-    void Network::on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot) {
+    void Network::on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 initial_position, godot::Vector3 initial_rotation) {
         #if defined(VSDK_Client)
             switch (static_cast<Engine::ISyncable::Type>(type_id)) {
                 case Engine::ISyncable::Type::Model: {
@@ -413,8 +413,8 @@ namespace Vital::Engine {
                     Engine::Core::get_singleton() -> add_child(object);
                     Manager::Network::get_singleton() -> register_syncable(object);
                     if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
-                        object -> set_global_position(init_pos);
-                        object -> set_rotation_degrees(init_rot);
+                        object -> set_global_position(initial_position);
+                        object -> set_rotation_degrees(initial_rotation);
                     }
                     Manager::Network::get_singleton() -> replay_pending_syncs(object);
                     Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
@@ -464,8 +464,8 @@ namespace Vital::Engine {
                         if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
                             auto node = entity -> get_sync_node();
                             if (node) {
-                                node -> set_global_position(init_pos);
-                                node -> set_rotation_degrees(init_rot);
+                                node -> set_global_position(initial_position);
+                                node -> set_rotation_degrees(initial_rotation);
                             }
                         }
                         Manager::Network::get_singleton() -> replay_pending_syncs(entity);
@@ -508,32 +508,32 @@ namespace Vital::Engine {
         #endif
     }
 
-    void Network::on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale) {
+    void Network::on_force_transform(int net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale) {
         #if defined(VSDK_Client)
             Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
             if (!entity) {
-                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, position, rotation, scale);
                 return;
             }
             if (entity -> get_sync_parent_net_id() == 0 && Manager::Network::get_singleton() -> has_pending_reparent((uint32_t)net_id)) {
-                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, position, rotation, scale);
                 return;
             }
 
             auto node = entity -> get_sync_node();
             if (!node) return;
             if (entity -> get_sync_parent_net_id() != 0) {
-                node -> set_position(pos);
-                node -> set_rotation_degrees(rot);
+                node -> set_position(position);
+                node -> set_rotation_degrees(rotation);
             }
             else {
-                node -> set_global_position(pos);
-                node -> set_rotation_degrees(rot);
+                node -> set_global_position(position);
+                node -> set_rotation_degrees(rotation);
             }
             node -> set_scale(scale);
-            entity -> sync_last_pos = pos;
-            entity -> sync_last_rot = rot;
-            entity -> sync_last_vel = godot::Vector3();
+            entity -> sync_last_position = position;
+            entity -> sync_last_rotation = rotation;
+            entity -> sync_last_velocity = godot::Vector3();
             entity -> sync_sleeping = false;
             entity -> sync_accum = 0.0f;
         #endif

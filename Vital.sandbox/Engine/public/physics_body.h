@@ -62,15 +62,15 @@ namespace Vital::Engine {
                 return const_cast<Physics_Body*>(this) -> Base::is_inside_tree() && net_id != 0;
             }
 
-            void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) override {
+            void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override {
                 if (!Base::is_inside_tree()) return;
                 if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
 
-                sync_push_snapshot(pos, rot, vel);
+                sync_push_snapshot(position, rotation, velocity);
                 Base::set_scale(scale);
-                sync_last_pos = pos;
-                sync_last_rot = rot;
-                sync_last_vel = vel;
+                sync_last_position = position;
+                sync_last_rotation = rotation;
+                sync_last_velocity = velocity;
                 sync_last_scale = scale;
                 sync_sleeping = false;
             }

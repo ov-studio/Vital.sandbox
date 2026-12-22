@@ -74,11 +74,11 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_peer_disconnected", "id"), &Network::on_peer_disconnected);
                 #endif
 
-                godot::ClassDB::bind_method(godot::D_METHOD("on_spawn_entity", "net_id", "type_id", "name", "authority", "init_pos", "init_rot"), &Network::on_spawn_entity);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_spawn_entity", "net_id", "type_id", "name", "authority", "initial_position", "initial_rotation"), &Network::on_spawn_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_destroy_entity", "net_id"), &Network::on_destroy_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_set_authority", "net_id", "peer_id"), &Network::on_set_authority);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_reparent_entity", "net_id", "parent_net_id"), &Network::on_reparent_entity);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_force_transform", "net_id", "pos", "rot", "scale"), &Network::on_force_transform);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_force_transform", "net_id", "position", "rotation", "scale"), &Network::on_force_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_spawn_wheel", "net_id", "wheel_id", "position", "rotation"), &Network::on_spawn_wheel);
 
                 godot::ClassDB::bind_method(godot::D_METHOD("on_wake_sync"), &Network::on_wake_sync);
@@ -131,11 +131,11 @@ namespace Vital::Engine {
             void on_peer_disconnected(int id);
             #endif
 
-            void on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
+            void on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 initial_position, godot::Vector3 initial_rotation);
             void on_destroy_entity(int net_id);
             void on_set_authority(int net_id, int peer_id);
             void on_reparent_entity(int net_id, int parent_net_id);
-            void on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
+            void on_force_transform(int net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1));
             void on_spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
 
             void on_wake_sync();

@@ -208,7 +208,7 @@ namespace Vital::Manager {
             void cleanup_remote_bodies();
 
             // Clears sync_sleeping on every locally-authoritative syncable (without
-            // touching sync_last_pos/rot), forcing one real resend before it re-sleeps.
+            // touching sync_last_position/rotation), forcing one real resend before it re-sleeps.
             // Called for the server's own models and mirrored to clients via
             // "on_wake_sync" whenever a new peer joins, so late-joiners get a
             // correcting packet for every entity within one tick.
@@ -235,9 +235,9 @@ namespace Vital::Manager {
                 pending_reparent_syncs[child_net_id] = parent_net_id;
             }
 
-            void buffer_force_transform(uint32_t net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1)) {
+            void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1)) {
                 std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
-                pending_force_transform_syncs[net_id] = { pos, rot, scale };
+                pending_force_transform_syncs[net_id] = { position, rotation, scale };
             }
 
             // Buffers a shape sync for a net_id not yet registered; poll() applies
@@ -246,7 +246,7 @@ namespace Vital::Manager {
 
             // Buffers a transform sync for a net_id not yet registered; poll() applies
             // it via ISyncable::apply_sync() once it registers. See pending_transform_syncs.
-            void defer_transform_sync(uint32_t net_id, const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& vel, const godot::Vector3& scale = godot::Vector3(1,1,1));
+            void defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale = godot::Vector3(1,1,1));
 
             // Buffers a component_visible/component_render sync for a net_id not yet
             // registered; replay_pending_syncs() applies it via Engine::Model once the
@@ -328,12 +328,12 @@ namespace Vital::Manager {
             // Expose the Engine::Network node so Model can call rpc() on it.
             Engine::Network* get_node() const { return node; }
             #if defined(VSDK_Client)
-            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_pos, godot::Vector3& out_rot, godot::Vector3& out_scale) {
+            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale) {
                 std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
                 auto it = pending_force_transform_syncs.find(net_id);
                 if (it == pending_force_transform_syncs.end()) return false;
-                out_pos = std::get<0>(it -> second);
-                out_rot = std::get<1>(it -> second);
+                out_position = std::get<0>(it -> second);
+                out_rotation = std::get<1>(it -> second);
                 out_scale = std::get<2>(it -> second);
                 pending_force_transform_syncs.erase(it);
                 return true;
