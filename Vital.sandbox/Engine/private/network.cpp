@@ -355,8 +355,8 @@ namespace Vital::Engine {
 
     void Network::on_kick(godot::String reason) {
         #if defined(VSDK_Client)
-        if (Internal::rpc_sender() != 1) return;
-        Manager::Network::get_singleton() -> set_kicked(Tool::to_std_string(reason));
+            if (Internal::rpc_sender() != 1) return;
+            Manager::Network::get_singleton() -> set_kicked(Tool::to_std_string(reason));
         #endif
     }
 
@@ -493,71 +493,68 @@ namespace Vital::Engine {
 
     void Network::on_set_authority(int net_id, int peer_id) {
         #if defined(VSDK_Client)
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        if (!entity) return;
-        entity -> set_sync_authority(peer_id);
+            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            if (!entity) return;
+            entity -> set_sync_authority(peer_id);
         #endif
     }
 
     void Network::on_reparent_entity(int net_id, int parent_net_id) {
         #if defined(VSDK_Client)
-        Engine::ISyncable* child_sync  = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        Engine::ISyncable* parent_sync = (parent_net_id != 0) ? Manager::Network::get_singleton() -> find_syncable((uint32_t)parent_net_id) : nullptr;
-        bool child_ready = child_sync  != nullptr;
-        bool parent_ready = (parent_net_id == 0) || (parent_sync != nullptr);
-        if (child_ready && parent_ready) apply_reparent_entity((uint32_t)net_id, (uint32_t)parent_net_id);
-        else Manager::Network::get_singleton() -> buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
+            Engine::ISyncable* child_sync  = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            Engine::ISyncable* parent_sync = (parent_net_id != 0) ? Manager::Network::get_singleton() -> find_syncable((uint32_t)parent_net_id) : nullptr;
+            bool child_ready = child_sync  != nullptr;
+            bool parent_ready = (parent_net_id == 0) || (parent_sync != nullptr);
+            if (child_ready && parent_ready) apply_reparent_entity((uint32_t)net_id, (uint32_t)parent_net_id);
+            else Manager::Network::get_singleton() -> buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
         #endif
     }
 
     void Network::on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale) {
         #if defined(VSDK_Client)
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        if (!entity) {
-            Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
-            return;
-        }
-        if (entity -> get_sync_parent_net_id() == 0 && Manager::Network::get_singleton() -> has_pending_reparent((uint32_t)net_id)) {
-            Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
-            return;
-        }
-        auto node = entity -> get_sync_node();
-        if (!node) return;
+            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            if (!entity) {
+                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+                return;
+            }
+            if (entity -> get_sync_parent_net_id() == 0 && Manager::Network::get_singleton() -> has_pending_reparent((uint32_t)net_id)) {
+                Manager::Network::get_singleton() -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
+                return;
+            }
 
-        if (entity -> get_sync_parent_net_id() != 0) {
-            node -> set_position(pos);
-            node -> set_rotation_degrees(rot);
-        }
-        else {
-            node -> set_global_position(pos);
-            node -> set_rotation_degrees(rot);
-        }
-        node -> set_scale(scale);
-        entity -> sync_last_pos = pos;
-        entity -> sync_last_rot = rot;
-        entity -> sync_last_vel = godot::Vector3();
-        entity -> sync_sleeping = false;
-        entity -> sync_accum = 0.0f;
+            auto node = entity -> get_sync_node();
+            if (!node) return;
+            if (entity -> get_sync_parent_net_id() != 0) {
+                node -> set_position(pos);
+                node -> set_rotation_degrees(rot);
+            }
+            else {
+                node -> set_global_position(pos);
+                node -> set_rotation_degrees(rot);
+            }
+            node -> set_scale(scale);
+            entity -> sync_last_pos = pos;
+            entity -> sync_last_rot = rot;
+            entity -> sync_last_vel = godot::Vector3();
+            entity -> sync_sleeping = false;
+            entity -> sync_accum = 0.0f;
         #endif
     }
 
-    // on_spawn_wheel: client creates a VehicleWheel3D child on the matching vehicle body.
-    // position/rotation are the wheel's local offset from the body center.
     void Network::on_spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation) {
         #if defined(VSDK_Client)
-        auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
-        if (!vehicle) return;
-        if (Internal::find_wheel(vehicle, wheel_id)) return;
+            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
+            if (!vehicle) return;
+            if (Internal::find_wheel(vehicle, wheel_id)) return;
 
-        auto wheel = memnew(Engine::Vehicle_Wheel);
-        wheel -> set_wheel_id(wheel_id);
-        wheel -> set_position(position);
-        wheel -> set_rotation(rotation);
-        vehicle -> add_child(wheel);
-        Tool::Event::emit("entity:spawn", Tool::Stack({wheel, true}));
+            auto wheel = memnew(Engine::Vehicle_Wheel);
+            wheel -> set_wheel_id(wheel_id);
+            wheel -> set_position(position);
+            wheel -> set_rotation(rotation);
+            vehicle -> add_child(wheel);
+            Tool::Event::emit("entity:spawn", Tool::Stack({wheel, true}));
         #endif
     }
-
 
     void Network::on_wake_sync() {
         Manager::Network::get_singleton() -> wake_all_syncables();
@@ -565,14 +562,14 @@ namespace Vital::Engine {
 
     void Network::on_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold) {
         #if defined(VSDK_Client)
-        Manager::Network::get_singleton() -> apply_sync_config(rate, buffer_delay_max, jitter_margin, snap_threshold);
+            Manager::Network::get_singleton() -> apply_sync_config(rate, buffer_delay_max, jitter_margin, snap_threshold);
         #endif
     }
 
     void Network::on_sync_fps_limit(int limit) {
         #if defined(VSDK_Client)
-        if (Internal::rpc_sender() != 1) return;
-        Manager::Network::get_singleton() -> apply_server_fps_limit(limit);
+            if (Internal::rpc_sender() != 1) return;
+            Manager::Network::get_singleton() -> apply_server_fps_limit(limit);
         #endif
     }
 
@@ -586,8 +583,8 @@ namespace Vital::Engine {
 
     void Network::on_sync_client(godot::PackedByteArray data) {
         #if !defined(VSDK_Client)
-        int sender = Internal::rpc_sender();
-        Manager::Network::get_singleton() -> dispatch_client_sync(data, sender);
+            int sender = Internal::rpc_sender();
+            Manager::Network::get_singleton() -> dispatch_client_sync(data, sender);
         #endif
     }
 
@@ -601,58 +598,59 @@ namespace Vital::Engine {
 
     void Network::on_sync_shape(int net_id, godot::String shape_type, godot::Array params) {
         #if defined(VSDK_Client)
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        if (!entity) {
-            Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
-            return;
-        }
-        apply_shape((uint32_t)net_id, shape_type, params);
+            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            if (!entity) {
+                Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
+                return;
+            }
+            
+            apply_shape((uint32_t)net_id, shape_type, params);
         #endif
     }
 
     void Network::on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value) {
         #if defined(VSDK_Client)
-        auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
-        if (!vehicle) return;
-        auto wheel = Internal::find_wheel(vehicle, wheel_id);
-        if (!wheel) return;
+            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
+            if (!vehicle) return;
+            auto wheel = Internal::find_wheel(vehicle, wheel_id);
+            if (!wheel) return;
 
-        std::string k = Tool::to_std_string(key);
-        if      (k == "radius")                   wheel -> set_radius((float)value);
-        else if (k == "suspension_rest_length")   wheel -> set_suspension_rest_length((float)value);
-        else if (k == "suspension_travel")        wheel -> set_suspension_travel((float)value);
-        else if (k == "suspension_stiffness")     wheel -> set_suspension_stiffness((float)value);
-        else if (k == "suspension_max_force")     wheel -> set_suspension_max_force((float)value);
-        else if (k == "damping_compression")      wheel -> set_damping_compression((float)value);
-        else if (k == "damping_relaxation")       wheel -> set_damping_relaxation((float)value);
-        else if (k == "use_as_traction")          wheel -> set_use_as_traction((bool)value);
-        else if (k == "use_as_steering")          wheel -> set_use_as_steering((bool)value);
-        else if (k == "friction_slip")            wheel -> set_friction_slip((float)value);
-        else if (k == "roll_influence")           wheel -> set_roll_influence((float)value);
-        else godot::UtilityFunctions::push_warning("on_sync_wheel_config: unknown key: ", key);
+            std::string k = Tool::to_std_string(key);
+            if      (k == "radius")                   wheel -> set_radius((float)value);
+            else if (k == "suspension_rest_length")   wheel -> set_suspension_rest_length((float)value);
+            else if (k == "suspension_travel")        wheel -> set_suspension_travel((float)value);
+            else if (k == "suspension_stiffness")     wheel -> set_suspension_stiffness((float)value);
+            else if (k == "suspension_max_force")     wheel -> set_suspension_max_force((float)value);
+            else if (k == "damping_compression")      wheel -> set_damping_compression((float)value);
+            else if (k == "damping_relaxation")       wheel -> set_damping_relaxation((float)value);
+            else if (k == "use_as_traction")          wheel -> set_use_as_traction((bool)value);
+            else if (k == "use_as_steering")          wheel -> set_use_as_steering((bool)value);
+            else if (k == "friction_slip")            wheel -> set_friction_slip((float)value);
+            else if (k == "roll_influence")           wheel -> set_roll_influence((float)value);
+            else godot::UtilityFunctions::push_warning("on_sync_wheel_config: unknown key: ", key);
         #endif
     }
 
     void Network::on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation) {
         #if defined(VSDK_Client)
-        auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
-        if (!vehicle) return;
-        auto wheel = Internal::find_wheel(vehicle, wheel_id);
-        if (!wheel) return;
-        wheel -> set_position(position);
-        wheel -> set_rotation(rotation);
-        wheel -> refresh();
+            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
+            if (!vehicle) return;
+            auto wheel = Internal::find_wheel(vehicle, wheel_id);
+            if (!wheel) return;
+            wheel -> set_position(position);
+            wheel -> set_rotation(rotation);
+            wheel -> refresh();
         #endif
     }
 
     void Network::on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
-        if (Internal::rpc_sender() != 1) return;
-        if (!entity) {
-            Manager::Network::get_singleton() -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
-            return;
-        }
+            if (Internal::rpc_sender() != 1) return;
+            if (!entity) {
+                Manager::Network::get_singleton() -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
+                return;
+            }
         #else
             if (!entity) return;
         #endif
