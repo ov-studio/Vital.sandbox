@@ -1081,6 +1081,7 @@ namespace Vital::Engine {
     void Network::_on_server_disconnected() { 
         if (on_server_disconnected) on_server_disconnected(); 
     }
+    
     #else
     void Network::_on_peer_connected(int id) { 
         if (on_peer_connected) on_peer_connected(id); 
