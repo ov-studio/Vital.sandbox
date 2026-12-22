@@ -94,7 +94,7 @@ namespace Vital::Engine {
         auto* nm = Manager::Network::get_singleton();
         Engine::ISyncable* body_entity = nm -> find_syncable(net_id);
         if (!body_entity) {
-            if (attempt >= 600) return;
+            if (attempt >= MESH_REF_MAX_ATTEMPTS) return;
             Engine::Core::get_singleton() -> enqueue([net_id, model_name, mode, entries, attempt]() {
                 Internal::apply_mesh_ref(net_id, model_name, mode, entries, attempt + 1);
             });
