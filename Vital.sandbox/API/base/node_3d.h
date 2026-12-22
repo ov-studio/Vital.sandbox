@@ -36,7 +36,7 @@ namespace Vital::Sandbox::API {
         static void maybe_force_broadcast(godot::Node3D* node) {
             #if !defined(VSDK_Client)
             if (auto sync = dynamic_cast<Vital::Engine::ISyncable*>(node)) {
-                if (sync -> get_sync_authority() > 1) sync -> force_transform_broadcast();
+                if (sync -> get_sync_authority() > 1) sync -> sync_force_transform();
             }
             #endif
         }
