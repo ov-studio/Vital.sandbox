@@ -92,12 +92,6 @@ namespace Vital::Engine {
 
             // Signals //
             void _receive(godot::Dictionary data);
-            void _sync_entities(godot::PackedByteArray data);
-            void _sync_state(godot::PackedByteArray data);
-            void _sync_client(godot::PackedByteArray data);
-            void _sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
-            void _sync_fps_limit(int limit);
-            void _wake_sync();
             void _kick(godot::String reason);
             void _spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
             void _destroy_entity(int net_id);
@@ -113,9 +107,8 @@ namespace Vital::Engine {
             void _sync_component_render(int net_id, godot::String component, bool state);
             void _sync_component_transform(int net_id, godot::String component, godot::Transform3D transform);
             void _sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value);
-            void _force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
-            void _sync_dimension(int net_id, int dimension);
-            void _sync_interior(int net_id, int interior);
+
+            // Connection //
             void _on_auth(int id, godot::PackedByteArray data);
             void _on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
