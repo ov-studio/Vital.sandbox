@@ -90,22 +90,17 @@ namespace Vital::Engine {
         }
 
         godot::Vector2i monitor_size() {
-            auto* ds = Engine::Core::get_display_server();
-            if (!ds) return godot::Vector2i(1920, 1080);
             godot::Vector2i best(0, 0);
-            const int count = ds -> get_screen_count();
+            const int count = Engine::Core::get_display_server() -> get_screen_count();
             for (int i = 0; i < count; i++) {
-                const godot::Vector2i s = ds -> screen_get_size(i);
+                const godot::Vector2i s = Engine::Core::get_display_server() -> screen_get_size(i);
                 if (s.x * s.y > best.x * best.y) best = s;
             }
-            if (best.x <= 0 || best.y <= 0) best = ds -> screen_get_size(ds -> window_get_current_screen());
+            if (best.x <= 0 || best.y <= 0) best = Engine::Core::get_display_server() -> screen_get_size(Engine::Core::get_display_server() -> window_get_current_screen());
             return best;
         }
 
         void apply_settings(const rapidjson::Value& settings) {
-            auto* ds = Engine::Core::get_display_server();
-            if (!ds) return;
-
             // Skip re-applying window chrome when only volume/draw-distance change (slider spam).
             static std::string last_resolution;
             static std::string last_window_mode;
@@ -143,23 +138,23 @@ namespace Vital::Engine {
                 if (h > mon.y) h = mon.y;
                 if (w <= 0 || h <= 0) { w = mon.x; h = mon.y; }
 
-                const int screen = ds -> window_get_current_screen();
-                const godot::Vector2i screen_size = ds -> screen_get_size(screen);
-                const godot::Vector2i screen_pos = ds -> screen_get_position(screen);
+                const int screen = Engine::Core::get_display_server() -> window_get_current_screen();
+                const godot::Vector2i screen_size = Engine::Core::get_display_server() -> screen_get_size(screen);
+                const godot::Vector2i screen_pos = Engine::Core::get_display_server() -> screen_get_position(screen);
                 const bool native = (w >= screen_size.x - 2 && h >= screen_size.y - 2);
                 
                 Engine::Core::get_singleton() -> set_window_frame(mode_str != "fullscreen" && !native);
-                if (mode_str == "fullscreen") ds -> window_set_mode(godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN);
+                if (mode_str == "fullscreen") Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN);
                 else if (native) {
                     // Borderless at monitor size: use non-exclusive fullscreen so the
                     // client fills the display cleanly (no HUD clip / taskbar fight).
-                    ds -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
-                    ds -> window_set_mode(godot::DisplayServer::WINDOW_MODE_FULLSCREEN);
+                    Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
+                    Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_FULLSCREEN);
                 }
                 else {
                     // Smaller bordered-less window: size + center on the current monitor.
                     const godot::Vector2i size(w, h);
-                    const godot::Vector2i current = ds -> window_get_size();
+                    const godot::Vector2i current = Engine::Core::get_display_server() -> window_get_size();
                     const godot::Vector2i pos(
                         screen_pos.x + (screen_size.x - size.x) / 2,
                         screen_pos.y + (screen_size.y - size.y) / 2
@@ -169,27 +164,26 @@ namespace Vital::Engine {
                     );
                     const bool shrinking = size.x < current.x || size.y < current.y;
 
-                    ds -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, false);
-                    ds -> window_set_mode(godot::DisplayServer::WINDOW_MODE_WINDOWED);
-                    ds -> window_set_size(size);
-                    ds -> window_set_position(pos);
+                    Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, false);
+                    Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_WINDOWED);
+                    Engine::Core::get_display_server() -> window_set_size(size);
+                    Engine::Core::get_display_server() -> window_set_position(pos);
 
-                    auto* core = Engine::Core::get_singleton();
-                    if (core && at_native && shrinking) {
-                        core -> enqueue([ds, size, pos]() {
-                            ds -> window_set_size(size);
-                            ds -> window_set_position(pos);
-                            ds -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
+                    if (at_native && shrinking) {
+                        Engine::Core::get_singleton() -> enqueue([size, pos]() {
+                            Engine::Core::get_display_server() -> window_set_size(size);
+                            Engine::Core::get_display_server() -> window_set_position(pos);
+                            Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
                         });
                     }
                     else {
-                        ds -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
+                        Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
                     }
                 }
             }
 
             if (settings.HasMember("vsync") && settings["vsync"].IsBool()) {
-                ds -> window_set_vsync_mode(
+                Engine::Core::get_display_server() -> window_set_vsync_mode(
                     settings["vsync"].GetBool()
                         ? godot::DisplayServer::VSYNC_ENABLED
                         : godot::DisplayServer::VSYNC_DISABLED
@@ -676,15 +670,14 @@ namespace Vital::Engine {
     // Pushes { action: "connection", state, ip, port }: state is "idle" | "connecting" | "connected".
     void MainMenu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
         if (!webview || !webview_ready.load()) return;
-        auto* nm = Manager::Network::get_singleton();
-        const char* state = nm -> is_connected() ? "connected" : (nm -> is_connecting() ? "connecting" : "idle");
+        const char* state = Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() ? "connecting" : "idle");
         rapidjson::Document doc;
         doc.SetObject();
         auto& a = doc.GetAllocator();
         doc.AddMember("action", "connection", a);
         doc.AddMember("state", rapidjson::Value(state, a), a);
-        doc.AddMember("ip", rapidjson::Value((ip.empty() ? nm -> get_server_ip() : ip).c_str(), a), a);
-        doc.AddMember("port", port > 0 ? port : nm -> get_server_port(), a);
+        doc.AddMember("ip", rapidjson::Value((ip.empty() ? Manager::Network::get_singleton() -> get_server_ip() : ip).c_str(), a), a);
+        doc.AddMember("port", port > 0 ? port : Manager::Network::get_singleton() -> get_server_port(), a);
         const std::string event_name = !event.empty() ? event : (failure.empty() ? std::string() : std::string("failed"));
         if (!event_name.empty()) doc.AddMember("event", rapidjson::Value(event_name.c_str(), a), a);
         if (!failure.empty()) doc.AddMember("reason", rapidjson::Value(failure.c_str(), a), a);
@@ -769,14 +762,13 @@ namespace Vital::Engine {
         if (action == "ready") ready();
         else if (action == "hide") hide();
         else if (action == "drag") {
-            auto* ds = Engine::Core::get_display_server();
-            const auto mode = ds -> window_get_mode();
+            const auto mode = Engine::Core::get_display_server() -> window_get_mode();
             // No move-drag in exclusive or borderless-native fullscreen.
             if (mode == godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN
                 || mode == godot::DisplayServer::WINDOW_MODE_FULLSCREEN) {
                 return;
             }
-            ds -> window_start_drag();
+            Engine::Core::get_display_server() -> window_start_drag();
         }
         else if (action == "minimize") Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_MINIMIZED);
         else if (action == "exit") Engine::Core::get_singleton() -> shutdown();
