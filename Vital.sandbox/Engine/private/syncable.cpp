@@ -213,7 +213,7 @@ namespace Vital::Engine {
         sync_last_vel = godot::Vector3();
         sync_sleeping = false;
 
-        uint32_t captured_net_id    = net_id;
+        uint32_t captured_net_id = net_id;
         uint32_t captured_parent_id = parent_net_id;
         godot::ObjectID captured_oid = godot::ObjectID(self_node -> get_instance_id());
         core -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension, captured_interior]() {
@@ -222,7 +222,7 @@ namespace Vital::Engine {
             Manager::Network::rpc(false, "_sync_interior", (int)captured_net_id, captured_interior);
             auto node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(captured_oid));
             if (!node) return;
-            
+
             auto syncable = dynamic_cast<ISyncable*>(node);
             if (!syncable || syncable -> get_net_id() != captured_net_id) return;
             if (syncable -> get_sync_authority() > 1) syncable -> force_transform_broadcast();
