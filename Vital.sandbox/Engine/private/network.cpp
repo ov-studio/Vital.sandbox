@@ -212,13 +212,10 @@ namespace Vital::Engine {
     void Network::apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!entity) return;
-
         auto node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
         if (!node) return;
 
         auto* col = Engine::Collision_Shape::find_or_create(node, true);
-
-        // assign_shape() also keeps the client's debug wireframe in sync.
         std::string type = Tool::to_std_string(shape_type);
         if (type == "box" && params.size() >= 3) {
             godot::Ref<godot::BoxShape3D> s; s.instantiate();
@@ -253,11 +250,8 @@ namespace Vital::Engine {
             col -> assign_shape(s);
         }
         else if (type == "mesh_children") {
-            // Remove earlier per-mesh shapes, under `col` or directly under the body.
             Engine::Collision_Shape::destroy_others(node, col);
 
-            // Parse entries. Layout per child:
-            //   [String type, float px, py, pz, float rx, ry, rz, int count, float x0, y0, z0, ...]
             int i = 0;
             while (i < params.size()) {
                 if (params[i].get_type() != godot::Variant::STRING) break;
@@ -274,7 +268,6 @@ namespace Vital::Engine {
                     verts[v] = godot::Vector3((float)params[i], (float)params[i+1], (float)params[i+2]);
                     i += 3;
                 }
-
                 godot::Ref<godot::Shape3D> shape;
                 if (entry_type == "concave") {
                     godot::Ref<godot::ConcavePolygonShape3D> s; s.instantiate();
@@ -287,15 +280,12 @@ namespace Vital::Engine {
                     s -> set_points(verts);
                     shape = s;
                 }
-
-                // Must be a direct child of the body (not of `col`), or it does not collide.
                 auto* child = Engine::Collision_Shape::create(node, true);
                 godot::Basis basis = godot::Basis::from_euler(godot::Vector3(godot::Math::deg_to_rad(rx), godot::Math::deg_to_rad(ry), godot::Math::deg_to_rad(rz)));
                 child -> assign_shape(shape, godot::Transform3D(basis, godot::Vector3(px, py, pz)));
             }
         }
         else if (type == "mesh_ref") {
-            // Layout: see Collision_Shape::Internal::pack_mesh_ref
             std::string model_name;
             auto mode = Engine::Collision_Shape::MeshRefMode::Single;
             std::vector<Engine::Collision_Shape::MeshEntry> entries;
@@ -305,8 +295,6 @@ namespace Vital::Engine {
         else godot::UtilityFunctions::push_warning("on_sync_shape: unknown type or bad params: ", shape_type);
     }
 
-    // Moves the node for net_id under parent_net_id (0 = back to Core).
-    // Does nothing if either entity is not registered yet: callers buffer that case.
     void Network::apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id) {
         auto nm  = Manager::Network::get_singleton();
         auto core = Engine::Core::get_singleton();
@@ -326,23 +314,13 @@ namespace Vital::Engine {
             target = parent_node;
         }
 
-        if (child_node -> is_inside_tree() && child_node -> get_parent() != target) {
-            // keep_global_transform=false: the node already holds its local transform.
-            child_node -> reparent(target, false);
-        }
-        Engine::World::apply(child_node); // parent change can alter the inherited world
-
-        // Switch to the new coordinate space. Re-seed only after the reparent, so the
-        // getters return values in that space.
+        if (child_node -> is_inside_tree() && child_node -> get_parent() != target) child_node -> reparent(target, false);
+        Engine::World::apply(child_node);
         child_sync -> set_sync_parent_net_id(parent_net_id);
         child_sync -> sync_last_pos  = child_sync -> get_sync_position();
         child_sync -> sync_last_rot  = child_sync -> get_sync_rotation();
         child_sync -> sync_last_vel  = godot::Vector3();
-
-        // Drop interpolation snapshots taken in the old coordinate space.
         child_sync -> reset_sync_state();
-
-        // Apply a force transform that arrived before this reparent.
         {
             godot::Vector3 fpos, frot;
             godot::Vector3 fscale = godot::Vector3(1,1,1);
