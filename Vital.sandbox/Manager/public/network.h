@@ -33,7 +33,7 @@ namespace Vital::Engine {
 namespace Vital::Manager {
     class Network : public godot::Node, public Tool::Base<Network> {
         friend class Tool::Base<Network>;
-        
+
         public:
             static constexpr const char* Name = "Network.manager";
             static constexpr uint32_t STATE_DUMP_MAGIC = 0x56535354u;
