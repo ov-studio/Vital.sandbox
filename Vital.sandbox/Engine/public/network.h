@@ -37,6 +37,12 @@ namespace Vital::Engine {
             // Internals //
             struct Internal {
                 public:
+                    // Constants //
+                    #if defined(VSDK_Client)
+                    static constexpr int MESH_REF_MAX_ATTEMPTS = 600;
+                    #endif
+
+
                     // Helpers //
                     static int rpc_sender();
                     static void sync_world(int net_id, int value, bool dimension);
