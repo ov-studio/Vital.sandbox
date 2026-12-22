@@ -99,8 +99,7 @@ namespace Vital::Sandbox::API {
         }
 
         static godot::PhysicsDirectSpaceState3D* get_space_state(int dimension = 0, int interior = 0) {
-            auto core = Vital::Engine::Core::get_singleton();
-            if (!core || !core -> get_viewport() || !core -> get_viewport() -> get_world_3d().is_valid()) return nullptr;
+            if (!Vital::Engine::Core::get_singleton() -> get_viewport() || !Vital::Engine::Core::get_singleton() -> get_viewport() -> get_world_3d().is_valid()) return nullptr;
             auto space = Vital::Engine::World::find_space(dimension, interior);
             if (!space.is_valid()) return nullptr;
             return godot::PhysicsServer3D::get_singleton() -> space_get_direct_state(space);
