@@ -54,9 +54,8 @@ namespace Vital::Sandbox::API {
             #else
             auto sync = resolve_syncable(node);
             if (!sync || !sync -> is_replicated()) return true;
-            auto net = Vital::Manager::Network::get_singleton();
             int authority = sync -> get_sync_authority();
-            return net && (authority > 1) && (net -> get_peer_id() == authority);
+            return (authority > 1) && (Vital::Manager::Network::get_singleton() -> get_peer_id() == authority);
             #endif
         }
 
