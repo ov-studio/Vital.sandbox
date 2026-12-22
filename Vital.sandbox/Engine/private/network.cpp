@@ -42,9 +42,7 @@ namespace Vital::Engine {
     }
 
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
-        auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
-        
+        auto nm = Manager::Network::get_singleton();        
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         auto set_world = [&](godot::Node* node) {
             if (dimension) Engine::World::set_dimension(node, value);
@@ -76,7 +74,7 @@ namespace Vital::Engine {
                 nm -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
                 return;
             }
-
+            
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
             if (!node) return;
             if (sender != 0 && Engine::World::is_attached(node)) {
@@ -118,6 +116,7 @@ namespace Vital::Engine {
                 const std::string key = fmt::format("{}|{}|{}", model_name, component, shape_type);
                 auto cached = Engine::Model::shape_cache.find(key);
                 if (cached != Engine::Model::shape_cache.end() && cached -> second.is_valid()) return cached -> second;
+
                 auto scene = Engine::Model::get_scene(model_name);
                 if (scene.is_null()) return {};
                 godot::Node* instance = scene -> instantiate();
@@ -543,8 +542,6 @@ namespace Vital::Engine {
     void Network::on_reparent_entity(int net_id, int parent_net_id) {
         #if defined(VSDK_Client)
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
-
         Engine::ISyncable* child_sync  = nm -> find_syncable((uint32_t)net_id);
         Engine::ISyncable* parent_sync = (parent_net_id != 0) ? nm -> find_syncable((uint32_t)parent_net_id) : nullptr;
         bool child_ready = child_sync  != nullptr;
@@ -559,7 +556,6 @@ namespace Vital::Engine {
     void Network::on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale) {
         #if defined(VSDK_Client)
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         if (!entity) {
             // Entity not registered yet — buffer and replay from replay_pending_syncs().
@@ -697,7 +693,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
         if (Internal::rpc_sender() != 1) return;
@@ -734,7 +729,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
         if (Internal::rpc_sender() != 1) return;
@@ -777,8 +771,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_component_visible(int net_id, godot::String component, bool state) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
-
         #if !defined(VSDK_Client)
             Manager::Network::rpc(false, "on_sync_component_visible", net_id, component, state);
         #else
@@ -796,8 +788,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_component_render(int net_id, godot::String component, bool state) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
-
         #if !defined(VSDK_Client)
             Manager::Network::rpc(false, "on_sync_component_render", net_id, component, state);
         #else
@@ -816,7 +806,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_component_transform(int net_id, godot::String component, godot::Transform3D transform) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
 
         #if defined(VSDK_Client)
@@ -849,7 +838,6 @@ namespace Vital::Engine {
 
     void Network::on_sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value) {
         auto nm = Manager::Network::get_singleton();
-        if (!nm) return;
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
 
         #if defined(VSDK_Client)
