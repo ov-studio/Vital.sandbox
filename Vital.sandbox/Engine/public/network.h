@@ -31,10 +31,9 @@ namespace Vital::Engine {
 
         private:
             static void _bind_methods() {
+                godot::ClassDB::bind_method(godot::D_METHOD("on_auth", "id", "data"), &Network::on_auth);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_receive", "data"), &Network::on_receive);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_kick", "reason"), &Network::on_kick);
-
-                godot::ClassDB::bind_method(godot::D_METHOD("on_auth", "id", "data"), &Network::on_auth);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_peer_authentication_failed", "id"), &Network::on_peer_authentication_failed);
                 #if defined(VSDK_Client)
                 godot::ClassDB::bind_method(godot::D_METHOD("on_authenticating", "id"), &Network::on_authenticating);
