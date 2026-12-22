@@ -89,13 +89,12 @@ namespace Vital::Engine {
 
     #if defined(VSDK_Client)
     std::string Console::Internal::fetch_status() {
-        auto nm = Manager::Network::get_singleton();
         std::ostringstream oss;
         auto append_field = [&](const std::string& label, const std::string& value) { oss << fmt::format("> {} — `{}`\n", label, value.empty() ? "—" : value); };
         oss << "Connection:\n";
-        append_field("Server", nm -> get_server_ip());
-        append_field("State",  nm -> is_connected() ? "connected" : (nm -> is_connecting() ? "connecting" : "disconnected"));
-        append_field("Peer ID", Tool::to_std_string(nm -> get_peer_id()));
+        append_field("Server", Manager::Network::get_singleton() -> get_server_ip());
+        append_field("State",  Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() ? "connecting" : "disconnected"));
+        append_field("Peer ID", Tool::to_std_string(Manager::Network::get_singleton() -> get_peer_id()));
         return oss.str();
     }
     #endif
@@ -133,21 +132,18 @@ namespace Vital::Engine {
 
     #if !defined(VSDK_Client)
     std::string Console::Internal::fetch_info() {
-        auto nm = Manager::Network::get_singleton();
-        auto rm = Manager::Resource::get_singleton();
-        const auto& server_config = nm -> get_server_config();
+        const auto& server_config = Manager::Network::get_singleton() -> get_server_config();
         std::ostringstream oss;
         auto append_ratio = [&](const std::string& label, auto current, auto max) { oss << fmt::format("> {} — `{}/{}`\n", label, current, max); };
         oss << server_config.fetch_info();
         oss << "• Stats:\n";
-        append_ratio("Players", nm -> get_peer_count(), server_config.get_max_peers());
-        append_ratio("Resources", rm -> get_resource_count(Manager::Resource::State::Running), rm -> get_resource_count(Manager::Resource::State::Loaded));
+        append_ratio("Players", Manager::Network::get_singleton() -> get_peer_count(), server_config.get_max_peers());
+        append_ratio("Resources", Manager::Resource::get_singleton() -> get_resource_count(Manager::Resource::State::Running), Manager::Resource::get_singleton() -> get_resource_count(Manager::Resource::State::Loaded));
         return oss.str();
     }
 
     std::string Console::Internal::fetch_players() {
-        auto nm = Manager::Network::get_singleton();
-        std::vector<int> peer_ids(nm -> get_connected_peers().begin(), nm -> get_connected_peers().end());
+        std::vector<int> peer_ids(Manager::Network::get_singleton() -> get_connected_peers().begin(), Manager::Network::get_singleton() -> get_connected_peers().end());
         std::sort(peer_ids.begin(), peer_ids.end());
         std::ostringstream oss;
         auto append_field = [&](const std::string& label, const std::string& value) { oss << fmt::format(">   {} — `{}`\n", label, value.empty() ? "—" : value); };
@@ -157,8 +153,8 @@ namespace Vital::Engine {
             return oss.str();
         }
         for (const int id : peer_ids) {
-            const double rtt  = nm -> get_peer_rtt(id);
-            const double loss = nm -> get_peer_packet_loss(id);
+            const double rtt  = Manager::Network::get_singleton() -> get_peer_rtt(id);
+            const double loss = Manager::Network::get_singleton() -> get_peer_packet_loss(id);
             oss << fmt::format("• Peer `{}`:\n", id);
             append_field("Ping", rtt >= 0.0 ? fmt::format("{:.0f}ms", rtt) : "—");
             append_field("Packet Loss", loss >= 0.0 ? fmt::format("{:.2f}%", loss * 100.0) : "—");
