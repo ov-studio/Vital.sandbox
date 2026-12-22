@@ -62,7 +62,7 @@ namespace Vital::Engine {
     World::Internal::Viewer World::Internal::get_viewer() {
         Viewer viewer;
         #if defined(VSDK_Client)
-        auto root = Vital::Engine::Core::get_scene_root();
+        auto root = Engine::Core::get_scene_root();
         auto camera = root ? root -> get_camera_3d() : nullptr;
         if (camera) {
             viewer.active = true;
@@ -83,7 +83,7 @@ namespace Vital::Engine {
     }
 
     godot::RID World::Internal::get_default_space() {
-        return Vital::Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
+        return Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
     }
 
     // Physics space of a world (dimension 0 + interior 0 = the default world space)
@@ -135,7 +135,7 @@ namespace Vital::Engine {
         auto visible = is_visible(dimension, interior, viewer);
         auto node_3d = godot::Object::cast_to<godot::Node3D>(node);
         if (node_3d && !godot::Object::cast_to<godot::Camera3D>(node)) {
-            auto scope = has_dimension(node) || has_interior(node) || node -> get_parent() == Vital::Engine::Core::get_singleton();
+            auto scope = has_dimension(node) || has_interior(node) || node -> get_parent() == Engine::Core::get_singleton();
             if (scope && !visible) {
                 if (!node_3d -> has_meta(META_FORCE_HIDDEN)) {
                     node_3d -> set_meta(META_USER_VISIBLE, node_3d -> is_visible());
@@ -209,8 +209,8 @@ namespace Vital::Engine {
             Internal::refreshed = true;
             Internal::last_viewer = viewer;
             dirty = false;
-            Internal::apply(Vital::Engine::Core::get_singleton(), viewer);
-            Internal::sync_children(Vital::Engine::Core::get_singleton(), viewer, false);
+            Internal::apply(Engine::Core::get_singleton(), viewer);
+            Internal::sync_children(Engine::Core::get_singleton(), viewer, false);
             return;
         }
         #else
@@ -218,14 +218,14 @@ namespace Vital::Engine {
         #endif
         if (!dirty) return;
         dirty = false;
-        Internal::sync_children(Vital::Engine::Core::get_singleton(), viewer);
+        Internal::sync_children(Engine::Core::get_singleton(), viewer);
     }
 
     void World::reset() {
         if (!Internal::spaces.empty()) {
-            auto viewport = Vital::Engine::Core::get_singleton() -> get_viewport();
+            auto viewport = Engine::Core::get_singleton() -> get_viewport();
             auto world = viewport ? viewport -> get_world_3d() : godot::Ref<godot::World3D>();
-            if (world.is_valid()) Internal::release(Vital::Engine::Core::get_singleton(), world -> get_space());
+            if (world.is_valid()) Internal::release(Engine::Core::get_singleton(), world -> get_space());
             for (auto& [key, space] : Internal::spaces) godot::PhysicsServer3D::get_singleton() -> free_rid(space);
         }
         Internal::spaces.clear();
@@ -254,7 +254,7 @@ namespace Vital::Engine {
     // dimension / interior; attached ones always follow their parent, so a child can never split from it.
     bool World::is_attached(godot::Node* node) {
         auto parent = node ? node -> get_parent() : nullptr;
-        return parent && parent != Vital::Engine::Core::get_singleton();
+        return parent && parent != Engine::Core::get_singleton();
     }
 
     // User-facing visible, aware of the force-hidden flag
