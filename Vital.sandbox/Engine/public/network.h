@@ -82,13 +82,10 @@ namespace Vital::Engine {
                 public:
                     // Helpers //
                     static int rpc_sender();
-                    static godot::Node3D* find_vehicle_node(uint32_t net_id);
-                    static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
-
-
-                    // Misc //
                     static void sync_world(int net_id, int value, bool dimension);
                     static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
+                    static godot::Node3D* find_vehicle_node(uint32_t net_id);
+                    static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
             };
 
 
