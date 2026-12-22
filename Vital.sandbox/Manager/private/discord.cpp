@@ -108,9 +108,8 @@ namespace Vital::Manager {
 
     // Managers //
     void Discord::init() {
-        auto kit = Manager::Kit::get_singleton();
         auto read = [&](const char* key) {
-            try { return kit -> get_json_value("config/discord", key).as<std::string>(); }
+            try { return Manager::Kit::get_singleton() -> get_json_value("config/discord", key).as<std::string>(); }
             catch (...) { return std::string(); }
         };
         defaults.application_id = static_cast<uint64_t>(std::stoull(read("application_id")));
@@ -119,7 +118,7 @@ namespace Vital::Manager {
         const std::string logo = read("logo");
         defaults.brand_name = read("name");
         if (!logo.empty()) {
-            defaults.brand_logo = kit -> get_url(logo);
+            defaults.brand_logo = Manager::Kit::get_singleton() -> get_url(logo);
             defaults.activity.large_image_key = defaults.brand_logo;
             defaults.activity.large_image_text = get_image_text(defaults.brand_name);
         }
@@ -174,16 +173,15 @@ namespace Vital::Manager {
     }
 
     void Discord::enter_server() {
-        auto nm = Manager::Network::get_singleton();
         server = {};
         server.joined = true;
         script_controlled = false;
-        server.name = nm -> get_server_name();
-        server.logo = nm -> get_server_logo_url();
-        server.players = nm -> get_server_players();
-        server.max_peers = nm -> get_server_max_peers();
+        server.name = Manager::Network::get_singleton() -> get_server_name();
+        server.logo = Manager::Network::get_singleton() -> get_server_logo_url();
+        server.players = Manager::Network::get_singleton() -> get_server_players();
+        server.max_peers = Manager::Network::get_singleton() -> get_server_max_peers();
         server.started_at = static_cast<int64_t>(godot::Time::get_singleton() -> get_unix_time_from_system());
-        server.info_url = nm -> get_server_http_port() > 0 ? fmt::format("http://{}:{}/info", nm -> get_server_ip(), nm -> get_server_http_port()) : "";
+        server.info_url = Manager::Network::get_singleton() -> get_server_http_port() > 0 ? fmt::format("http://{}:{}/info", Manager::Network::get_singleton() -> get_server_ip(), Manager::Network::get_singleton() -> get_server_http_port()) : "";
         server.next_refresh = static_cast<uint64_t>(godot::Time::get_singleton() -> get_ticks_msec()) + SERVER_REFRESH_MS;
         build_server_activity();
         show(server.activity);
