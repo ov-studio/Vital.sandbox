@@ -62,6 +62,7 @@ namespace Vital::Engine {
             if (node) set_world(node);
         #else
             if (!entity) return;
+
             int sender = Internal::rpc_sender();
             const char* axis = dimension ? "dimension" : "interior";
             const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
