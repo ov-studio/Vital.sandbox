@@ -25,37 +25,41 @@
 namespace Vital::Engine {
     float ISyncable::Internal::read_f32(const godot::PackedByteArray& buffer, int offset) {
         uint32_t raw = (uint8_t)buffer[offset]
-                     | ((uint8_t)buffer[offset+1] << 8)
-                     | ((uint8_t)buffer[offset+2] << 16)
-                     | ((uint8_t)buffer[offset+3] << 24);
-        float value; std::memcpy(&value, &raw, 4); return value;
+                     | ((uint8_t)buffer[offset + 1] << 8)
+                     | ((uint8_t)buffer[offset + 2] << 16)
+                     | ((uint8_t)buffer[offset + 3] << 24);
+        float value;
+        std::memcpy(&value, &raw, 4);
+        return value;
     }
 
     uint16_t ISyncable::Internal::read_u16(const godot::PackedByteArray& buffer, int offset) {
-        return (uint8_t)buffer[offset] | ((uint8_t)buffer[offset+1] << 8);
+        return (uint8_t)buffer[offset] | ((uint8_t)buffer[offset + 1] << 8);
     }
 
     uint32_t ISyncable::Internal::read_u32(const godot::PackedByteArray& buffer, int offset) {
         return (uint8_t)buffer[offset]
-             | ((uint8_t)buffer[offset+1] << 8)
-             | ((uint8_t)buffer[offset+2] << 16)
-             | ((uint8_t)buffer[offset+3] << 24);
+             | ((uint8_t)buffer[offset + 1] << 8)
+             | ((uint8_t)buffer[offset + 2] << 16)
+             | ((uint8_t)buffer[offset + 3] << 24);
     }
 
     void ISyncable::Internal::write_f32(godot::PackedByteArray& buffer, int offset, float value) {
-        uint32_t raw; std::memcpy(&raw, &value, 4); write_u32(buffer, offset, raw);
+        uint32_t raw;
+        std::memcpy(&raw, &value, 4);
+        write_u32(buffer, offset, raw);
     }
 
     void ISyncable::Internal::write_u16(godot::PackedByteArray& buffer, int offset, uint16_t value) {
-        buffer[offset]   =  value       & 0xFF;
-        buffer[offset+1] = (value >> 8) & 0xFF;
+        buffer[offset] = value & 0xFF;
+        buffer[offset + 1] = (value >> 8) & 0xFF;
     }
 
     void ISyncable::Internal::write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value) {
-        buffer[offset]   =  value        & 0xFF;
-        buffer[offset+1] = (value >>  8) & 0xFF;
-        buffer[offset+2] = (value >> 16) & 0xFF;
-        buffer[offset+3] = (value >> 24) & 0xFF;
+        buffer[offset] = value & 0xFF;
+        buffer[offset + 1] = (value >> 8) & 0xFF;
+        buffer[offset + 2] = (value >> 16) & 0xFF;
+        buffer[offset + 3] = (value >> 24) & 0xFF;
     }
 
     void ISyncable::Internal::send_world_sync(const char* method, uint32_t net_id, int value) {
@@ -71,8 +75,8 @@ namespace Vital::Engine {
     // Helpers //
     bool ISyncable::has_sync_moved(const godot::Vector3& pos, const godot::Vector3& rot, const godot::Vector3& scale) const {
         return (
-            (pos - sync_last_pos).length() > MOVE_EPSILON || 
-            (rot - sync_last_rot).length() > MOVE_EPSILON || 
+            (pos - sync_last_pos).length() > MOVE_EPSILON ||
+            (rot - sync_last_rot).length() > MOVE_EPSILON ||
             (scale - sync_last_scale).length() > MOVE_EPSILON
         );
     }
