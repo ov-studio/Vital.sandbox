@@ -29,14 +29,13 @@ namespace Vital::Manager {
     // Helpers //
     bool Masterlist::send_heartbeat() {
         if (!server_config) return false;
-        auto nm = Manager::Network::get_singleton();
         rapidjson::Document document;
         document.SetObject();
         auto& alloc = document.GetAllocator();
         server_config -> write_public_info(document, alloc);
         document.AddMember(rapidjson::StringRef("token"), rapidjson::Value(server_config -> get_masterlist_token().c_str(), alloc), alloc);
-        document.AddMember(rapidjson::StringRef("ip"), rapidjson::Value(nm -> get_server_ip().c_str(), alloc), alloc);
-        document.AddMember(rapidjson::StringRef("players"), rapidjson::Value(nm -> get_peer_count()), alloc);
+        document.AddMember(rapidjson::StringRef("ip"), rapidjson::Value(Manager::Network::get_singleton() -> get_server_ip().c_str(), alloc), alloc);
+        document.AddMember(rapidjson::StringRef("players"), rapidjson::Value(Manager::Network::get_singleton() -> get_peer_count()), alloc);
 
         rapidjson::StringBuffer buffer;
         rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
@@ -69,9 +68,8 @@ namespace Vital::Manager {
         rapidjson::Document document;
         document.SetObject();
         auto& alloc = document.GetAllocator();
-        auto nm = Manager::Network::get_singleton();
         document.AddMember(rapidjson::StringRef("token"), rapidjson::Value(server_config -> get_masterlist_token().c_str(), alloc), alloc);
-        document.AddMember(rapidjson::StringRef("ip"), rapidjson::Value(nm -> get_server_ip().c_str(), alloc), alloc);
+        document.AddMember(rapidjson::StringRef("ip"), rapidjson::Value(Manager::Network::get_singleton() -> get_server_ip().c_str(), alloc), alloc);
         document.AddMember(rapidjson::StringRef("port"), rapidjson::Value(server_config -> get_network_port()), alloc);
         
         rapidjson::StringBuffer buffer;
