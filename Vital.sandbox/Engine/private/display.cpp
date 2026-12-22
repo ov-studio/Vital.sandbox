@@ -34,24 +34,21 @@ namespace Vital::Engine {
     }
 
     void Display::Internal::ensure_last_frame_texture(Display* display) {
-        auto rs = godot::RenderingServer::get_singleton();
         if (!display -> last_frame.connected) {
-            rs -> connect("frame_post_draw", godot::Callable(display, "on_frame_post_draw"));
+            godot::RenderingServer::get_singleton() -> connect("frame_post_draw", godot::Callable(display, "on_frame_post_draw"));
             display -> last_frame.connected = true;
         }
-        if (!display -> last_frame.texture.is_valid()) display -> last_frame.texture = rs -> texture_2d_placeholder_create();
+        if (!display -> last_frame.texture.is_valid()) display -> last_frame.texture = godot::RenderingServer::get_singleton() -> texture_2d_placeholder_create();
         display -> last_frame.idle = 0;
         display -> last_frame.requested = true;
     }
 
     void Display::Internal::free_last_frame(Display* display) {
         display -> last_frame.ready = false;
-        auto rs = godot::RenderingServer::get_singleton();
-        if (!rs) return;
 
-        rs -> force_sync();
-        if (display -> last_frame.texture.is_valid()) rs -> free_rid(display -> last_frame.texture);
-        auto rd = rs -> get_rendering_device();
+        godot::RenderingServer::get_singleton() -> force_sync();
+        if (display -> last_frame.texture.is_valid()) godot::RenderingServer::get_singleton() -> free_rid(display -> last_frame.texture);
+        auto rd = godot::RenderingServer::get_singleton() -> get_rendering_device();
         if (rd && display -> last_frame.rid.is_valid()) rd -> free_rid(display -> last_frame.rid);
         display -> last_frame.texture = godot::RID();
         display -> last_frame.rid = godot::RID();
@@ -124,10 +121,9 @@ namespace Vital::Engine {
     }
 
     void Display::on_frame_copy() {
-        auto rs = godot::RenderingServer::get_singleton();
-        auto rd = rs -> get_rendering_device();
+        auto rd = godot::RenderingServer::get_singleton() -> get_rendering_device();
         if (!rd || !last_frame.target.is_valid()) return;
-        godot::RID source = rs -> texture_get_rd_texture(rs -> viewport_get_texture(last_frame.viewport));
+        godot::RID source = godot::RenderingServer::get_singleton() -> texture_get_rd_texture(godot::RenderingServer::get_singleton() -> viewport_get_texture(last_frame.viewport));
         if (!source.is_valid()) return;
         auto source_format = rd -> texture_get_format(source);
         if (!source_format.is_valid()) return;
@@ -149,7 +145,7 @@ namespace Vital::Engine {
             godot::RID created = rd -> texture_create(format, view);
             if (!created.is_valid()) return;
 
-            rs -> texture_replace(last_frame.target, rs -> texture_rd_create(created));
+            godot::RenderingServer::get_singleton() -> texture_replace(last_frame.target, godot::RenderingServer::get_singleton() -> texture_rd_create(created));
             if (last_frame.rid.is_valid()) rd -> free_rid(last_frame.rid);
             last_frame.rid = created;
             last_frame.size = size;
@@ -159,9 +155,8 @@ namespace Vital::Engine {
     }
 
     void Display::on_frame_release(godot::RID texture) {
-        auto rs = godot::RenderingServer::get_singleton();
-        if (texture.is_valid()) rs -> free_rid(texture);
-        auto rd = rs -> get_rendering_device();
+        if (texture.is_valid()) godot::RenderingServer::get_singleton() -> free_rid(texture);
+        auto rd = godot::RenderingServer::get_singleton() -> get_rendering_device();
         if (rd && last_frame.rid.is_valid()) rd -> free_rid(last_frame.rid);
         last_frame.rid = godot::RID();
         last_frame.size = godot::Vector2i();
