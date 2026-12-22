@@ -166,7 +166,7 @@ namespace Vital::Engine {
                         Manager::Network::get_singleton() -> enqueue_syncable_registration(self);
                         Manager::Network::rpc(false, "_spawn_entity", (int)captured_id, (int)Engine::ISyncable::Type::PhysicsBody, captured_name, self -> get_sync_authority(), self -> get_sync_position(), self -> get_sync_rotation());
                         self -> flush_pending_shape_broadcast();
-                        self -> flush_pending_force_transform();
+                        self -> flush_force_transform();
                         Tool::Event::emit("entity:spawn", Tool::Stack({static_cast<Engine::ISyncable*>(self), (int32_t)self -> get_physics_type(), false}));
                     });
                 #else
