@@ -122,7 +122,6 @@ namespace Vital::Engine {
             void _sync_dimension(int net_id, int dimension);
             void _sync_interior(int net_id, int interior);
             void sync_world(int net_id, int value, bool dimension);
-            // Authentication (SceneMultiplayer auth_callback) - peers are only admitted after the server accepts them //
             void _on_auth(int id, godot::PackedByteArray data);
             void _on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
