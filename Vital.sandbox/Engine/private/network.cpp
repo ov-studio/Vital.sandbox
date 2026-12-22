@@ -41,6 +41,7 @@ namespace Vital::Engine {
 
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+        
         auto set_world = [&](godot::Node* node) {
             if (dimension) Engine::World::set_dimension(node, value);
             else Engine::World::set_interior(node, value);
