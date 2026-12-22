@@ -63,22 +63,19 @@ namespace Vital::Engine {
         if (!entity) return;
         int sender = Internal::rpc_sender();
         if (sender != 0 && sender != entity -> get_sync_authority()) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender,
-                " is not the sync authority for net_id=", net_id);
+            godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
             mgr -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
             return;
         }
         if (sender != 0 && !Engine::World::is_valid(value)) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT,
-                " from sender ", sender, " for net_id=", net_id);
+            godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT, " from sender ", sender, " for net_id=", net_id);
             mgr -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
             return;
         }
         auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
         if (!node) return;
         if (sender != 0 && Engine::World::is_attached(node)) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id,
-                " is attached to a parent and follows its ", axis);
+            godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id, " is attached to a parent and follows its ", axis);
             mgr -> report_violation(sender, axis, "attached", (uint32_t)net_id);
             return;
         }
@@ -724,8 +721,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_anim_layer: rejected — sender ", sender,
-                    " is not the sync authority for net_id=", net_id);
+                godot::UtilityFunctions::push_warning("on_sync_anim_layer: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
                 mgr -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -766,8 +762,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_anim_layer_filter: rejected — sender ", sender,
-                    " is not the sync authority for net_id=", net_id);
+                godot::UtilityFunctions::push_warning("on_sync_anim_layer_filter: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
                 mgr -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -847,8 +842,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_component_transform: rejected — sender ", sender,
-                    " is not the sync authority for net_id=", net_id);
+                godot::UtilityFunctions::push_warning("on_sync_component_transform: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
                 mgr -> report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -881,8 +875,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_blendshape: rejected — sender ", sender,
-                    " is not the sync authority for net_id=", net_id);
+                godot::UtilityFunctions::push_warning("on_sync_blendshape: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
                 mgr -> report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
                 return;
             }
