@@ -144,7 +144,7 @@ namespace Vital::Manager {
             std::string server_logo_url;
             int server_players = -1;
             int server_max_peers = -1;
-            // Set by the server's _on_kick RPC, consumed on disconnect
+            // Set by the server's on_kick RPC, consumed on disconnect
             bool kicked = false;
             std::string kick_reason;
             #else
@@ -197,7 +197,7 @@ namespace Vital::Manager {
 
             // Managers //
             void teardown();
-            void _on_packet_received(godot::Dictionary data);
+            void on_packet_received(godot::Dictionary data);
             void poll(double delta = 0.0);
             void sync_tick(double delta);
             void register_syncable(Engine::ISyncable* entity);        // acquires sync_models_mutex
@@ -211,11 +211,11 @@ namespace Vital::Manager {
             // Clears sync_sleeping on every locally-authoritative syncable (without
             // touching sync_last_pos/rot), forcing one real resend before it re-sleeps.
             // Called for the server's own models and mirrored to clients via
-            // "_on_wake_sync" whenever a new peer joins, so late-joiners get a
+            // "on_wake_sync" whenever a new peer joins, so late-joiners get a
             // correcting packet for every entity within one tick.
             void wake_all_syncables();
-            void _on_auth_data(int id, const godot::PackedByteArray& data);
-            void _on_peer_authentication_failed(int id);
+            void on_auth_data(int id, const godot::PackedByteArray& data);
+            void on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
             void reset();
             void replay_pending_syncs(Engine::ISyncable* entity);     // replays buffered shape/transform/reparent after immediate registration
@@ -257,13 +257,13 @@ namespace Vital::Manager {
             void defer_component_transform_sync(uint32_t net_id, const godot::String& component, const godot::Transform3D& transform);
             void defer_blendshape_sync(uint32_t net_id, const godot::String& component, const godot::String& blend_shape, float value);
 
-            // Buffers a _on_sync_dimension / _on_sync_interior for a net_id not yet registered (last write wins);
+            // Buffers a on_sync_dimension / on_sync_interior for a net_id not yet registered (last write wins);
             // replay_pending_syncs() applies it once the entity registers.
             void defer_world_sync(uint32_t net_id, int value, bool dimension);
 
             // Buffers an animation-layer sync/filter for a net_id not yet registered
             // (e.g. the state-dump RPCs sent to a late-joiner in send_full_state_to_peer
-            // step 2.7 can arrive before that entity's own _on_spawn_entity has finished
+            // step 2.7 can arrive before that entity's own on_spawn_entity has finished
             // registering it); replay_pending_syncs() applies them, in arrival order,
             // once the entity registers. See pending_anim_layer_syncs / pending_anim_layer_filter_syncs.
             void defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time);
@@ -274,21 +274,21 @@ namespace Vital::Manager {
             // every ISyncable's interp_step from staying at compile-time defaults.
             void apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
 
-            // Called from Engine::Network::_on_sync_fps_limit with the server's current FPS cap
+            // Called from Engine::Network::on_sync_fps_limit with the server's current FPS cap
             // (0 = none). Re-applied whenever the server changes it at runtime.
             void apply_server_fps_limit(int limit);
             void connect_to_server(const std::string& ip, int port, int http_port = -1);
             void reconnect();
             void disconnect_from_server();
-            void _on_connected_to_server();
-            void _on_connection_failed();
-            void _on_server_disconnected();
-            void _on_peer_authenticating(int id);
+            void on_connected_to_server();
+            void on_connection_failed();
+            void on_server_disconnected();
+            void on_peer_authenticating(int id);
             #else
             void host(Config::Server& config);
             void close();
-            void _on_peer_connected(int id);
-            void _on_peer_disconnected(int id);
+            void on_peer_connected(int id);
+            void on_peer_disconnected(int id);
             void disconnect_peer(int peer_id, const std::string& reason = "");
 
             // Sends current transform of all registered syncables to a late-joining peer.

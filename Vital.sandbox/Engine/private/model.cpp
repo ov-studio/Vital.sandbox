@@ -418,11 +418,11 @@ namespace Vital::Engine {
         if (net_id == 0) return;
 
         #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
+        Manager::Network::rpc(true, "on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
         #else
         auto net_mgr = Manager::Network::get_singleton();
         if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
-        Manager::Network::rpc_id(false, 1, "_on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
+        Manager::Network::rpc_id(false, 1, "on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
         #endif
     }
 
@@ -433,11 +433,11 @@ namespace Vital::Engine {
         for (const auto& b : bone_paths) bones.push_back(Tool::to_godot_string(b));
 
         #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
+        Manager::Network::rpc(true, "on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
         #else
         auto net_mgr = Manager::Network::get_singleton();
         if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
-        Manager::Network::rpc_id(false, 1, "_on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
+        Manager::Network::rpc_id(false, 1, "on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
         #endif
     }
 
@@ -646,7 +646,7 @@ namespace Vital::Engine {
                 {
                     godot::Vector3 spawn_pos = object -> get_sync_position();
                     godot::Vector3 spawn_rot = object -> get_sync_rotation();
-                    Manager::Network::rpc(false, "_on_spawn_entity", (int)captured_net_id, (int)Engine::ISyncable::Type::Model, captured_name, object -> get_sync_authority(), spawn_pos, spawn_rot);
+                    Manager::Network::rpc(false, "on_spawn_entity", (int)captured_net_id, (int)Engine::ISyncable::Type::Model, captured_name, object -> get_sync_authority(), spawn_pos, spawn_rot);
                 }
                 object -> flush_force_transform();
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, false}));
@@ -658,7 +658,7 @@ namespace Vital::Engine {
     void Model::destroy() {
         #if !defined(VSDK_Client)
         if (net_id != 0) {
-            Manager::Network::rpc(true, "_on_destroy_entity", (int)net_id);
+            Manager::Network::rpc(true, "on_destroy_entity", (int)net_id);
         }
         #endif
         this -> queue_free();
@@ -1513,33 +1513,33 @@ namespace Vital::Engine {
     // Broadcast //
     void Model::broadcast_component_visible(const std::string& component, bool state) {
         if (net_id == 0) return;
-        Manager::Network::rpc(true, "_on_sync_component_visible", (int)net_id, Tool::to_godot_string(component), state);
+        Manager::Network::rpc(true, "on_sync_component_visible", (int)net_id, Tool::to_godot_string(component), state);
     }
 
     void Model::broadcast_component_rendered(const std::string& component, bool state) {
         if (net_id == 0) return;
-        Manager::Network::rpc(true, "_on_sync_component_render", (int)net_id, Tool::to_godot_string(component), state);
+        Manager::Network::rpc(true, "on_sync_component_render", (int)net_id, Tool::to_godot_string(component), state);
     }
 
     void Model::broadcast_component_transform(const std::string& component, const godot::Transform3D& transform) {
         if (net_id == 0) return;
         #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
+        Manager::Network::rpc(true, "on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
         #else
         auto net_mgr = Manager::Network::get_singleton();
         if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
-        Manager::Network::rpc_id(false, 1, "_on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
+        Manager::Network::rpc_id(false, 1, "on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
         #endif
     }
 
     void Model::broadcast_blendshape_value(const std::string& component, const std::string& blend_shape, float value) {
         if (net_id == 0) return;
         #if !defined(VSDK_Client)
-        Manager::Network::rpc(true, "_on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
+        Manager::Network::rpc(true, "on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
         #else
         auto net_mgr = Manager::Network::get_singleton();
         if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
-        Manager::Network::rpc_id(false, 1, "_on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
+        Manager::Network::rpc_id(false, 1, "on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
         #endif
     }
 

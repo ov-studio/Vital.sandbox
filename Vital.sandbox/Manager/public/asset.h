@@ -67,7 +67,7 @@ namespace Vital::Manager {
             std::shared_ptr<bool> lifetime = std::make_shared<bool>(true);
             void download_file(const std::string& path, const std::string& expected_hash, const std::string& base_url, const std::string& group);
             void pump_downloads();
-            void _on_file_ready(const std::string& path, const std::string& group);
+            void on_file_ready(const std::string& path, const std::string& group);
             #else
             Tool::HTTP::Server http_server;
             std::unordered_set<int> pending_manifest_peers;

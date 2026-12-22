@@ -107,7 +107,7 @@ namespace Vital::Engine {
             void flush_pending_shape_broadcast() {
                 if (!pending_shape_broadcast.has_value()) return;
 
-                Manager::Network::rpc(false, "_on_sync_shape", (int)net_id, Tool::to_godot_string(pending_shape_broadcast -> type), pending_shape_broadcast -> params);
+                Manager::Network::rpc(false, "on_sync_shape", (int)net_id, Tool::to_godot_string(pending_shape_broadcast -> type), pending_shape_broadcast -> params);
                 pending_shape_broadcast.reset();
             }
 
@@ -164,7 +164,7 @@ namespace Vital::Engine {
                         if (!self) return;
 
                         Manager::Network::get_singleton() -> enqueue_syncable_registration(self);
-                        Manager::Network::rpc(false, "_on_spawn_entity", (int)captured_id, (int)Engine::ISyncable::Type::PhysicsBody, captured_name, self -> get_sync_authority(), self -> get_sync_position(), self -> get_sync_rotation());
+                        Manager::Network::rpc(false, "on_spawn_entity", (int)captured_id, (int)Engine::ISyncable::Type::PhysicsBody, captured_name, self -> get_sync_authority(), self -> get_sync_position(), self -> get_sync_rotation());
                         self -> flush_pending_shape_broadcast();
                         self -> flush_force_transform();
                         Tool::Event::emit("entity:spawn", Tool::Stack({static_cast<Engine::ISyncable*>(self), (int32_t)self -> get_physics_type(), false}));
@@ -179,7 +179,7 @@ namespace Vital::Engine {
                 #if !defined(VSDK_Client)
                 if (net_id != 0) {
                     // Queued so it can never overtake this entity's own spawn RPC (also sent via Core::enqueue)
-                    Manager::Network::rpc(true, "_on_destroy_entity", (int)net_id);
+                    Manager::Network::rpc(true, "on_destroy_entity", (int)net_id);
                 }
                 #endif
                 Base::queue_free();

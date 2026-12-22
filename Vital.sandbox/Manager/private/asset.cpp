@@ -308,7 +308,7 @@ namespace Vital::Manager {
 
     // Called on the main thread whenever a single asset becomes ready (cached or downloaded).
     // Decrements the group's pending count and emits asset:group_ready when it hits zero.
-    void Asset::_on_file_ready(const std::string& path, const std::string& group) {
+    void Asset::on_file_ready(const std::string& path, const std::string& group) {
         if (group.empty()) return;
         auto it = group_pending_counts.find(group);
         if (it == group_pending_counts.end()) return;
@@ -355,7 +355,7 @@ namespace Vital::Manager {
         const std::string base_url = fmt::format("http://{}:{}", server_ip, http_port);
 
         // Build per-group pending counts for this manifest batch before processing,
-        // so _on_file_ready can reliably detect when the last asset in a group lands.
+        // so on_file_ready can reliably detect when the last asset in a group lands.
         // We only count assets that actually need resolution (not already downloading).
         std::unordered_map<std::string, int> batch_counts;
         for (int i = 0; i < count; i++) {
@@ -400,7 +400,7 @@ namespace Vital::Manager {
             if (hash_matches) {
                 up_to_date++;
                 // Cached — immediately mark as ready for this group.
-                _on_file_ready(path, group);
+                on_file_ready(path, group);
             }
             else {
                 to_download++;
@@ -432,7 +432,7 @@ namespace Vital::Manager {
 
         // Capture generation per group at dispatch time. If the group is cancelled
         // before this download completes, the generation will have been bumped and
-        // _on_file_ready will be skipped for those groups.
+        // on_file_ready will be skipped for those groups.
         download_queue.push_back([this, alive = std::weak_ptr<bool>(lifetime), dl, path, expected_hash, base_url, resources_root, local_rel, local_path, part_path]() {
             bool done = false;
             std::string failure;
@@ -469,7 +469,7 @@ namespace Vital::Manager {
                         // Skip if the group was cancelled after this download was dispatched.
                         auto gen_it = dl -> gens.find(g);
                         if (gen_it != dl -> gens.end() && group_generations[g] != gen_it -> second) continue;
-                        _on_file_ready(path, g);
+                        on_file_ready(path, g);
                     }
                     if (!is_downloading()) {
                         log("sbox", "all assets ready");
