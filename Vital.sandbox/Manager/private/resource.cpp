@@ -79,11 +79,10 @@ namespace Vital::Manager {
 
     bool Resource::Internal::validate_scripts(const std::string& name, std::vector<std::pair<std::string, std::string>>& sources) {
         Tool::assert_main_thread("Resource::Internal::validate_scripts");
-        auto rm = Resource::get_singleton();
         auto vm = Manager::Sandbox::get_singleton() -> get_vm();
         const Manifest* resource;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             resource = Internal::get_resource(name);
         }
         if (!resource) return false;
@@ -104,7 +103,7 @@ namespace Vital::Manager {
             std::string report = fmt::format("resource `{}` failed to start\n", name);
             report += fmt::format("> Errors ({}):\n", errors.size());
             for (const auto& err : errors) report += fmt::format("> {}\n", err);
-            rm -> log("error", report);
+            Resource::get_singleton() -> log("error", report);
             return false;
         }
         return true;
@@ -112,11 +111,10 @@ namespace Vital::Manager {
 
     void Resource::Internal::execute_scripts(const std::string& name, std::vector<std::pair<std::string, std::string>>& sources) {
         Tool::assert_main_thread("Resource::Internal::execute_scripts");
-        auto rm = Resource::get_singleton();
         auto vm = Manager::Sandbox::get_singleton() -> get_vm();
         const Manifest* resource;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             resource = Internal::get_resource(name);
         }
         if (!resource) return;
@@ -132,17 +130,16 @@ namespace Vital::Manager {
 
     void Resource::Internal::load_models(const std::string& name) {
         Tool::assert_main_thread("Resource::Internal::load_models");
-        auto rm = Resource::get_singleton();
         const Manifest* resource;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             resource = Internal::get_resource(name);
         }
         if (!resource) return;
 
         #if !defined(VSDK_Client)
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             const_cast<Manifest*>(resource) -> models = Engine::Model::filter_resource_models(name, resource -> files);
         }
         #endif
@@ -152,22 +149,21 @@ namespace Vital::Manager {
 
     void Resource::Internal::execute_resource(std::string name) {
         Tool::assert_main_thread("Resource::Internal::execute_resource");
-        auto rm = Resource::get_singleton();
         std::vector<std::pair<std::string, std::string>> sources;
         if (!Internal::validate_scripts(name, sources)) return;
 
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
-            rm -> running.insert(name);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+            Resource::get_singleton() -> running.insert(name);
             #if !defined(VSDK_Client)
-            rm -> resource_order.erase(std::remove(rm -> resource_order.begin(), rm -> resource_order.end(), name), rm -> resource_order.end());
-            rm -> resource_order.push_back(name);
+            Resource::get_singleton() -> resource_order.erase(std::remove(Resource::get_singleton() -> resource_order.begin(), Resource::get_singleton() -> resource_order.end(), name), Resource::get_singleton() -> resource_order.end());
+            Resource::get_singleton() -> resource_order.push_back(name);
             #endif
         }
         #if !defined(VSDK_Client)
         Internal::next_run_id(name);
         #endif
-        rm -> log("sbox", fmt::format("resource `{}` started", name));
+        Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` started", name));
 
         Internal::load_models(name);
         Internal::execute_scripts(name, sources);
@@ -175,8 +171,7 @@ namespace Vital::Manager {
             Engine::Core::get_singleton() -> enqueue([name]() {
                 Tool::Stack packet;
                 {
-                    auto rm = Resource::get_singleton();
-                    std::lock_guard<std::mutex> lock(rm -> mutex);
+                    std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                     if (!Internal::is_running(name)) return;
                     const Manifest* resource = Internal::get_resource(name);
                     if (!resource) return;
@@ -199,11 +194,10 @@ namespace Vital::Manager {
     #if defined(VSDK_Client)
     bool Resource::Internal::register_resource(std::string name, const std::vector<Script>& scripts, const std::vector<std::string>& files, const std::vector<std::string>& models, const std::vector<std::string>& dependencies) {
         Tool::assert_main_thread("Resource::Internal::register_resource");
-        auto rm = Resource::get_singleton();
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             if (Internal::is_running(name)) return false;
-            rm -> resources.erase(std::remove_if(rm -> resources.begin(), rm -> resources.end(), [&](const Manifest& m) { return m.ref == name; }), rm -> resources.end());
+            Resource::get_singleton() -> resources.erase(std::remove_if(Resource::get_singleton() -> resources.begin(), Resource::get_singleton() -> resources.end(), [&](const Manifest& m) { return m.ref == name; }), Resource::get_singleton() -> resources.end());
             Manifest manifest;
             manifest.ref = name;
             manifest.name = name;
@@ -211,9 +205,9 @@ namespace Vital::Manager {
             manifest.files = files;
             manifest.models = models;
             manifest.dependencies = dependencies;
-            rm -> resources.push_back(std::move(manifest));
+            Resource::get_singleton() -> resources.push_back(std::move(manifest));
         }
-        rm -> log("sbox", fmt::format("resource `{}` registered from server — {} script(s), {} file(s), {} model(s)", name, scripts.size(), files.size(), models.size()));
+        Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` registered from server — {} script(s), {} file(s), {} model(s)", name, scripts.size(), files.size(), models.size()));
 
         if (!Internal::is_pending(name)) {
             const uint32_t gen = Internal::lifecycle_get(name);
@@ -279,7 +273,6 @@ namespace Vital::Manager {
     }
 
     bool Resource::Internal::reload_manifest(const std::string& name, std::vector<std::string>& errors) {
-        auto rm = Resource::get_singleton();
         const std::string base = Resource::get_resource_base(name);
         try {
             if (!Tool::File::exists(base, "manifest.yaml")) { errors.push_back("manifest.yaml not found"); return false; }
@@ -294,14 +287,13 @@ namespace Vital::Manager {
         try { manifest.parse(content); }
         catch (const std::exception& e) { errors.push_back(fmt::format("malformed yaml — {}", e.what())); return false; }
 
-        std::lock_guard<std::mutex> lock(rm -> mutex);
-        auto it = std::find_if(rm -> resources.begin(), rm -> resources.end(), [&](const Manifest& m) { return m.ref == name; });
-        if (it == rm -> resources.end()) { errors.push_back("resource not loaded"); return false; }
+        std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+        auto it = std::find_if(Resource::get_singleton() -> resources.begin(), Resource::get_singleton() -> resources.end(), [&](const Manifest& m) { return m.ref == name; });
+        if (it == Resource::get_singleton() -> resources.end()) { errors.push_back("resource not loaded"); return false; }
         return Internal::parse_manifest(*it, manifest, base, errors);
     }
 
     bool Resource::Internal::resolve_dependencies(const std::string& name, std::vector<std::string>& order, std::vector<std::string>& errors, std::vector<std::string>& stack) {
-        auto rm = Resource::get_singleton();
         auto cycle_start = std::find(stack.begin(), stack.end(), name);
         if (cycle_start != stack.end()) {
             std::string chain;
@@ -313,7 +305,7 @@ namespace Vital::Manager {
         
         std::vector<std::string> dependencies;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             auto resource = Internal::get_resource(name);
             if (!resource) {
                 errors.push_back(fmt::format("dependency `{}` not found", name));
@@ -328,7 +320,7 @@ namespace Vital::Manager {
             if (std::find(order.begin(), order.end(), dependency) != order.end()) continue;
             bool already_running;
             {
-                std::lock_guard<std::mutex> lock(rm -> mutex);
+                std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                 already_running = Internal::is_running(dependency);
             }
             if (already_running) continue;
@@ -390,52 +382,46 @@ namespace Vital::Manager {
 
     // Checkers //
     bool Resource::Internal::is_loaded(const std::string& name) {
-        auto rm = Resource::get_singleton();
-        return std::any_of(rm -> resources.begin(), rm -> resources.end(), [&](const Manifest& r) { return r.ref == name; });
+        return std::any_of(Resource::get_singleton() -> resources.begin(), Resource::get_singleton() -> resources.end(), [&](const Manifest& r) { return r.ref == name; });
     }
 
     bool Resource::Internal::is_running(const std::string& name) {
-        auto rm = Resource::get_singleton();
-        return rm -> running.count(name) > 0;
+        return Resource::get_singleton() -> running.count(name) > 0;
     }
 
     #if defined(VSDK_Client)
     bool Resource::Internal::is_pending(const std::string& name) {
-        auto am = Manager::Asset::get_singleton();
-        return am -> is_group_pending(name);
+        return Manager::Asset::get_singleton() -> is_group_pending(name);
     }
     #endif
 
 
     // Getters //
     const Resource::Manifest* Resource::Internal::get_resource(const std::string& name) {
-        auto rm = Resource::get_singleton();
-        for (const auto& resource : rm -> resources) {
+        for (const auto& resource : Resource::get_singleton() -> resources) {
             if (resource.ref == name) return &resource;
         }
         return nullptr;
     }
 
     std::vector<const Resource::Manifest*> Resource::Internal::get_all_resources() {
-        auto rm = Resource::get_singleton();
         std::vector<const Manifest*> result;
-        result.reserve(rm -> resources.size());
-        for (const auto& resource : rm -> resources) result.push_back(&resource);
+        result.reserve(Resource::get_singleton() -> resources.size());
+        for (const auto& resource : Resource::get_singleton() -> resources) result.push_back(&resource);
         return result;
     }
 
     std::vector<const Resource::Manifest*> Resource::Internal::get_resources(State type) {
-        auto rm = Resource::get_singleton();
         std::vector<const Manifest*> result;
         switch (type) {
             case State::Loaded: {
-                result.reserve(rm -> resources.size());
-                for (const auto& r : rm -> resources) result.push_back(&r);
+                result.reserve(Resource::get_singleton() -> resources.size());
+                for (const auto& r : Resource::get_singleton() -> resources) result.push_back(&r);
                 break;
             }
             case State::Running: {
-                result.reserve(rm -> running.size());
-                for (const auto& name : rm -> running) result.push_back(get_resource(name));
+                result.reserve(Resource::get_singleton() -> running.size());
+                for (const auto& name : Resource::get_singleton() -> running) result.push_back(get_resource(name));
                 break;
             }
         }
@@ -461,16 +447,14 @@ namespace Vital::Manager {
     // Misc //
     bool Resource::Internal::start(std::string name) {
         Tool::assert_main_thread("Resource::Internal::start");
-        auto rm = Resource::get_singleton();
-        auto am = Manager::Asset::get_singleton();
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             #if !defined(VSDK_Client)
-            if (!Internal::is_loaded(name)) { rm -> log("error", fmt::format("cannot start `{}` — resource not loaded", name)); return false; }
+            if (!Internal::is_loaded(name)) { Resource::get_singleton() -> log("error", fmt::format("cannot start `{}` — resource not loaded", name)); return false; }
             #endif
-            if (Internal::is_running(name)) { rm -> log("error", fmt::format("cannot start `{}` — already running", name)); return false; }
+            if (Internal::is_running(name)) { Resource::get_singleton() -> log("error", fmt::format("cannot start `{}` — already running", name)); return false; }
             #if defined(VSDK_Client)
-            if (Internal::is_pending(name)) { rm -> log("error", fmt::format("cannot start `{}` — already pending", name)); return false; }
+            if (Internal::is_pending(name)) { Resource::get_singleton() -> log("error", fmt::format("cannot start `{}` — already pending", name)); return false; }
             #endif
         }
 
@@ -481,7 +465,7 @@ namespace Vital::Manager {
                 std::string report = fmt::format("resource `{}` failed to start\n", name);
                 report += fmt::format("> Errors ({}):\n", reload_errors.size());
                 for (const auto& err : reload_errors) report += fmt::format("> {}\n", err);
-                rm -> log("error", report);
+                Resource::get_singleton() -> log("error", report);
                 return false;
             }
         }
@@ -493,32 +477,32 @@ namespace Vital::Manager {
                 std::string report = fmt::format("resource `{}` failed to start\n", name);
                 report += fmt::format("> Errors ({}):\n", errors.size());
                 for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                rm -> log("error", report);
+                Resource::get_singleton() -> log("error", report);
                 return false;
             }
             for (const auto& dependency : order) {
                 if (dependency == name) continue;
                 bool already_running;
                 {
-                    std::lock_guard<std::mutex> lock(rm -> mutex);
+                    std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                     already_running = Internal::is_running(dependency);
                 }
                 if (!already_running && !Internal::start(dependency)) {
-                    rm -> log("error", fmt::format("cannot start `{}` — dependency `{}` failed to start", name, dependency));
+                    Resource::get_singleton() -> log("error", fmt::format("cannot start `{}` — dependency `{}` failed to start", name, dependency));
                     return false;
                 }
             }
         }
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             auto resource = Internal::get_resource(name);
             std::vector<std::string> asset_paths;
             for (const auto& file : resource -> files) asset_paths.push_back(fmt::format("resources/{}/{}", name, file));
             for (const auto& script : resource -> scripts) {
                 if (script.type == "shared" || script.type == "client") asset_paths.push_back(fmt::format("resources/{}/{}", name, script.src));
             }
-            am -> register_assets(asset_paths, name);
-            am -> broadcast_manifest(-1, true);
+            Manager::Asset::get_singleton() -> register_assets(asset_paths, name);
+            Manager::Asset::get_singleton() -> broadcast_manifest(-1, true);
         }
         #endif
         Internal::execute_resource(name);
@@ -527,39 +511,37 @@ namespace Vital::Manager {
 
     bool Resource::Internal::stop(std::string name) {
         Tool::assert_main_thread("Resource::Internal::stop");
-        auto rm = Resource::get_singleton();
         auto vm = Manager::Sandbox::get_singleton() -> get_vm();
-        auto am = Manager::Asset::get_singleton();
         bool was_running;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             #if defined(VSDK_Client)
                 Internal::lifecycle_bump(name);
                 if (!Internal::is_running(name) && !Internal::is_pending(name)) {
-                    rm -> log("sbox", fmt::format("resource `{}` stop ignored — already stopped", name));
+                    Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` stop ignored — already stopped", name));
                     return true;
                 }
                 if (Internal::is_pending(name)) {
-                    am -> cancel_group(name);
-                    rm -> log("sbox", fmt::format("resource `{}` download cancelled", name));
+                    Manager::Asset::get_singleton() -> cancel_group(name);
+                    Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` download cancelled", name));
                 }
             #else
                 if (!Internal::is_running(name)) {
-                    rm -> log("sbox", fmt::format("resource `{}` stop ignored — already stopped", name));
+                    Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` stop ignored — already stopped", name));
                     return true;
                 }
-                am -> unregister_group(name);
+                Manager::Asset::get_singleton() -> unregister_group(name);
             #endif
 
             was_running = Internal::is_running(name);
             if (was_running) {
-                rm -> running.erase(name);
+                Resource::get_singleton() -> running.erase(name);
                 #if !defined(VSDK_Client)
-                rm -> resource_order.erase(std::remove(rm -> resource_order.begin(), rm -> resource_order.end(), name), rm -> resource_order.end());
+                Resource::get_singleton() -> resource_order.erase(std::remove(Resource::get_singleton() -> resource_order.begin(), Resource::get_singleton() -> resource_order.end(), name), Resource::get_singleton() -> resource_order.end());
                 #endif
             }
             #if defined(VSDK_Client)
-            rm -> resources.erase(std::remove_if(rm -> resources.begin(), rm -> resources.end(), [&](const Manifest& m) { return m.ref == name; }), rm -> resources.end());
+            Resource::get_singleton() -> resources.erase(std::remove_if(Resource::get_singleton() -> resources.begin(), Resource::get_singleton() -> resources.end(), [&](const Manifest& m) { return m.ref == name; }), Resource::get_singleton() -> resources.end());
             #endif
         }
 
@@ -570,7 +552,7 @@ namespace Vital::Manager {
             Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(fmt::format(":{}/", name));
             #endif
         }
-        rm -> log("sbox", fmt::format("resource `{}` stopped", name));
+        Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` stopped", name));
 
         #if !defined(VSDK_Client)
             Engine::Core::get_singleton() -> enqueue([name]() {
@@ -585,34 +567,32 @@ namespace Vital::Manager {
 
     void Resource::Internal::stop_all() {
         Tool::assert_main_thread("Resource::Internal::stop_all");
-        auto rm = Resource::get_singleton();
-        rm -> log("sbox", "stopping all resources...");
+        Resource::get_singleton() -> log("sbox", "stopping all resources...");
 
         int count = 0;
         std::unordered_set<std::string> snapshot;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
-            snapshot = rm -> running;
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+            snapshot = Resource::get_singleton() -> running;
             #if defined(VSDK_Client)
-            for (const auto& resource : rm -> resources) {
+            for (const auto& resource : Resource::get_singleton() -> resources) {
                 if (!snapshot.count(resource.ref) && Internal::is_pending(resource.ref)) snapshot.insert(resource.ref);
             }
             #endif
         }
         for (const auto& name : snapshot) if (stop(name)) count++;
-        rm -> log("sbox", fmt::format("all resources stopped — {} resource(s) stopped", count));
+        Resource::get_singleton() -> log("sbox", fmt::format("all resources stopped — {} resource(s) stopped", count));
     }
 
     #if !defined(VSDK_Client)
     void Resource::Internal::scan() {
         Tool::assert_main_thread("Resource::Internal::scan");
-        auto rm = Resource::get_singleton();
-        std::lock_guard<std::mutex> lock(rm -> mutex);
-        rm -> log("sbox", "rescanning resources...");
-        rm -> resources.clear();
+        std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+        Resource::get_singleton() -> log("sbox", "rescanning resources...");
+        Resource::get_singleton() -> resources.clear();
         std::vector<std::string> contents;
         try { contents = Tool::File::contents(Tool::get_directory(), "resources", true); }
-        catch (...) { rm -> log("error", "resource scan skipped — `resources/` directory not found"); return; }
+        catch (...) { Resource::get_singleton() -> log("error", "resource scan skipped — `resources/` directory not found"); return; }
 
         std::unordered_map<std::string, int> resource_count;
         for (const auto& path : contents) resource_count[path.substr(path.find_last_of("/\\") + 1)]++;
@@ -623,15 +603,15 @@ namespace Vital::Manager {
 
         for (const auto& path : contents) {
             const std::string name = path.substr(path.find_last_of("/\\") + 1);
-            if (!Resource::is_name(name)) { rm -> log("error", fmt::format("invalid resource name `{}` — skipping", name)); continue; }
-            if (resource_count[name] > 1) { rm -> log("error", fmt::format("duplicate resource found — skipping `{}`", name)); continue; }
+            if (!Resource::is_name(name)) { Resource::get_singleton() -> log("error", fmt::format("invalid resource name `{}` — skipping", name)); continue; }
+            if (resource_count[name] > 1) { Resource::get_singleton() -> log("error", fmt::format("duplicate resource found — skipping `{}`", name)); continue; }
             if (!Tool::File::exists(Resource::get_resource_base(name), "manifest.yaml")) continue;
 
             std::string content;
-            if (!try_read(Resource::get_resource_base(name), "manifest.yaml", content)) { rm -> log("error", fmt::format("failed to read manifest for `{}` — skipping", name)); continue; }
+            if (!try_read(Resource::get_resource_base(name), "manifest.yaml", content)) { Resource::get_singleton() -> log("error", fmt::format("failed to read manifest for `{}` — skipping", name)); continue; }
             Tool::YAML manifest;
             try { manifest.parse(content); }
-            catch (const std::exception& e) { rm -> log("error", fmt::format("malformed yaml in manifest for `{}` — skipping\n> {}", name, e.what())); continue; }
+            catch (const std::exception& e) { Resource::get_singleton() -> log("error", fmt::format("malformed yaml in manifest for `{}` — skipping\n> {}", name, e.what())); continue; }
             Manifest resource;
             resource.ref = name;
             std::vector<std::string> errors;
@@ -640,20 +620,20 @@ namespace Vital::Manager {
                     std::string report = fmt::format("resource `{}` skipped:\n", name);
                     report += fmt::format("> Errors ({}):\n", errors.size());
                     for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                    rm -> log("error", report);
+                    Resource::get_singleton() -> log("error", report);
                 }
-                else rm -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping", name));
+                else Resource::get_singleton() -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping", name));
                 continue;
             }
-            rm -> resources.push_back(std::move(resource));
+            Resource::get_singleton() -> resources.push_back(std::move(resource));
         }
 
-        std::string report = fmt::format("scan complete — {} resource(s) loaded\n", rm -> resources.size());
-        for (const auto& resource : rm -> resources) report += fmt::format("> `{}`\n", resource.ref);
-        rm -> log("sbox", report);
+        std::string report = fmt::format("scan complete — {} resource(s) loaded\n", Resource::get_singleton() -> resources.size());
+        for (const auto& resource : Resource::get_singleton() -> resources) report += fmt::format("> `{}`\n", resource.ref);
+        Resource::get_singleton() -> log("sbox", report);
         std::vector<std::string> stale;
-        for (const auto& name : rm -> running) if (!Internal::is_loaded(name)) stale.push_back(name);
-        for (const auto& name : stale) rm -> log("sbox", fmt::format("resource `{}` no longer exists — stopping", name));
+        for (const auto& name : Resource::get_singleton() -> running) if (!Internal::is_loaded(name)) stale.push_back(name);
+        for (const auto& name : stale) Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` no longer exists — stopping", name));
         if (!stale.empty()) {
             Engine::Core::get_singleton() -> enqueue([stale]() {
                 for (const auto& name : stale) Internal::stop(name);
@@ -663,17 +643,16 @@ namespace Vital::Manager {
 
     bool Resource::Internal::restart(std::string name) {
         Tool::assert_main_thread("Resource::Internal::restart");
-        auto rm = Resource::get_singleton();
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
-            if (!Internal::is_running(name)) { rm -> log("error", fmt::format("cannot restart `{}` — not running", name)); return false; }
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+            if (!Internal::is_running(name)) { Resource::get_singleton() -> log("error", fmt::format("cannot restart `{}` — not running", name)); return false; }
         }
 
         std::unordered_map<std::string, std::string> old_script_hashes;
         std::unordered_map<std::string, std::string> old_file_hashes;
         std::vector<std::string> old_dependencies;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             const auto resource = Internal::get_resource(name);
             if (!resource) return false;
             old_script_hashes = resource -> script_hashes;
@@ -687,15 +666,15 @@ namespace Vital::Manager {
                     std::string report = fmt::format("resource `{}` restart aborted\n", name);
                     report += fmt::format("> Errors ({}):\n", errors.size());
                     for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                    rm -> log("error", report);
+                    Resource::get_singleton() -> log("error", report);
                 }
-                else rm -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping restart", name));
+                else Resource::get_singleton() -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping restart", name));
                 return false;
             }
         }
 
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             const auto resource = Internal::get_resource(name);
             if (!resource) return false;
 
@@ -725,13 +704,13 @@ namespace Vital::Manager {
                 report += fmt::format("> Changes ({}):\n", changes.size());
                 for (const auto& change : changes) report += fmt::format("> {}\n", change);
             }
-            rm -> log("sbox", report);
+            Resource::get_singleton() -> log("sbox", report);
         }
         {
             std::lock_guard<std::mutex> lock(lifecycle_mutex);
             if (resource_restarting.count(name)) {
                 resource_restart_pending.insert(name);
-                rm -> log("sbox", fmt::format("resource `{}` restart coalesced — already in progress", name));
+                Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` restart coalesced — already in progress", name));
                 return true;
             }
             resource_restarting.insert(name);
@@ -751,38 +730,36 @@ namespace Vital::Manager {
 
     void Resource::Internal::start_all() {
         Tool::assert_main_thread("Resource::Internal::start_all");
-        auto rm = Resource::get_singleton();
-        rm -> log("sbox", "starting all resources...");
+        Resource::get_singleton() -> log("sbox", "starting all resources...");
 
         int count = 0;
         std::vector<const Manifest*> all;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
             all = Internal::get_all_resources();
         }
         for (auto resource : all) {
             {
-                std::lock_guard<std::mutex> lock(rm -> mutex);
+                std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                 if (Internal::is_running(resource -> ref)) continue;
             }
             if (start(resource -> ref)) count++;
         }
-        rm -> log("sbox", fmt::format("all resources started — {} resource(s) started", count));
+        Resource::get_singleton() -> log("sbox", fmt::format("all resources started — {} resource(s) started", count));
     }
 
     void Resource::Internal::restart_all() {
         Tool::assert_main_thread("Resource::Internal::restart_all");
-        auto rm = Resource::get_singleton();
-        rm -> log("sbox", "restarting all resources...");
+        Resource::get_singleton() -> log("sbox", "restarting all resources...");
 
         int count = 0;
         std::unordered_set<std::string> snapshot;
         {
-            std::lock_guard<std::mutex> lock(rm -> mutex);
-            snapshot = rm -> running;
+            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
+            snapshot = Resource::get_singleton() -> running;
         }
         for (const auto& name : snapshot) if (restart(name)) count++;
-        rm -> log("sbox", fmt::format("all resources restarted — {} resource(s) restarted", count));
+        Resource::get_singleton() -> log("sbox", fmt::format("all resources restarted — {} resource(s) restarted", count));
     }
 
     int32_t Resource::Internal::next_run_id(const std::string& name) {
@@ -804,8 +781,7 @@ namespace Vital::Manager {
                 if (!arguments.object.count("group")) return;
                 const std::string name = arguments.object.at("group").as<std::string>();
                 {
-                    auto rm = Resource::get_singleton();
-                    std::lock_guard<std::mutex> lock(rm -> mutex);
+                    std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                     if (!Internal::is_loaded(name) || Internal::is_running(name)) return;
                 }
                 log("sbox", fmt::format("resource `{}` all assets ready — executing scripts", name));
@@ -819,7 +795,6 @@ namespace Vital::Manager {
                 const std::string message = arguments.array[0].as<std::string>();
                 const std::string name = arguments.object.at("name").as<std::string>();
                 if (message == "resource:start") {
-                    auto rm = Resource::get_singleton();
                     std::vector<Script> scripts;
                     std::vector<std::string> files;
                     std::vector<std::string> models;
@@ -830,8 +805,7 @@ namespace Vital::Manager {
                     const int32_t run = has_run ? arguments.object.at("run").as<int32_t>() : 0;
                     Engine::Core::get_singleton() -> enqueue([name, scripts, files, models, dependencies, has_run, run]() {
                         {
-                            auto rm = Resource::get_singleton();
-                            std::lock_guard<std::mutex> lock(rm -> mutex);
+                            std::lock_guard<std::mutex> lock(Resource::get_singleton() -> mutex);
                             if (Internal::is_running(name)) return;
                         }
                         if (has_run) Internal::set_run_id(name, run);
@@ -839,7 +813,6 @@ namespace Vital::Manager {
                     });
                 }
                 else if (message == "resource:stop") {
-                    auto rm = Resource::get_singleton();
                     log("sbox", fmt::format("client received resource stop: `{}`", name));
                     Engine::Core::get_singleton() -> enqueue([name]() { Internal::stop(name); });
                 }
@@ -848,17 +821,16 @@ namespace Vital::Manager {
             scan();
     
             Engine::Core::get_singleton() -> enqueue([]() {
-                auto rm = Manager::Resource::get_singleton();
                 const auto& server_config = Manager::Network::get_singleton() -> get_server_config();
                 const std::vector<std::string> bootstrap = server_config.get_bootstrap();
                 if (bootstrap.empty()) return;
-                rm -> log("sbox", fmt::format("bootstrapping {} resource(s)...", bootstrap.size()));
+                Manager::Resource::get_singleton() -> log("sbox", fmt::format("bootstrapping {} resource(s)...", bootstrap.size()));
                 
                 int count = 0;
                 for (const auto& name : bootstrap) {
                     if (Internal::start(name)) count++;
                 }
-                rm -> log("sbox", fmt::format("bootstrap complete — {} resource(s) started", count));
+                Manager::Resource::get_singleton() -> log("sbox", fmt::format("bootstrap complete — {} resource(s) started", count));
             });
     
             Tool::Event::bind("peer:join", [](Tool::Stack arguments) {
@@ -958,7 +930,7 @@ namespace Vital::Manager {
 
     std::string Resource::get_resources_root() {
         #if defined(VSDK_Client)
-            if (auto* am = Manager::Asset::get_singleton()) return am -> get_resources_root();
+            return Manager::Asset::get_singleton() -> get_resources_root();
         #endif
         return "resources";
     }
