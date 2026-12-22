@@ -648,7 +648,7 @@ namespace Vital::Engine {
                     godot::Vector3 spawn_rot = object -> get_sync_rotation();
                     Manager::Network::rpc(false, "_spawn_entity", (int)captured_net_id, (int)Engine::ISyncable::Type::Model, captured_name, object -> get_sync_authority(), spawn_pos, spawn_rot);
                 }
-                object -> flush_pending_force_transform();
+                object -> flush_force_transform();
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, false}));
             });
             return object;
