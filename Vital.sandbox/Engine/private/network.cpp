@@ -61,12 +61,12 @@ namespace Vital::Engine {
             const char* axis = dimension ? "dimension" : "interior";
             const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Tool::print("warn", fmt::format("{}: rejected — sender {} is not the sync authority for net_id={}", method, sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
                 return;
             }
             if (sender != 0 && !Engine::World::is_valid(value)) {
-                godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT, " from sender ", sender, " for net_id=", net_id);
+                Tool::print("warn", fmt::format("{}: rejected — {} {} is outside 0-{} from sender {} for net_id={}", method, axis, value, Engine::World::LIMIT, sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
                 return;
             }
@@ -74,7 +74,7 @@ namespace Vital::Engine {
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
             if (!node) return;
             if (sender != 0 && Engine::World::is_attached(node)) {
-                godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id, " is attached to a parent and follows its ", axis);
+                Tool::print("warn", fmt::format("{}: rejected — net_id={} is attached to a parent and follows its {}", method, net_id, axis));
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "attached", (uint32_t)net_id);
                 return;
             }
@@ -286,7 +286,7 @@ namespace Vital::Engine {
             if (!Engine::Collision_Shape::Internal::unpack_mesh_ref(params, model_name, mode, entries)) return;
             Internal::apply_mesh_ref(net_id, model_name, mode, std::move(entries));
         }
-        else godot::UtilityFunctions::push_warning("on_sync_shape: unknown type or bad params: ", shape_type);
+        else Tool::print("warn", fmt::format("on_sync_shape: unknown type or bad params: {}", Tool::to_std_string(shape_type)));
     }
 
     void Network::apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id) {
@@ -348,8 +348,8 @@ namespace Vital::Engine {
 
     void Network::on_receive(godot::Dictionary data) {
         try { Manager::Network::get_singleton() -> on_packet_received(data); }
-        catch (const std::exception& e) { godot::UtilityFunctions::push_warning(godot::String("Vital.network: dropped malformed packet - ") + e.what()); }
-        catch (...) { godot::UtilityFunctions::push_warning("Vital.network: dropped malformed packet"); }
+        catch (const std::exception& e) { Tool::print("warn", fmt::format("Vital.network: dropped malformed packet - {}", e.what())); }
+        catch (...) { Tool::print("warn", "Vital.network: dropped malformed packet"); }
     }
 
     void Network::on_kick(godot::String reason) {
@@ -455,7 +455,7 @@ namespace Vital::Engine {
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;
                     }
-                    else godot::UtilityFunctions::push_warning("on_spawn_entity [PhysicsBody]: unknown sub-type=", name);
+                    else Tool::print("warn", fmt::format("on_spawn_entity [PhysicsBody]: unknown sub-type={}", Tool::to_std_string(name)));
 
                     if (entity) {
                         entity -> net_id = (uint32_t)net_id;
@@ -475,7 +475,7 @@ namespace Vital::Engine {
                     break;
                 }
                 default: {
-                    godot::UtilityFunctions::push_warning("on_spawn_entity: unknown type_id=", type_id);
+                    Tool::print("warn", fmt::format("on_spawn_entity: unknown type_id={}", type_id));
                     break;
                 }
             }
@@ -626,7 +626,7 @@ namespace Vital::Engine {
             else if (k == "use_as_steering")        wheel -> set_use_as_steering((bool)value);
             else if (k == "friction_slip")          wheel -> set_friction_slip((float)value);
             else if (k == "roll_influence")         wheel -> set_roll_influence((float)value);
-            else godot::UtilityFunctions::push_warning("on_sync_wheel_config: unknown key: ", key);
+            else Tool::print("warn", fmt::format("on_sync_wheel_config: unknown key: {}", Tool::to_std_string(key)));
         #endif
     }
 
@@ -660,13 +660,13 @@ namespace Vital::Engine {
                 case 1: model -> apply_stop_animation_layer(layer, blend_time); break;
                 case 2: model -> apply_set_animation_layer_weight(layer, weight, blend_time); break;
                 case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
-                default: godot::UtilityFunctions::push_warning("on_sync_anim_layer: unknown mode=", mode); break;
+                default: Tool::print("warn", fmt::format("on_sync_anim_layer: unknown mode={}", mode)); break;
             }
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_anim_layer: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Tool::print("warn", fmt::format("on_sync_anim_layer: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -697,7 +697,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_anim_layer_filter: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Tool::print("warn", fmt::format("on_sync_anim_layer_filter: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -761,7 +761,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_component_transform: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Tool::print("warn", fmt::format("on_sync_component_transform: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
                 return;
             }
@@ -793,7 +793,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_blendshape: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Tool::print("warn", fmt::format("on_sync_blendshape: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
                 return;
             }
