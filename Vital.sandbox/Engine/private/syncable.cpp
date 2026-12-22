@@ -23,6 +23,7 @@
 ///////////////////////////////
 
 namespace Vital::Engine {
+    // Internals //
     float ISyncable::Internal::read_f32(const godot::PackedByteArray& buffer, int offset) {
         uint32_t raw = (uint8_t)buffer[offset]
                      | ((uint8_t)buffer[offset + 1] << 8)
