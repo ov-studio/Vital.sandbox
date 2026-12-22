@@ -41,12 +41,6 @@ namespace Vital::Engine {
 
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        
-        auto set_world = [&](godot::Node* node) {
-            if (dimension) Engine::World::set_dimension(node, value);
-            else Engine::World::set_interior(node, value);
-        };
-
         #if defined(VSDK_Client)
             if (Internal::rpc_sender() != 1) return;
             if (!entity) {
@@ -55,7 +49,10 @@ namespace Vital::Engine {
             }
 
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-            if (node) set_world(node);
+            if (node) {
+                if (dimension) Engine::World::set_dimension(node, value);
+                else Engine::World::set_interior(node, value);
+            }
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
@@ -80,7 +77,8 @@ namespace Vital::Engine {
                 return;
             }
             
-            set_world(node);
+            if (dimension) Engine::World::set_dimension(node, value);
+            else Engine::World::set_interior(node, value);
             Manager::Network::rpc(false, method, net_id, value);
         #endif
     }
