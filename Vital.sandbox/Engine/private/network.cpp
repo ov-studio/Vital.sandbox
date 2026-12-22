@@ -32,8 +32,6 @@
 // Vital: Engine: Network //
 /////////////////////////////
 
-// TODO: Improve?
-
 namespace Vital::Engine {
     // Helpers //
     int Network::Internal::rpc_sender() {
@@ -320,10 +318,10 @@ namespace Vital::Engine {
                 child_node -> set_position(fpos);
                 child_node -> set_rotation_degrees(frot);
                 child_node -> set_scale(fscale);
-                child_sync -> sync_last_pos  = fpos;
-                child_sync -> sync_last_rot  = frot;
-                child_sync -> sync_sleeping  = false;
-                child_sync -> sync_accum     = 0.0f;
+                child_sync -> sync_last_pos = fpos;
+                child_sync -> sync_last_rot = frot;
+                child_sync -> sync_sleeping = false;
+                child_sync -> sync_accum = 0.0f;
             }
         }
     }
@@ -638,6 +636,7 @@ namespace Vital::Engine {
             if (!vehicle) return;
             auto wheel = Internal::find_wheel(vehicle, wheel_id);
             if (!wheel) return;
+
             wheel -> set_position(position);
             wheel -> set_rotation(rotation);
             wheel -> refresh();
