@@ -264,8 +264,7 @@ namespace Vital::Manager {
     }
 
     void Asset::broadcast_manifest(int peer_id, bool deferred) {
-        auto nm = Manager::Network::get_singleton();
-        const std::unordered_set<int> all_peers = (peer_id == -1) ? nm -> get_connected_peers() : std::unordered_set<int>{ peer_id };
+        const std::unordered_set<int> all_peers = (peer_id == -1) ? Manager::Network::get_singleton() -> get_connected_peers() : std::unordered_set<int>{ peer_id };
     
         if (deferred) {
             for (int pid : all_peers) {
@@ -293,7 +292,7 @@ namespace Vital::Manager {
                 msg.object[fmt::format("asset_group_{}", i)] = Tool::StackValue(entry.group);
                 i++;
             }
-            nm -> send(msg, pid);
+            Manager::Network::get_singleton() -> send(msg, pid);
             log("sbox", fmt::format("sent manifest ({} assets) to peer {}", (int)registered_assets.size(), pid));
         }
     }
