@@ -64,11 +64,9 @@ namespace Vital::Engine {
         rapidjson::Document document;
         document.SetArray();
         auto& alloc = document.GetAllocator();
-        if (auto kit = Manager::Kit::get_singleton()) {
-            for (const char* config : { "config/console", "config/mainmenu", "config/screenshot" }) {
-                const auto bind = kit -> get_json_value(config, "bind");
-                if (bind.is<std::string>()) document.PushBack(rapidjson::Value(bind.as<std::string>().c_str(), alloc), alloc);
-            }
+        for (const char* config : { "config/console", "config/mainmenu", "config/screenshot" }) {
+            const auto bind = Manager::Kit::get_singleton() -> get_json_value(config, "bind");
+            if (bind.is<std::string>()) document.PushBack(rapidjson::Value(bind.as<std::string>().c_str(), alloc), alloc);
         }
         rapidjson::StringBuffer buffer;
         rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
