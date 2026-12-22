@@ -289,7 +289,7 @@ namespace Vital::Engine {
         buf.resize(8 + SYNC_PACKET_MAX);
         int written = encode_entry(buf, 8, net_id, clock_stamp(), cur_pos, cur_rot, cur_vel, cur_scale);
         if (written <= 0) return;
-        
+
         buf.resize(8 + written);
         Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
         Internal::write_u32(buf, 4, (uint32_t)written);
