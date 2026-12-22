@@ -120,8 +120,8 @@ namespace Vital::Engine {
             // Hooks //
             void _ready_sync(int authority_peer) {
                 sync_authority = authority_peer;
-                sync_last_pos = Base::get_global_position();
-                sync_last_rot = Base::get_rotation_degrees();
+                sync_last_position = Base::get_global_position();
+                sync_last_rotation = Base::get_rotation_degrees();
                 sync_sleeping = false;
                 sync_accum = 0.0f;
                 reset_sync_state();
