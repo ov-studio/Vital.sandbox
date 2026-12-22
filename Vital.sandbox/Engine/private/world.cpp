@@ -94,12 +94,11 @@ namespace Vital::Engine {
         if (key == 0) return default_space;
         auto it = spaces.find(key);
         if (it != spaces.end()) return it -> second;
-        auto server = godot::PhysicsServer3D::get_singleton();
-        auto space = server -> space_create();
-        server -> space_set_active(space, true);
+        auto space = godot::PhysicsServer3D::get_singleton() -> space_create();
+        godot::PhysicsServer3D::get_singleton() -> space_set_active(space, true);
         // A new space's default area starts empty: copy the default world's environment
         for (auto param : {godot::PhysicsServer3D::AREA_PARAM_GRAVITY, godot::PhysicsServer3D::AREA_PARAM_GRAVITY_VECTOR, godot::PhysicsServer3D::AREA_PARAM_LINEAR_DAMP, godot::PhysicsServer3D::AREA_PARAM_ANGULAR_DAMP}) {
-            server -> area_set_param(space, param, server -> area_get_param(default_space, param));
+            godot::PhysicsServer3D::get_singleton() -> area_set_param(space, param, godot::PhysicsServer3D::get_singleton() -> area_get_param(default_space, param));
         }
         spaces[key] = space;
         return space;
@@ -108,12 +107,11 @@ namespace Vital::Engine {
     // Entering the tree resets a body to the default space, so this runs again after reparents
     void World::Internal::set_space(godot::CollisionObject3D* object, godot::RID space) {
         if (!object -> is_inside_tree()) return;
-        auto server = godot::PhysicsServer3D::get_singleton();
         auto rid = object -> get_rid();
         if (godot::Object::cast_to<godot::Area3D>(object)) {
-            if (server -> area_get_space(rid) != space) server -> area_set_space(rid, space);
+            if (godot::PhysicsServer3D::get_singleton() -> area_get_space(rid) != space) godot::PhysicsServer3D::get_singleton() -> area_set_space(rid, space);
         }
-        else if (server -> body_get_space(rid) != space) server -> body_set_space(rid, space);
+        else if (godot::PhysicsServer3D::get_singleton() -> body_get_space(rid) != space) godot::PhysicsServer3D::get_singleton() -> body_set_space(rid, space);
     }
 
     void World::Internal::notify(godot::Node3D* node, int dimension, int interior) {
@@ -205,16 +203,14 @@ namespace Vital::Engine {
     // Client: full re-apply when the active camera, or its dimension / interior, changes (incl. none).
     // Both: newly added Core children get gated / moved into their physics space.
     void World::refresh() {
-        auto core = Vital::Engine::Core::get_singleton();
-        if (!core) return;
         #if defined(VSDK_Client)
         auto viewer = Internal::get_viewer();
         if (!Internal::refreshed || !(viewer == Internal::last_viewer)) {
             Internal::refreshed = true;
             Internal::last_viewer = viewer;
             dirty = false;
-            Internal::apply(core, viewer);
-            Internal::sync_children(core, viewer, false);
+            Internal::apply(Vital::Engine::Core::get_singleton(), viewer);
+            Internal::sync_children(Vital::Engine::Core::get_singleton(), viewer, false);
             return;
         }
         #else
@@ -222,17 +218,15 @@ namespace Vital::Engine {
         #endif
         if (!dirty) return;
         dirty = false;
-        Internal::sync_children(core, viewer);
+        Internal::sync_children(Vital::Engine::Core::get_singleton(), viewer);
     }
 
     void World::reset() {
-        auto server = godot::PhysicsServer3D::get_singleton();
-        if (server && !Internal::spaces.empty()) {
-            auto core = Vital::Engine::Core::get_singleton();
-            auto viewport = core ? core -> get_viewport() : nullptr;
+        if (!Internal::spaces.empty()) {
+            auto viewport = Vital::Engine::Core::get_singleton() -> get_viewport();
             auto world = viewport ? viewport -> get_world_3d() : godot::Ref<godot::World3D>();
-            if (world.is_valid()) Internal::release(core, world -> get_space());
-            for (auto& [key, space] : Internal::spaces) server -> free_rid(space);
+            if (world.is_valid()) Internal::release(Vital::Engine::Core::get_singleton(), world -> get_space());
+            for (auto& [key, space] : Internal::spaces) godot::PhysicsServer3D::get_singleton() -> free_rid(space);
         }
         Internal::spaces.clear();
         Internal::refreshed = false;
