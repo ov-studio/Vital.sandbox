@@ -22,14 +22,35 @@
 // Vital: Engine: Network //
 /////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class Vehicle_Wheel;
 
     class Network : public godot::Node {
         GDCLASS(Network, godot::Node)
 
+        public:
+            struct Payload {
+                int id = 0;
+                godot::PackedByteArray data;
+            };
         private:
+            // Internals //
+            struct Internal {
+                public:
+                    // Helpers //
+                    static int rpc_sender();
+                    static void sync_world(int net_id, int value, bool dimension);
+                    static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
+                    static godot::Node3D* find_vehicle_node(uint32_t net_id);
+                    static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
+            };
+
+
+            // Members //
+            std::unordered_map<std::string, std::function<void(const Payload&)>> handlers;
+
+
+            // Instantiators //
             static void _bind_methods() {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_auth", "id", "data"), &Network::on_auth);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_receive", "data"), &Network::on_receive);
@@ -70,26 +91,6 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_transform", "net_id", "component", "transform"), &Network::on_sync_component_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_blendshape", "net_id", "component", "blend_shape", "value"), &Network::on_sync_blendshape);
             }
-        public:
-            struct Payload {
-                int id = 0;
-                godot::PackedByteArray data;
-            };
-        private:
-            // Internals //
-            struct Internal {
-                public:
-                    // Helpers //
-                    static int rpc_sender();
-                    static void sync_world(int net_id, int value, bool dimension);
-                    static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
-                    static godot::Node3D* find_vehicle_node(uint32_t net_id);
-                    static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
-            };
-
-
-            // Members //
-            std::unordered_map<std::string, std::function<void(const Payload&)>> handlers;
         public:
             // Managers //
             void setup_rpc();
