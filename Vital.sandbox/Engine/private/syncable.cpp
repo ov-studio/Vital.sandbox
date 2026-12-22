@@ -209,7 +209,7 @@ namespace Vital::Engine {
         Engine::World::set_dimension(self_node, captured_dimension);
         Engine::World::set_interior(self_node, captured_interior);
         sync_parent_net_id = parent_net_id;
-        sync_last_pos = get_sync_position(); 
+        sync_last_pos = get_sync_position();
         sync_last_rot = get_sync_rotation();
         sync_last_vel = godot::Vector3();
         sync_sleeping = false;
