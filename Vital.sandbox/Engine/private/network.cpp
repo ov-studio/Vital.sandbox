@@ -102,8 +102,7 @@ namespace Vital::Engine {
         auto* body_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(body_entity));
         if (!body_node) return;
 
-        // The model asset isn't loaded yet (first start of a resource, a restart, slow downloads): wait for it
-        // instead of building from nothing and leaving the body without collision for good.
+        // Wait for the asset, otherwise the body is left without collision.
         if (!Engine::Model::is_model_loaded(model_name)) {
             Engine::Model::when_loaded(model_name, [net_id, model_name, mode, entries]() {
                 if (!Manager::Network::get_singleton() -> find_syncable(net_id)) return; // destroyed while waiting
@@ -112,11 +111,10 @@ namespace Vital::Engine {
             return;
         }
 
-        // Wait until the body is actually in the scene tree before touching it.
         Engine::Core::get_singleton() -> execute_when_ready(body_node, nullptr,
             [model_name, entries, mode](godot::Node3D* body_node, godot::Node*) {
 
-            // Shapes are built from the asset and shared between every body that references the same mesh
+            // Shapes are cached per asset mesh and shared between bodies.
             auto get_shape = [&](const std::string& component, const std::string& shape_type) -> godot::Ref<godot::Shape3D> {
                 if (component.empty()) return {};
                 const std::string key = fmt::format("{}|{}|{}", model_name, component, shape_type);
@@ -127,7 +125,7 @@ namespace Vital::Engine {
                 if (scene.is_null()) return {};
                 godot::Node* instance = scene -> instantiate();
                 if (!instance) return {};
-                // Same layout as a Model entity: the scene root is a child of the node the component path starts from
+                // Component paths start from the scene root's parent, as in a Model entity.
                 auto* holder = memnew(godot::Node);
                 holder -> add_child(instance);
                 godot::Ref<godot::Shape3D> shape;
@@ -138,29 +136,21 @@ namespace Vital::Engine {
             };
 
             auto* col = Engine::Collision_Shape::find_or_create(body_node, true);
-            // Clear any previous per-mesh shapes. They may live under the anchor
-            // (old hierarchy) or directly under the physics body (new hierarchy).
+            // Remove earlier per-mesh shapes.
             Engine::Collision_Shape::destroy_others(body_node, col);
 
             for (const auto& entry : entries) {
                 godot::Ref<godot::Shape3D> shape = get_shape(entry.component, entry.type);
                 if (!shape.is_valid()) continue;
 
-                // Single mesh (no include_children): the server assigned the shape straight
-                // onto its Collision_Shape with no anchor/children, so `col` itself is the
-                // right (and only) destination here too.
+                // Single mesh: the shape goes on `col` itself.
                 if (mode == Engine::Collision_Shape::MeshRefMode::Single) {
                     col -> assign_shape(shape, entry.xform);
                     return; // single mode only ever sends one entry
                 }
 
-                // include_children: parent each per-mesh Collision_Shape
-                // DIRECTLY under the physics body (body_node), not under the
-                // intermediate anchor `col`. Nested CollisionShape3D under another
-                // CollisionShape3D often fails to register with the shape owner -
-                // debug wireframe appears but character never collides. Parenting
-                // to the body keeps the exact same local transform (visualizer
-                // stays put) while making the shape a proper direct contributor.
+                // Per-mesh shapes must be direct children of the body: a CollisionShape3D
+                // nested under another one does not collide.
                 Engine::Collision_Shape::create(body_node, true) -> assign_shape(shape, entry.xform);
             }
         });
@@ -240,17 +230,9 @@ namespace Vital::Engine {
         auto node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
         if (!node) return;
 
-        // Find existing Collision_Shape child or create one
         auto* col = Engine::Collision_Shape::find_or_create(node, true);
 
-        // FIXED: now routes through Collision_Shape::assign_shape(), which sets
-        // the native shape AND (client-only) keeps current_shape + the debug
-        // wireframe in sync itself. Previously this called set_shape() directly
-        // and then had to separately walk the Lua API registry to find a
-        // matching Instance and manually call refresh_debug_mesh() on it — that
-        // walk relied on the Instance already existing at this exact point,
-        // which wasn't guaranteed, and it's also just redundant work now that
-        // the engine node owns its own debug state.
+        // assign_shape() also keeps the client's debug wireframe in sync.
         std::string type = Tool::to_std_string(shape_type);
         if (type == "box" && params.size() >= 3) {
             godot::Ref<godot::BoxShape3D> s; s.instantiate();
@@ -285,10 +267,7 @@ namespace Vital::Engine {
             col -> assign_shape(s);
         }
         else if (type == "mesh_children") {
-            // Remove any existing mesh-children shapes. They may live nested under
-            // the anchor `col` (old/buggy hierarchy this branch used to create) or
-            // directly under the body node (correct hierarchy — see the FIXED note
-            // below). Clear both so a re-sync doesn't leave stale/duplicate shapes.
+            // Remove earlier per-mesh shapes, under `col` or directly under the body.
             Engine::Collision_Shape::destroy_others(node, col);
 
             // Parse entries. Layout per child:
@@ -323,17 +302,7 @@ namespace Vital::Engine {
                     shape = s;
                 }
 
-                // FIXED: parent directly under the body (`node`), i.e. as a SIBLING
-                // of the anchor `col`, not as col's child. This matches the real
-                // server-side hierarchy set_shape_mesh actually builds (per-mesh
-                // shapes are parented under physics_body, never under the anchor
-                // Collision_Shape) and matches apply_mesh_ref's proven-working
-                // parenting used for everyone already connected when the shape is
-                // (re)built. Nesting under `col`, as this branch used to do, left
-                // these shapes unregistered with the body's physics shape owner —
-                // the debug wireframe still rendered, but nothing actually
-                // collided. That's why late-joining players fell straight through
-                // the town floor while everyone already connected was fine.
+                // Must be a direct child of the body (not of `col`), or it does not collide.
                 auto* child = Engine::Collision_Shape::create(node, true);
                 godot::Basis basis = godot::Basis::from_euler(godot::Vector3(godot::Math::deg_to_rad(rx), godot::Math::deg_to_rad(ry), godot::Math::deg_to_rad(rz)));
                 child -> assign_shape(shape, godot::Transform3D(basis, godot::Vector3(px, py, pz)));
@@ -351,16 +320,8 @@ namespace Vital::Engine {
         #endif
     }
 
-    // on_reparent_entity — server → all clients
-    // Moves the remote node for net_id under the remote node for parent_net_id
-    // (or back to Core root when parent_net_id == 0).
-    // Only the client-side scene tree is touched; the server already performed
-    // the real reparent before broadcasting this RPC.
-    //
-    // Both the child and parent may not be in sync_id_map yet when this RPC
-    // arrives (e.g. if apply_reparent_entity races with on_spawn_entity on the
-    // same frame).  If either is missing we buffer the reparent in
-    // pending_reparent_syncs; poll() replays it once both register.
+    // Moves the node for net_id under parent_net_id (0 = back to Core).
+    // Does nothing if either entity is not registered yet: callers buffer that case.
     void Network::apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id) {
         auto mgr  = Manager::Network::get_singleton();
         auto core = Engine::Core::get_singleton();
@@ -374,63 +335,30 @@ namespace Vital::Engine {
         godot::Node* target = core;
         if (parent_net_id != 0) {
             Engine::ISyncable* parent_sync = mgr -> find_syncable(parent_net_id);
-            if (!parent_sync) return;  // caller must retry
+            if (!parent_sync) return;
             auto parent_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(parent_sync));
             if (!parent_node) return;
             target = parent_node;
         }
 
         if (child_node -> is_inside_tree() && child_node -> get_parent() != target) {
-            // FIXED (again, correctly this time): keep_global_transform=false.
-            // on_spawn_entity now sends a parented entity's raw LOCAL offset
-            // directly (see the spawn-loop comment in
-            // Manager/private/network.cpp) instead of a computed global
-            // position, so the node's current transform at this point
-            // already holds the correct local value — it was just applied
-            // globally as a harmless placeholder while still parented to
-            // Core. keep_global=false leaves that value untouched across the
-            // reparent instead of recomputing it from (racy) live global
-            // positions, so it's already correct the instant parenting
-            // actually happens.
+            // keep_global_transform=false: the node already holds its local transform.
             child_node -> reparent(target, false);
         }
-        Engine::World::apply(child_node); // inheritance may have changed
+        Engine::World::apply(child_node); // parent change can alter the inherited world
 
-        // Switch sync coordinate space for every ISyncable type (Model,
-        // Physics_Body subtypes, or anything added later).
-        // set_sync_parent_net_id is defined once on ISyncable — no per-type
-        // casting required here.  Baseline re-seed must happen AFTER reparent
-        // so get_sync_position/rotation already return local-space values.
+        // Switch to the new coordinate space. Re-seed only after the reparent, so the
+        // getters return values in that space.
         child_sync -> set_sync_parent_net_id(parent_net_id);
         child_sync -> sync_last_pos  = child_sync -> get_sync_position();
         child_sync -> sync_last_rot  = child_sync -> get_sync_rotation();
         child_sync -> sync_last_vel  = godot::Vector3();
 
-        // FIXED: the re-seed above only resets the last known transform, not the
-        // INTERPOLATION ring buffer (sync_push_snapshot / interp_process).
-        // Any snapshots pushed before this reparent were captured in the
-        // OLD coordinate space (global, while still parented to Core);
-        // interp_process doesn't know the coordinate space changed and
-        // will happily keep blending toward/from those stale entries once
-        // they're reinterpreted as local-space. The physics body itself
-        // never reparents (bodies are always Core children), so this only
-        // ever shows up on reparented Models — which is exactly why a
-        // kicked ball's visual mesh drifts away from its (correct)
-        // collision shape after a late join or set_parent() call, while
-        // an idle one looks fine (its stale global snapshot happens to
-        // already sit near local (0,0,0)). reset_sync_state() wipes the
-        // buffer so the very next snapshot starts a clean interpolation
-        // baseline in the new coordinate space — the same fix already
-        // used for authority changes elsewhere in this file.
+        // Drop interpolation snapshots taken in the old coordinate space.
         child_sync -> reset_sync_state();
 
         #if defined(VSDK_Client)
-        // If a on_force_transform was buffered because it arrived before this
-        // reparent (or while reparent was still pending), apply it now that
-        // we are in the correct parent-relative coordinate space.  Without
-        // this, the zeroed local position above would stick until a later
-        // force arrives — which is exactly the "local controller needs a
-        // timer" bug.  Helpers only exist on the client build.
+        // Apply a force transform that arrived before this reparent.
         {
             godot::Vector3 fpos, frot;
             godot::Vector3 fscale = godot::Vector3(1,1,1);
@@ -657,7 +585,6 @@ namespace Vital::Engine {
         auto node = entity -> get_sync_node();
         if (!node) return;
 
-        // Parent-relative or global depending on sync coordinate space.
         if (entity -> get_sync_parent_net_id() != 0) {
             node -> set_position(pos);
             node -> set_rotation_degrees(rot);
