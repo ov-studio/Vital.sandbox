@@ -312,7 +312,7 @@ namespace Vital::Engine {
         child_sync -> reset_sync_state();
         {
             godot::Vector3 fpos, frot;
-            godot::Vector3 fscale = godot::Vector3(1,1,1);
+            godot::Vector3 fscale = godot::Vector3(1, 1, 1);
             if (Manager::Network::get_singleton() -> take_pending_force_transform(net_id, fpos, frot, fscale)) {
                 child_node -> set_position(fpos);
                 child_node -> set_rotation_degrees(frot);
