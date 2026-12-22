@@ -84,6 +84,10 @@ namespace Vital::Engine {
 
             // Managers //
             void setup_rpc();
+            void sync_world(int net_id, int value, bool dimension);
+            static void apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params);
+            static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
+            static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
 
 
             // Signals //
@@ -100,15 +104,6 @@ namespace Vital::Engine {
             void _wake_sync();
             void _kick(godot::String reason);
             void _sync_shape(int net_id, godot::String shape_type, godot::Array params);
-            static void apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params);
-            // Rebuilds "mesh_ref" shapes (see Collision_Shape::set_shape_mesh) locally
-            // from the client's own already-loaded model *asset* (referenced by name)
-            // instead of transmitted vertex/face data. The model entity doesn't have to
-            // exist (it may already be destroyed), only the asset must be - if it isn't
-            // loaded yet the call waits for it. Retries itself (via Core::enqueue) until
-            // the body is registered, then waits for it to be in-tree via Core::execute_when_ready.
-            static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
-            static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
             void _spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
             void _sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
             void _sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
