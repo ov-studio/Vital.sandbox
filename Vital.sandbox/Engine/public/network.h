@@ -24,26 +24,30 @@
 
 // TODO: Improve
 namespace Vital::Engine {
+    class Vehicle_Wheel;
+
     class Network : public godot::Node {
         GDCLASS(Network, godot::Node)
 
         private:
             static void _bind_methods() {
-                godot::ClassDB::bind_method(godot::D_METHOD("setup_rpc"), &Network::setup_rpc);
                 godot::ClassDB::bind_method(godot::D_METHOD("_receive", "data"), &Network::_receive);
-                godot::ClassDB::bind_method(godot::D_METHOD("_spawn_entity", "net_id", "type_id", "name", "authority"), &Network::_spawn_entity);
+                godot::ClassDB::bind_method(godot::D_METHOD("_kick", "reason"), &Network::_kick);
+                godot::ClassDB::bind_method(godot::D_METHOD("_spawn_entity", "net_id", "type_id", "name", "authority", "init_pos", "init_rot"), &Network::_spawn_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("_destroy_entity", "net_id"), &Network::_destroy_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("_set_authority", "net_id", "peer_id"), &Network::_set_authority);
+                godot::ClassDB::bind_method(godot::D_METHOD("_reparent_entity", "net_id", "parent_net_id"), &Network::_reparent_entity);
+                godot::ClassDB::bind_method(godot::D_METHOD("_force_transform", "net_id", "pos", "rot", "scale"), &Network::_force_transform);
+                godot::ClassDB::bind_method(godot::D_METHOD("_spawn_wheel", "net_id", "wheel_id", "position", "rotation"), &Network::_spawn_wheel);
+                godot::ClassDB::bind_method(godot::D_METHOD("_sync_config", "rate", "buffer_delay_max", "jitter_margin", "snap_threshold"), &Network::_sync_config);
+                godot::ClassDB::bind_method(godot::D_METHOD("_sync_fps_limit", "limit"), &Network::_sync_fps_limit);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_entities", "data"), &Network::_sync_entities);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_state", "data"), &Network::_sync_state);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_client", "data"), &Network::_sync_client);
-                godot::ClassDB::bind_method(godot::D_METHOD("_sync_config", "rate", "buffer_delay_max", "jitter_margin", "snap_threshold"), &Network::_sync_config);
-                godot::ClassDB::bind_method(godot::D_METHOD("_sync_fps_limit", "limit"), &Network::_sync_fps_limit);
                 godot::ClassDB::bind_method(godot::D_METHOD("_wake_sync"), &Network::_wake_sync);
-                godot::ClassDB::bind_method(godot::D_METHOD("_kick", "reason"), &Network::_kick);
+                godot::ClassDB::bind_method(godot::D_METHOD("_sync_dimension", "net_id", "dimension"), &Network::_sync_dimension);
+                godot::ClassDB::bind_method(godot::D_METHOD("_sync_interior", "net_id", "interior"), &Network::_sync_interior);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_shape", "net_id", "shape_type", "params"), &Network::_sync_shape);
-                godot::ClassDB::bind_method(godot::D_METHOD("_reparent_entity", "net_id", "parent_net_id"), &Network::_reparent_entity);
-                godot::ClassDB::bind_method(godot::D_METHOD("_spawn_wheel", "net_id", "wheel_id", "position", "rotation"), &Network::_spawn_wheel);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_wheel_config", "net_id", "wheel_id", "key", "value"), &Network::_sync_wheel_config);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_wheel_transform", "net_id", "wheel_id", "position", "rotation"), &Network::_sync_wheel_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_anim_layer", "net_id", "layer", "mode", "name", "loop", "speed", "weight", "blend_time"), &Network::_sync_anim_layer);
@@ -52,9 +56,6 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_component_render", "net_id", "component", "state"), &Network::_sync_component_render);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_component_transform", "net_id", "component", "transform"), &Network::_sync_component_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("_sync_blendshape", "net_id", "component", "blend_shape", "value"), &Network::_sync_blendshape);
-                godot::ClassDB::bind_method(godot::D_METHOD("_force_transform", "net_id", "pos", "rot", "scale"), &Network::_force_transform);
-                godot::ClassDB::bind_method(godot::D_METHOD("_sync_dimension", "net_id", "dimension"), &Network::_sync_dimension);
-                godot::ClassDB::bind_method(godot::D_METHOD("_sync_interior", "net_id", "interior"), &Network::_sync_interior);
                 godot::ClassDB::bind_method(godot::D_METHOD("_on_auth", "id", "data"), &Network::_on_auth);
                 godot::ClassDB::bind_method(godot::D_METHOD("_on_peer_authentication_failed", "id"), &Network::_on_peer_authentication_failed);
                 #if defined(VSDK_Client)
@@ -68,25 +69,32 @@ namespace Vital::Engine {
                 #endif
             }
         public:
+            struct Payload {
+                int id = 0;
+                godot::PackedByteArray data;
+            };
+        private:
+            // Internals //
+            struct Internal {
+                public:
+                    // Helpers //
+                    static int rpc_sender();
+                    static godot::Node3D* find_vehicle_node(uint32_t net_id);
+                    static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
+
+
+                    // Misc //
+                    static void sync_world(int net_id, int value, bool dimension);
+                    static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
+            };
+
+
             // Members //
-            std::function<void(int, const godot::PackedByteArray&)> on_auth;
-            std::function<void(int)> on_peer_authentication_failed;
-            #if defined(VSDK_Client)
-            std::function<void(int)> on_peer_authenticating;
-            std::function<void()> on_connected_to_server;
-            std::function<void()> on_connection_failed;
-            std::function<void()> on_server_disconnected;
-            #else
-            std::function<void(int)> on_peer_connected;
-            std::function<void(int)> on_peer_disconnected;
-            #endif
-
-
+            std::unordered_map<std::string, std::function<void(const Payload&)>> handlers;
+        public:
             // Managers //
             void setup_rpc();
-            void sync_world(int net_id, int value, bool dimension);
             static void apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params);
-            static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
             static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
 
 
@@ -102,12 +110,25 @@ namespace Vital::Engine {
             // Messaging //
             void _receive(godot::Dictionary data);
             void _kick(godot::String reason);
+
+            // Entity //
             void _spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
             void _destroy_entity(int net_id);
             void _set_authority(int net_id, int peer_id);
             void _reparent_entity(int net_id, int parent_net_id);
-            void _sync_shape(int net_id, godot::String shape_type, godot::Array params);
+            void _force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
             void _spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
+
+            // Sync //
+            void _sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
+            void _sync_fps_limit(int limit);
+            void _sync_entities(godot::PackedByteArray data);
+            void _sync_state(godot::PackedByteArray data);
+            void _sync_client(godot::PackedByteArray data);
+            void _wake_sync();
+            void _sync_dimension(int net_id, int dimension);
+            void _sync_interior(int net_id, int interior);
+            void _sync_shape(int net_id, godot::String shape_type, godot::Array params);
             void _sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
             void _sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
             void _sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time);
