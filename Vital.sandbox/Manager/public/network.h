@@ -26,8 +26,8 @@
 
 // TODO: Improve
 
-namespace Vital::Engine { 
-    class ISyncable; 
+namespace Vital::Engine {
+    class ISyncable;
 }
 
 namespace Vital::Manager {
