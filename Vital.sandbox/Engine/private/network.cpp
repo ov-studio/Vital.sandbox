@@ -520,9 +520,7 @@ namespace Vital::Engine {
         bool child_ready = child_sync  != nullptr;
         bool parent_ready = (parent_net_id == 0) || (parent_sync != nullptr);
         if (child_ready && parent_ready) apply_reparent_entity((uint32_t)net_id, (uint32_t)parent_net_id);
-        else {
-            nm -> buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
-        }
+        else nm -> buffer_reparent((uint32_t)net_id, (uint32_t)parent_net_id);
         #endif
     }
 
@@ -531,7 +529,6 @@ namespace Vital::Engine {
         auto nm = Manager::Network::get_singleton();
         Engine::ISyncable* entity = nm -> find_syncable((uint32_t)net_id);
         if (!entity) {
-            // Entity not registered yet — buffer and replay from replay_pending_syncs().
             nm -> buffer_force_transform((uint32_t)net_id, pos, rot, scale);
             return;
         }
@@ -551,12 +548,11 @@ namespace Vital::Engine {
             node -> set_rotation_degrees(rot);
         }
         node -> set_scale(scale);
-
-        entity -> sync_last_pos  = pos;
-        entity -> sync_last_rot  = rot;
-        entity -> sync_last_vel  = godot::Vector3();
-        entity -> sync_sleeping  = false;
-        entity -> sync_accum     = 0.0f;
+        entity -> sync_last_pos = pos;
+        entity -> sync_last_rot = rot;
+        entity -> sync_last_vel = godot::Vector3();
+        entity -> sync_sleeping = false;
+        entity -> sync_accum = 0.0f;
         #endif
     }
 
