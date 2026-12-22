@@ -28,8 +28,6 @@
 #endif
 
 void setup() {
-    auto nm = Vital::Manager::Network::get_singleton();
-
     #if defined(VSDK_Client)
     Vital::Tool::Event::bind("network:connect", [](Vital::Tool::Stack) {
         Vital::Tool::print("sbox", "Connecting...");
@@ -104,8 +102,7 @@ void vsdk_initialize() {
     // Network //
     #if defined(VSDK_Client)
     Vital::Tool::Event::bind("network:connect:success", [](Vital::Tool::Stack) {
-        auto nm = Vital::Manager::Network::get_singleton();
-        Vital::Tool::print("sbox", "Connected! My ID: ", nm -> get_peer_id());
+        Vital::Tool::print("sbox", "Connected! My ID: ", Vital::Manager::Network::get_singleton() -> get_peer_id());
         Vital::Engine::Model::on_connected();
         #if defined(VSDK_Client)
         Vital::Engine::Core::get_singleton() -> get_environment();
@@ -136,12 +133,11 @@ void vsdk_initialize() {
         static bool network_initialized = false;
         if (!network_initialized) {
             network_initialized = true;
-            auto nm = Vital::Manager::Network::get_singleton();
             #if !defined(VSDK_Client)
                 auto& server_config = Vital::Engine::Core::get_singleton() -> get_server_config();
                 server_config.load();
-                nm -> host(server_config);
-                if (!nm -> is_connected()) return;
+                Vital::Manager::Network::get_singleton() -> host(server_config);
+                if (!Vital::Manager::Network::get_singleton() -> is_connected()) return;
                 Vital::Manager::Asset::get_singleton() -> set_http_port(server_config.get_http_port());
                 Vital::Manager::Asset::get_singleton() -> start_http_server();
                 // Announce to clients on this machine (main menu lists these), whatever ports the config picked
