@@ -44,43 +44,49 @@ namespace Vital::Engine {
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         auto mgr = Manager::Network::get_singleton();
         if (!mgr) return;
+        
         Engine::ISyncable* entity = mgr -> find_syncable((uint32_t)net_id);
         auto set_world = [&](godot::Node* node) {
             if (dimension) Engine::World::set_dimension(node, value);
             else Engine::World::set_interior(node, value);
         };
+
         #if defined(VSDK_Client)
-        if (Internal::rpc_sender() != 1) return;
-        if (!entity) {
-            mgr -> defer_world_sync((uint32_t)net_id, value, dimension);
-            return;
-        }
-        auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-        if (node) set_world(node);
+            if (Internal::rpc_sender() != 1) return;
+            if (!entity) {
+                mgr -> defer_world_sync((uint32_t)net_id, value, dimension);
+                return;
+            }
+
+            auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
+            if (node) set_world(node);
         #else
-        const char* axis = dimension ? "dimension" : "interior";
-        const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
-        if (!entity) return;
-        int sender = Internal::rpc_sender();
-        if (sender != 0 && sender != entity -> get_sync_authority()) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
-            mgr -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
-            return;
-        }
-        if (sender != 0 && !Engine::World::is_valid(value)) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT, " from sender ", sender, " for net_id=", net_id);
-            mgr -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
-            return;
-        }
-        auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
-        if (!node) return;
-        if (sender != 0 && Engine::World::is_attached(node)) {
-            godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id, " is attached to a parent and follows its ", axis);
-            mgr -> report_violation(sender, axis, "attached", (uint32_t)net_id);
-            return;
-        }
-        set_world(node);
-        Manager::Network::rpc(false, method, net_id, value);
+            const char* axis = dimension ? "dimension" : "interior";
+            const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
+            if (!entity) return;
+
+            int sender = Internal::rpc_sender();
+            if (sender != 0 && sender != entity -> get_sync_authority()) {
+                godot::UtilityFunctions::push_warning(method, ": rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                mgr -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
+                return;
+            }
+            if (sender != 0 && !Engine::World::is_valid(value)) {
+                godot::UtilityFunctions::push_warning(method, ": rejected — ", axis, " ", value, " is outside 0-", Engine::World::LIMIT, " from sender ", sender, " for net_id=", net_id);
+                mgr -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
+                return;
+            }
+
+            auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
+            if (!node) return;
+            if (sender != 0 && Engine::World::is_attached(node)) {
+                godot::UtilityFunctions::push_warning(method, ": rejected — net_id=", net_id, " is attached to a parent and follows its ", axis);
+                mgr -> report_violation(sender, axis, "attached", (uint32_t)net_id);
+                return;
+            }
+            
+            set_world(node);
+            Manager::Network::rpc(false, method, net_id, value);
         #endif
     }
 
@@ -108,10 +114,7 @@ namespace Vital::Engine {
             return;
         }
 
-        Engine::Core::get_singleton() -> execute_when_ready(body_node, nullptr,
-            [model_name, entries, mode](godot::Node3D* body_node, godot::Node*) {
-
-            // Shapes are cached per asset mesh and shared between bodies.
+        Engine::Core::get_singleton() -> execute_when_ready(body_node, nullptr, [model_name, entries, mode](godot::Node3D* body_node, godot::Node*) {
             auto get_shape = [&](const std::string& component, const std::string& shape_type) -> godot::Ref<godot::Shape3D> {
                 if (component.empty()) return {};
                 const std::string key = fmt::format("{}|{}|{}", model_name, component, shape_type);
@@ -122,32 +125,25 @@ namespace Vital::Engine {
                 if (scene.is_null()) return {};
                 godot::Node* instance = scene -> instantiate();
                 if (!instance) return {};
-                // Component paths start from the scene root's parent, as in a Model entity.
+
                 auto* holder = memnew(godot::Node);
                 holder -> add_child(instance);
                 godot::Ref<godot::Shape3D> shape;
                 if (auto* mesh = Engine::Model::find_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
-                memdelete(holder); // never entered the tree - frees the instance with it
+                memdelete(holder); 
                 if (shape.is_valid()) Engine::Model::shape_cache[key] = shape;
                 return shape;
             };
 
             auto* col = Engine::Collision_Shape::find_or_create(body_node, true);
-            // Remove earlier per-mesh shapes.
             Engine::Collision_Shape::destroy_others(body_node, col);
-
             for (const auto& entry : entries) {
                 godot::Ref<godot::Shape3D> shape = get_shape(entry.component, entry.type);
                 if (!shape.is_valid()) continue;
-
-                // Single mesh: the shape goes on `col` itself.
                 if (mode == Engine::Collision_Shape::MeshRefMode::Single) {
                     col -> assign_shape(shape, entry.xform);
-                    return; // single mode only ever sends one entry
+                    return;
                 }
-
-                // Per-mesh shapes must be direct children of the body: a CollisionShape3D
-                // nested under another one does not collide.
                 Engine::Collision_Shape::create(body_node, true) -> assign_shape(shape, entry.xform);
             }
         });
