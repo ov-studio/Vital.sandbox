@@ -621,8 +621,9 @@ namespace Vital::Engine {
 
     // Helpers //
     void GTAO::Internal::report(const std::string& message, bool error) {
-        if (error) godot::UtilityFunctions::push_error(godot::String::utf8(message.c_str()));
-        Vital::Engine::Core::get_singleton() -> enqueue([message]() { Vital::Tool::print("sbox", message); });
+        Engine::Core::get_singleton() -> enqueue([message, error]() { 
+            Tool::print(error ? "error" : "sbox", message); 
+        });
     }
 
     bool GTAO::Internal::compile(godot::RenderingDevice* rd, const std::string& source, const char* name, godot::RID& shader, godot::RID& pipeline) {
