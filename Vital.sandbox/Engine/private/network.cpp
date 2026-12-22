@@ -92,8 +92,8 @@ namespace Vital::Engine {
 
     void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
         #if defined(VSDK_Client)
-        auto* net_mgr = Manager::Network::get_singleton();
-        Engine::ISyncable* body_entity = net_mgr -> find_syncable(net_id);
+        auto* nm = Manager::Network::get_singleton();
+        Engine::ISyncable* body_entity = nm -> find_syncable(net_id);
         if (!body_entity) {
             if (attempt >= 600) return;
             Engine::Core::get_singleton() -> enqueue([net_id, model_name, mode, entries, attempt]() {
@@ -455,13 +455,13 @@ namespace Vital::Engine {
                     Manager::Asset::get_singleton() -> queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
                 }
                 Engine::Core::get_singleton() -> add_child(object);
-                auto net_mgr = Manager::Network::get_singleton();
-                net_mgr -> register_syncable(object);
-                if (authority != net_mgr -> get_peer_id()) {
+                auto nm = Manager::Network::get_singleton();
+                nm -> register_syncable(object);
+                if (authority != nm -> get_peer_id()) {
                     object -> set_global_position(init_pos);
                     object -> set_rotation_degrees(init_rot);
                 }
-                net_mgr -> replay_pending_syncs(object);
+                nm -> replay_pending_syncs(object);
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
                 break;
             }
@@ -505,16 +505,16 @@ namespace Vital::Engine {
                     entity -> net_id = (uint32_t)net_id;
                     entity -> sync_authority = authority;
                     entity -> reset_sync_state();
-                    auto net_mgr = Manager::Network::get_singleton();
-                    net_mgr -> register_syncable(entity);
-                    if (authority != net_mgr -> get_peer_id()) {
+                    auto nm = Manager::Network::get_singleton();
+                    nm -> register_syncable(entity);
+                    if (authority != nm -> get_peer_id()) {
                         auto node = entity -> get_sync_node();
                         if (node) {
                             node -> set_global_position(init_pos);
                             node -> set_rotation_degrees(init_rot);
                         }
                     }
-                    net_mgr -> replay_pending_syncs(entity);
+                    nm -> replay_pending_syncs(entity);
                     Tool::Event::emit("entity:spawn", Tool::Stack({entity, (int32_t)sub_type, true}));
                 }
                 break;
