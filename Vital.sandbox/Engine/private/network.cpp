@@ -59,7 +59,6 @@ namespace Vital::Engine {
             if (node) set_world(node);
         #else
             if (!entity) return;
-
             int sender = Internal::rpc_sender();
             const char* axis = dimension ? "dimension" : "interior";
             const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
@@ -73,7 +72,6 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
                 return;
             }
-            
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
             if (!node) return;
             if (sender != 0 && Engine::World::is_attached(node)) {
@@ -114,7 +112,6 @@ namespace Vital::Engine {
                 const std::string key = fmt::format("{}|{}|{}", model_name, component, shape_type);
                 auto cached = Engine::Model::shape_cache.find(key);
                 if (cached != Engine::Model::shape_cache.end() && cached -> second.is_valid()) return cached -> second;
-
                 auto scene = Engine::Model::get_scene(model_name);
                 if (scene.is_null()) return {};
                 godot::Node* instance = scene -> instantiate();
@@ -395,101 +392,102 @@ namespace Vital::Engine {
 
     void Network::on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot) {
         #if defined(VSDK_Client)
-        switch (static_cast<Engine::ISyncable::Type>(type_id)) {
-            case Engine::ISyncable::Type::Model: {
-                std::string model_name = Tool::to_std_string(name);
-                auto it = Engine::Model::cache_loaded.find(model_name);
-                Engine::Model* object = memnew(Engine::Model);
-                object -> net_id = (uint32_t)net_id;
-                object -> pending_authority = authority;
-                object -> sync_authority = authority;
-                if (it != Engine::Model::cache_loaded.end()) {
-                    godot::Node* instance = it -> second -> instantiate();
-                    if (instance) object -> add_child(instance);
-                    object -> set_model_name(model_name);
-                }
-                else {
-                    object -> set_model_name(model_name);
-                    object -> placeholder = true;
-                    object -> set_visible(false);
-                    Manager::Asset::get_singleton() -> queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
-                }
-                Engine::Core::get_singleton() -> add_child(object);
-                Manager::Network::get_singleton() -> register_syncable(object);
-                if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
-                    object -> set_global_position(init_pos);
-                    object -> set_rotation_degrees(init_rot);
-                }
-                Manager::Network::get_singleton() -> replay_pending_syncs(object);
-                Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
-                break;
-            }
-            case Engine::ISyncable::Type::PhysicsBody: {
-                std::string sub = Tool::to_std_string(name);
-                Engine::ISyncable* entity = nullptr;
-                Engine::PhysicsType sub_type = Engine::PhysicsType::Rigid;
-                if (sub == "rigid_body") {
-                    sub_type = Engine::PhysicsType::Rigid;
-                    auto body = memnew(Engine::Rigid_Body);
-                    Engine::Core::get_singleton() -> add_child(body);
-                    entity = body;
-                }
-                else if (sub == "static_body") {
-                    sub_type = Engine::PhysicsType::Static;
-                    auto body = memnew(Engine::Static_Body);
-                    Engine::Core::get_singleton() -> add_child(body);
-                    entity = body;
-                }
-                else if (sub == "character_body") {
-                    sub_type = Engine::PhysicsType::Character;
-                    auto body = memnew(Engine::Character_Body);
-                    Engine::Core::get_singleton() -> add_child(body);
-                    entity = body;
-                }
-                else if (sub == "animatable_body") {
-                    sub_type = Engine::PhysicsType::Animatable;
-                    auto body = memnew(Engine::Animatable_Body);
-                    Engine::Core::get_singleton() -> add_child(body);
-                    entity = body;
-                }
-                else if (sub == "vehicle_body") {
-                    sub_type = Engine::PhysicsType::Vehicle;
-                    auto body = memnew(Engine::Vehicle_Body);
-                    Engine::Core::get_singleton() -> add_child(body);
-                    entity = body;
-                }
-                else godot::UtilityFunctions::push_warning("on_spawn_entity [PhysicsBody]: unknown sub-type=", name);
-
-                if (entity) {
-                    entity -> net_id = (uint32_t)net_id;
-                    entity -> sync_authority = authority;
-                    entity -> reset_sync_state();
-                    Manager::Network::get_singleton() -> register_syncable(entity);
-                    if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
-                        auto node = entity -> get_sync_node();
-                        if (node) {
-                            node -> set_global_position(init_pos);
-                            node -> set_rotation_degrees(init_rot);
-                        }
+            switch (static_cast<Engine::ISyncable::Type>(type_id)) {
+                case Engine::ISyncable::Type::Model: {
+                    std::string model_name = Tool::to_std_string(name);
+                    auto it = Engine::Model::cache_loaded.find(model_name);
+                    Engine::Model* object = memnew(Engine::Model);
+                    object -> net_id = (uint32_t)net_id;
+                    object -> pending_authority = authority;
+                    object -> sync_authority = authority;
+                    if (it != Engine::Model::cache_loaded.end()) {
+                        godot::Node* instance = it -> second -> instantiate();
+                        if (instance) object -> add_child(instance);
+                        object -> set_model_name(model_name);
                     }
-                    Manager::Network::get_singleton() -> replay_pending_syncs(entity);
-                    Tool::Event::emit("entity:spawn", Tool::Stack({entity, (int32_t)sub_type, true}));
+                    else {
+                        object -> set_model_name(model_name);
+                        object -> placeholder = true;
+                        object -> set_visible(false);
+                        Manager::Asset::get_singleton() -> queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
+                    }
+
+                    Engine::Core::get_singleton() -> add_child(object);
+                    Manager::Network::get_singleton() -> register_syncable(object);
+                    if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
+                        object -> set_global_position(init_pos);
+                        object -> set_rotation_degrees(init_rot);
+                    }
+                    Manager::Network::get_singleton() -> replay_pending_syncs(object);
+                    Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
+                    break;
                 }
-                break;
+                case Engine::ISyncable::Type::PhysicsBody: {
+                    std::string sub = Tool::to_std_string(name);
+                    Engine::ISyncable* entity = nullptr;
+                    Engine::PhysicsType sub_type = Engine::PhysicsType::Rigid;
+                    if (sub == "rigid_body") {
+                        sub_type = Engine::PhysicsType::Rigid;
+                        auto body = memnew(Engine::Rigid_Body);
+                        Engine::Core::get_singleton() -> add_child(body);
+                        entity = body;
+                    }
+                    else if (sub == "static_body") {
+                        sub_type = Engine::PhysicsType::Static;
+                        auto body = memnew(Engine::Static_Body);
+                        Engine::Core::get_singleton() -> add_child(body);
+                        entity = body;
+                    }
+                    else if (sub == "character_body") {
+                        sub_type = Engine::PhysicsType::Character;
+                        auto body = memnew(Engine::Character_Body);
+                        Engine::Core::get_singleton() -> add_child(body);
+                        entity = body;
+                    }
+                    else if (sub == "animatable_body") {
+                        sub_type = Engine::PhysicsType::Animatable;
+                        auto body = memnew(Engine::Animatable_Body);
+                        Engine::Core::get_singleton() -> add_child(body);
+                        entity = body;
+                    }
+                    else if (sub == "vehicle_body") {
+                        sub_type = Engine::PhysicsType::Vehicle;
+                        auto body = memnew(Engine::Vehicle_Body);
+                        Engine::Core::get_singleton() -> add_child(body);
+                        entity = body;
+                    }
+                    else godot::UtilityFunctions::push_warning("on_spawn_entity [PhysicsBody]: unknown sub-type=", name);
+
+                    if (entity) {
+                        entity -> net_id = (uint32_t)net_id;
+                        entity -> sync_authority = authority;
+                        entity -> reset_sync_state();
+                        Manager::Network::get_singleton() -> register_syncable(entity);
+                        if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
+                            auto node = entity -> get_sync_node();
+                            if (node) {
+                                node -> set_global_position(init_pos);
+                                node -> set_rotation_degrees(init_rot);
+                            }
+                        }
+                        Manager::Network::get_singleton() -> replay_pending_syncs(entity);
+                        Tool::Event::emit("entity:spawn", Tool::Stack({entity, (int32_t)sub_type, true}));
+                    }
+                    break;
+                }
+                default: {
+                    godot::UtilityFunctions::push_warning("on_spawn_entity: unknown type_id=", type_id);
+                    break;
+                }
             }
-            default: {
-                godot::UtilityFunctions::push_warning("on_spawn_entity: unknown type_id=", type_id);
-                break;
-            }
-        }
         #endif
     }
 
     void Network::on_destroy_entity(int net_id) {
         #if defined(VSDK_Client)
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        if (!entity) return;
-        entity -> destroy_sync();
+            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            if (!entity) return;
+            entity -> destroy_sync();
         #endif
     }
 
