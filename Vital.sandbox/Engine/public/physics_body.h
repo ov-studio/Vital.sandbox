@@ -68,8 +68,7 @@ namespace Vital::Engine {
 
             void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) override {
                 if (!Base::is_inside_tree()) return;
-                auto net = Manager::Network::get_singleton();
-                if (net && net -> get_peer_id() == sync_authority) return;
+                if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
 
                 sync_push_snapshot(pos, rot, vel);
                 Base::set_scale(scale);
@@ -94,8 +93,7 @@ namespace Vital::Engine {
             void reset_sync_state() override {
                 Engine::ISyncable::reset_sync_state();
                 if constexpr (std::is_base_of_v<godot::RigidBody3D, Base>) {
-                    auto net = Manager::Network::get_singleton();
-                    bool is_authority = net && net -> get_peer_id() == sync_authority;
+                    bool is_authority = Manager::Network::get_singleton() -> get_peer_id() == sync_authority;
                     Base::set_freeze_mode(godot::RigidBody3D::FREEZE_MODE_KINEMATIC);
                     Base::set_freeze_enabled(net_id == 0 ? false : !is_authority);
                 }
