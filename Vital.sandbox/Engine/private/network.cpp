@@ -164,7 +164,6 @@ namespace Vital::Engine {
 namespace Vital::Engine {
     // Managers //
     void Network::setup_rpc() {
-        // Bidirectional: clients may call these on the server (their handlers validate the sender).
         godot::Dictionary reliable;
         reliable["rpc_mode"] = (int)godot::MultiplayerAPI::RPC_MODE_ANY_PEER;
         reliable["transfer_mode"] = (int)godot::MultiplayerPeer::TRANSFER_MODE_RELIABLE;
@@ -178,7 +177,6 @@ namespace Vital::Engine {
         rpc_config("on_sync_component_transform", reliable);
         rpc_config("on_sync_blendshape", reliable);
 
-        // Server -> client only: Godot rejects these from any peer except the node's authority (the server), so a client can neither call them on the server nor on other clients.
         godot::Dictionary server_reliable = reliable.duplicate();
         server_reliable["rpc_mode"] = (int)godot::MultiplayerAPI::RPC_MODE_AUTHORITY;
         rpc_config("on_spawn_entity", server_reliable);
