@@ -617,17 +617,17 @@ namespace Vital::Engine {
             if (!wheel) return;
 
             std::string k = Tool::to_std_string(key);
-            if      (k == "radius")                   wheel -> set_radius((float)value);
-            else if (k == "suspension_rest_length")   wheel -> set_suspension_rest_length((float)value);
-            else if (k == "suspension_travel")        wheel -> set_suspension_travel((float)value);
-            else if (k == "suspension_stiffness")     wheel -> set_suspension_stiffness((float)value);
-            else if (k == "suspension_max_force")     wheel -> set_suspension_max_force((float)value);
-            else if (k == "damping_compression")      wheel -> set_damping_compression((float)value);
-            else if (k == "damping_relaxation")       wheel -> set_damping_relaxation((float)value);
-            else if (k == "use_as_traction")          wheel -> set_use_as_traction((bool)value);
-            else if (k == "use_as_steering")          wheel -> set_use_as_steering((bool)value);
-            else if (k == "friction_slip")            wheel -> set_friction_slip((float)value);
-            else if (k == "roll_influence")           wheel -> set_roll_influence((float)value);
+            if      (k == "radius")                 wheel -> set_radius((float)value);
+            else if (k == "suspension_rest_length") wheel -> set_suspension_rest_length((float)value);
+            else if (k == "suspension_travel")      wheel -> set_suspension_travel((float)value);
+            else if (k == "suspension_stiffness")   wheel -> set_suspension_stiffness((float)value);
+            else if (k == "suspension_max_force")   wheel -> set_suspension_max_force((float)value);
+            else if (k == "damping_compression")    wheel -> set_damping_compression((float)value);
+            else if (k == "damping_relaxation")     wheel -> set_damping_relaxation((float)value);
+            else if (k == "use_as_traction")        wheel -> set_use_as_traction((bool)value);
+            else if (k == "use_as_steering")        wheel -> set_use_as_steering((bool)value);
+            else if (k == "friction_slip")          wheel -> set_friction_slip((float)value);
+            else if (k == "roll_influence")         wheel -> set_roll_influence((float)value);
             else godot::UtilityFunctions::push_warning("on_sync_wheel_config: unknown key: ", key);
         #endif
     }
