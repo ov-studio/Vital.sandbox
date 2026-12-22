@@ -76,7 +76,7 @@ namespace Vital::Engine {
             };
 
             #if !defined(VSDK_Client)
-            struct PendingForceTransform {
+            struct ForceTransform {
                 godot::Vector3 pos;
                 godot::Vector3 rot;
                 godot::Vector3 scale = godot::Vector3(1, 1, 1);
@@ -130,7 +130,7 @@ namespace Vital::Engine {
             godot::Vector3 sync_last_vel;
             godot::Vector3 sync_last_scale = godot::Vector3(1, 1, 1);
             #if !defined(VSDK_Client)
-            std::optional<PendingForceTransform> pending_force_transform;
+            std::optional<ForceTransform> sync_force_pending;
             #endif
 
 
@@ -184,8 +184,8 @@ namespace Vital::Engine {
             void sync_dimension(int dimension);
             void sync_interior(int interior);
             #if !defined(VSDK_Client)
-            void force_transform_broadcast();
-            void flush_pending_force_transform();
+            void sync_force_transform();
+            void flush_force_transform();
             #endif
 
 
