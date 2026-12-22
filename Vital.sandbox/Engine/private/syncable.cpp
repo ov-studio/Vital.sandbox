@@ -188,13 +188,11 @@ namespace Vital::Engine {
 
     #if !defined(VSDK_Client)
     void ISyncable::apply_parent(godot::Node* parent_node) {
-        auto core = Engine::Core::get_singleton();
-        if (!core) return;
         godot::Node3D* self_node = get_sync_node();
         if (!self_node) return;
 
         uint32_t parent_net_id = 0;
-        godot::Node* target = core;
+        godot::Node* target = Engine::Core::get_singleton();
         if (parent_node && parent_node != target) {
             if (auto syncable = dynamic_cast<ISyncable*>(parent_node)) {
                 parent_net_id = syncable -> get_net_id();
@@ -204,8 +202,8 @@ namespace Vital::Engine {
         auto previous_dimension = Engine::World::get_dimension(self_node);
         auto previous_interior = Engine::World::get_interior(self_node);
         if (self_node -> get_parent() != target) self_node -> reparent(target, true);
-        int captured_dimension = (target == core) ? previous_dimension : Engine::World::INHERIT;
-        int captured_interior = (target == core) ? previous_interior : Engine::World::INHERIT;
+        int captured_dimension = (target == Engine::Core::get_singleton()) ? previous_dimension : Engine::World::INHERIT;
+        int captured_interior = (target == Engine::Core::get_singleton()) ? previous_interior : Engine::World::INHERIT;
         Engine::World::set_dimension(self_node, captured_dimension);
         Engine::World::set_interior(self_node, captured_interior);
         sync_parent_net_id = parent_net_id;
@@ -217,7 +215,7 @@ namespace Vital::Engine {
         uint32_t captured_net_id = net_id;
         uint32_t captured_parent_id = parent_net_id;
         godot::ObjectID captured_oid = godot::ObjectID(self_node -> get_instance_id());
-        core -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension, captured_interior]() {
+        Engine::Core::get_singleton() -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension, captured_interior]() {
             Manager::Network::rpc(false, "on_reparent_entity", (int)captured_net_id, (int)captured_parent_id);
             Manager::Network::rpc(false, "on_sync_dimension", (int)captured_net_id, captured_dimension);
             Manager::Network::rpc(false, "on_sync_interior", (int)captured_net_id, captured_interior);
@@ -249,8 +247,7 @@ namespace Vital::Engine {
 
     void ISyncable::sync_process(double delta) {
         if (!is_sync_active() || !interp_ready || net_id == 0) return;
-        auto net = Manager::Network::get_singleton();
-        if (net && net -> get_peer_id() == sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
         auto node = get_sync_node();
         if (!node) return;
         
@@ -353,12 +350,10 @@ namespace Vital::Engine {
     }
 
     void ISyncable::set_parent(godot::Node3D* parent_node) {
-        auto core = Engine::Core::get_singleton();
-        if (!core) return;
         godot::Node3D* self_node = get_sync_node();
         if (!self_node) return;
 
-        core -> execute_when_ready(self_node, parent_node, [](godot::Node3D* self_n, godot::Node* parent) {
+        Engine::Core::get_singleton() -> execute_when_ready(self_node, parent_node, [](godot::Node3D* self_n, godot::Node* parent) {
             if (auto syncable = dynamic_cast<ISyncable*>(self_n)) syncable -> apply_parent(parent);
         });
     }
@@ -367,8 +362,7 @@ namespace Vital::Engine {
 
     // Misc //
     uint16_t ISyncable::clock_stamp() {
-        auto engine = godot::Engine::get_singleton();
-        return static_cast<uint16_t>(engine -> get_physics_frames() * 1000 / engine -> get_physics_ticks_per_second());
+        return static_cast<uint16_t>(godot::Engine::get_singleton() -> get_physics_frames() * 1000 / godot::Engine::get_singleton() -> get_physics_ticks_per_second());
     }
 
     int ISyncable::encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
