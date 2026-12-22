@@ -77,22 +77,16 @@ namespace Vital::Manager {
     static void _reset_window_icon() {
         if (!_icon_custom) return;
         _icon_custom = false;
-        auto ds = godot::DisplayServer::get_singleton();
-        auto ps = godot::ProjectSettings::get_singleton();
-        auto loader = godot::ResourceLoader::get_singleton();
-        if (!ds || !ps || !loader) return;
-        godot::Ref<godot::Texture2D> texture = loader -> load(ps -> get_setting("application/config/icon"));
+        godot::Ref<godot::Texture2D> texture = godot::ResourceLoader::get_singleton() -> load(godot::ProjectSettings::get_singleton() -> get_setting("application/config/icon"));
         if (!texture.is_valid()) return;
         godot::Ref<godot::Image> image = texture -> get_image();
         if (!image.is_valid()) return;
         if (image -> is_compressed()) image -> decompress();
-        ds -> set_icon(image);
+        godot::DisplayServer::get_singleton() -> set_icon(image);
     }
 
     static void _apply_window_icon(const std::string& data) {
         if (data.size() < 12) return;
-        auto ds = godot::DisplayServer::get_singleton();
-        if (!ds) return;
         godot::PackedByteArray buffer;
         buffer.resize(data.size());
         memcpy(buffer.ptrw(), data.data(), data.size());
@@ -104,7 +98,7 @@ namespace Vital::Manager {
         else if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) status = image -> load_jpg_from_buffer(buffer);
         else if (memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WEBP", 4) == 0) status = image -> load_webp_from_buffer(buffer);
         if (status != godot::OK) return;
-        ds -> set_icon(image);
+        godot::DisplayServer::get_singleton() -> set_icon(image);
         _icon_custom = true;
     }
     #else
@@ -223,66 +217,61 @@ namespace Vital::Manager {
     // Internals //
     bool Network::Internal::send(const Tool::Stack& stack, int peer_id) {
         Tool::assert_main_thread("Network::Internal::send");
-        auto nm = Network::get_singleton();
-        if (!nm -> node || !nm -> peer.is_valid()) return false;
+        if (!Network::get_singleton() -> node || !Network::get_singleton() -> peer.is_valid()) return false;
         #if defined(VSDK_Client)
-        if (!nm -> is_connected()) return false;
+        if (!Network::get_singleton() -> is_connected()) return false;
         #endif
-        if (peer_id == 0) nm -> node -> rpc("on_receive", stack.to_dict());
-        else nm -> node -> rpc_id(peer_id, "on_receive", stack.to_dict());
+        if (peer_id == 0) Network::get_singleton() -> node -> rpc("on_receive", stack.to_dict());
+        else Network::get_singleton() -> node -> rpc_id(peer_id, "on_receive", stack.to_dict());
         return true;
     }
 
     bool Network::Internal::broadcast_sync(const godot::PackedByteArray& data) {
         Tool::assert_main_thread("Network::Internal::broadcast_sync");
-        auto nm = Network::get_singleton();
         #if defined(VSDK_Client)
             return false;
         #else
-            if (!nm -> node || !nm -> is_connected()) return false;
-            nm -> node -> rpc("on_sync_entities", data);
+            if (!Network::get_singleton() -> node || !Network::get_singleton() -> is_connected()) return false;
+            Network::get_singleton() -> node -> rpc("on_sync_entities", data);
             return true;
         #endif
     }
 
     bool Network::Internal::send_sync_to_server(const godot::PackedByteArray& data) {
         Tool::assert_main_thread("Network::Internal::send_sync_to_server");
-        auto nm = Network::get_singleton();
         #if !defined(VSDK_Client)
             return false;
         #else
-            if (!nm -> node || !nm -> is_connected()) return false;
-            nm -> node -> rpc_id(1, "on_sync_client", data);
+            if (!Network::get_singleton() -> node || !Network::get_singleton() -> is_connected()) return false;
+            Network::get_singleton() -> node -> rpc_id(1, "on_sync_client", data);
             return true;
         #endif
     }
 
     void Network::Internal::set_fps_limit(int limit) {
         Tool::assert_main_thread("Network::Internal::set_fps_limit");
-        auto nm = Network::get_singleton();
         limit = std::max(limit, 0);
         #if defined(VSDK_Client)
-        nm -> fps_limit_client = limit;
-        nm -> apply_fps_limit();
+        Network::get_singleton() -> fps_limit_client = limit;
+        Network::get_singleton() -> apply_fps_limit();
         #else
-        if (nm -> fps_limit == limit) return;
-        nm -> fps_limit = limit;
+        if (Network::get_singleton() -> fps_limit == limit) return;
+        Network::get_singleton() -> fps_limit = limit;
         // Reliable broadcast to everyone already connected; peers joining later
         // are sent the current value from on_peer_connected.
-        if (nm -> node && nm -> is_connected()) nm -> node -> rpc("on_sync_fps_limit", limit);
-        nm -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
+        if (Network::get_singleton() -> node && Network::get_singleton() -> is_connected()) Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
+        Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
     }
 
     #if defined(VSDK_Client)
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
-        auto nm = Network::get_singleton();
         _pending_logo.clear();
-        nm -> server_name.clear();
-        nm -> server_logo_url.clear();
-        nm -> server_players = -1;
-        nm -> server_max_peers = -1;
+        Network::get_singleton() -> server_name.clear();
+        Network::get_singleton() -> server_logo_url.clear();
+        Network::get_singleton() -> server_players = -1;
+        Network::get_singleton() -> server_max_peers = -1;
         if (http_port > 0) {
             const std::string info_url = fmt::format("http://{}:{}/info", ip, http_port);
             try {
@@ -301,7 +290,7 @@ namespace Vital::Manager {
                     if (server_is_dev) server_major = -1;
                     const int client_major = Tool::Version::SDK.get_network_major();
                     if ((server_major >= 0 || server_is_dev) && server_major != client_major) {
-                        nm -> log("sbox", fmt::format("server version mismatch — refused {}:{}  (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
+                        Network::get_singleton() -> log("sbox", fmt::format("server version mismatch — refused {}:{}  (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
                         Tool::Stack status;
                         status.object["reason"] = Tool::StackValue(std::string("version-mismatch"));
                         status.object["ip"] = Tool::StackValue(ip);
@@ -311,30 +300,30 @@ namespace Vital::Manager {
                         Tool::Event::emit("network:connect:fail", status);
                         return false;
                     }
-                    if (auto* am = Manager::Asset::get_singleton()) am -> set_server_http_ip(ip);
-                    if (doc.HasMember("logo") && doc["logo"].IsString()) nm -> server_logo_url = doc["logo"].GetString();
-                    if (doc.HasMember("name") && doc["name"].IsString()) nm -> server_name = doc["name"].GetString();
-                    if (doc.HasMember("players") && doc["players"].IsInt()) nm -> server_players = doc["players"].GetInt();
-                    if (doc.HasMember("max_peers") && doc["max_peers"].IsInt()) nm -> server_max_peers = doc["max_peers"].GetInt();
+                    Manager::Asset::get_singleton() -> set_server_http_ip(ip);
+                    if (doc.HasMember("logo") && doc["logo"].IsString()) Network::get_singleton() -> server_logo_url = doc["logo"].GetString();
+                    if (doc.HasMember("name") && doc["name"].IsString()) Network::get_singleton() -> server_name = doc["name"].GetString();
+                    if (doc.HasMember("players") && doc["players"].IsInt()) Network::get_singleton() -> server_players = doc["players"].GetInt();
+                    if (doc.HasMember("max_peers") && doc["max_peers"].IsInt()) Network::get_singleton() -> server_max_peers = doc["max_peers"].GetInt();
                     if (doc.HasMember("logo") && doc["logo"].IsString()) _pending_logo = _fetch_logo(doc["logo"].GetString());
-                    nm -> log("sbox", fmt::format("version pre-check ok (sdk={})", server_sdk));
+                    Network::get_singleton() -> log("sbox", fmt::format("version pre-check ok (sdk={})", server_sdk));
                 }
             }
-            catch (const std::exception& e) { nm -> log("sbox", fmt::format("version pre-check failed ({}): {}", info_url, e.what())); }
-            catch (...) { nm -> log("sbox", fmt::format("version pre-check failed ({}): unknown error", info_url)); }
+            catch (const std::exception& e) { Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed ({}): {}", info_url, e.what())); }
+            catch (...) { Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed ({}): unknown error", info_url)); }
         }
 
         Internal::disconnect_from_server();
-        nm -> kicked = false;
-        nm -> kick_reason.clear();
-        if (auto* am = Manager::Asset::get_singleton()) am -> set_server_id(ip, port);
-        nm -> create();
-        nm -> peer.instantiate();
+        Network::get_singleton() -> kicked = false;
+        Network::get_singleton() -> kick_reason.clear();
+        Manager::Asset::get_singleton() -> set_server_id(ip, port);
+        Network::get_singleton() -> create();
+        Network::get_singleton() -> peer.instantiate();
 
-        godot::Error err = nm -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
+        godot::Error err = Network::get_singleton() -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
         if (err != godot::OK) {
-            nm -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
-            nm -> peer.unref();
+            Network::get_singleton() -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
+            Network::get_singleton() -> peer.unref();
             Tool::Stack status;
             status.object["reason"] = Tool::StackValue(std::string("connect-error"));
             status.object["ip"] = Tool::StackValue(ip);
@@ -345,55 +334,53 @@ namespace Vital::Manager {
 
         auto tree = get_scene_tree();
         if (!tree) {
-            nm -> peer.unref();
+            Network::get_singleton() -> peer.unref();
             return false;
         }
 
-        if (!nm -> setup_authentication()) {
-            nm -> peer.unref();
+        if (!Network::get_singleton() -> setup_authentication()) {
+            Network::get_singleton() -> peer.unref();
             Tool::Stack status;
             status.object["reason"] = Tool::StackValue(std::string("connect-error"));
             Tool::Event::emit("network:connect:fail", status);
             return false;
         }
-        tree -> get_multiplayer() -> set_multiplayer_peer(nm -> peer);
-        nm -> wire_signals();
-        nm -> reconnect_ip = ip;
-        nm -> reconnect_port = port;
-        nm -> reconnect_http_port = http_port;
-        nm -> log("sbox", fmt::format("connecting to {}:{}", ip, port));
+        tree -> get_multiplayer() -> set_multiplayer_peer(Network::get_singleton() -> peer);
+        Network::get_singleton() -> wire_signals();
+        Network::get_singleton() -> reconnect_ip = ip;
+        Network::get_singleton() -> reconnect_port = port;
+        Network::get_singleton() -> reconnect_http_port = http_port;
+        Network::get_singleton() -> log("sbox", fmt::format("connecting to {}:{}", ip, port));
         Tool::Event::emit("network:connect", {});
         return true;
     }
 
     bool Network::Internal::reconnect() {
         Tool::assert_main_thread("Network::Internal::reconnect");
-        auto nm = Network::get_singleton();
-        if (nm -> reconnect_ip.empty() || nm -> reconnect_port <= 0) {
-            nm -> log("sbox", "reconnect failed — no previous server");
+        if (Network::get_singleton() -> reconnect_ip.empty() || Network::get_singleton() -> reconnect_port <= 0) {
+            Network::get_singleton() -> log("sbox", "reconnect failed — no previous server");
             Tool::Stack status;
             status.object["reason"] = Tool::StackValue(std::string("no-previous-server"));
             Tool::Event::emit("network:connect:fail", status);
             return false;
         }
-        nm -> log("sbox", fmt::format("reconnecting to {}:{}", nm -> reconnect_ip, nm -> reconnect_port));
-        return Internal::connect_to_server(nm -> reconnect_ip, nm -> reconnect_port, nm -> reconnect_http_port);
+        Network::get_singleton() -> log("sbox", fmt::format("reconnecting to {}:{}", Network::get_singleton() -> reconnect_ip, Network::get_singleton() -> reconnect_port));
+        return Internal::connect_to_server(Network::get_singleton() -> reconnect_ip, Network::get_singleton() -> reconnect_port, Network::get_singleton() -> reconnect_http_port);
     }
 
     bool Network::Internal::disconnect_from_server() {
         Tool::assert_main_thread("Network::Internal::disconnect_from_server");
-        auto nm = Network::get_singleton();
-        if (!nm -> peer.is_valid()) return false;
-        nm -> unwire_signals();
+        if (!Network::get_singleton() -> peer.is_valid()) return false;
+        Network::get_singleton() -> unwire_signals();
         Internal::send(Tool::Stack::make_packet(Network::Name, {
             Tool::StackValue(std::string("quit"))
         }), 1);
-        nm -> peer -> close();
-        nm -> peer.unref();
+        Network::get_singleton() -> peer -> close();
+        Network::get_singleton() -> peer.unref();
         auto tree = get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         _reset_window_icon();
-        nm -> log("sbox", "disconnected");
+        Network::get_singleton() -> log("sbox", "disconnected");
         Tool::Event::emit("network:disconnect", {});
         Engine::Core::get_singleton() -> reset();
         return true;
@@ -401,9 +388,8 @@ namespace Vital::Manager {
     #else
     bool Network::Internal::host(Config::Server& config) {
         Tool::assert_main_thread("Network::Internal::host");
-        auto nm = Network::get_singleton();
-        if (nm -> is_connected()) {
-            nm -> log("sbox", "already hosting");
+        if (Network::get_singleton() -> is_connected()) {
+            Network::get_singleton() -> log("sbox", "already hosting");
             return false;
         }
 
@@ -412,8 +398,8 @@ namespace Vital::Manager {
             godot::Ref<godot::UDPServer> probe;
             probe.instantiate();
             if (probe -> listen(net_port) != godot::OK) {
-                nm -> log("error", fmt::format("Port {} is already in use", net_port));
-                nm -> log("error", "Shutting down in 2.5 seconds...");
+                Network::get_singleton() -> log("error", fmt::format("Port {} is already in use", net_port));
+                Network::get_singleton() -> log("error", "Shutting down in 2.5 seconds...");
                 std::this_thread::sleep_for(std::chrono::milliseconds(2500));
                 std::exit(1);
                 return false;
@@ -421,28 +407,28 @@ namespace Vital::Manager {
             probe -> stop();
         }
 
-        nm -> server_config = &config;
-        nm -> create();
-        nm -> peer.instantiate();
+        Network::get_singleton() -> server_config = &config;
+        Network::get_singleton() -> create();
+        Network::get_singleton() -> peer.instantiate();
 
         // ENet with default channel count (RPC via MultiplayerAPI)
-        godot::Error err = nm -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
+        godot::Error err = Network::get_singleton() -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
         if (err != godot::OK) {
-            nm -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
-            nm -> peer.unref();
-            nm -> server_config = nullptr;
+            Network::get_singleton() -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
+            Network::get_singleton() -> peer.unref();
+            Network::get_singleton() -> server_config = nullptr;
             return false;
         }
         auto tree = get_scene_tree();
-        if (!tree) { nm -> peer.unref(); nm -> server_config = nullptr; return false; }
+        if (!tree) { Network::get_singleton() -> peer.unref(); Network::get_singleton() -> server_config = nullptr; return false; }
         // Fail closed: never accept peers without the authentication step in place
-        if (!nm -> setup_authentication()) { nm -> peer.unref(); nm -> server_config = nullptr; return false; }
-        tree -> get_multiplayer() -> set_multiplayer_peer(nm -> peer);
-        nm -> wire_signals();
+        if (!Network::get_singleton() -> setup_authentication()) { Network::get_singleton() -> peer.unref(); Network::get_singleton() -> server_config = nullptr; return false; }
+        tree -> get_multiplayer() -> set_multiplayer_peer(Network::get_singleton() -> peer);
+        Network::get_singleton() -> wire_signals();
         try {
             const std::string body = Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("ip", "api"), {}, 10);
             rapidjson::Document doc;
-            if (!doc.Parse(body.c_str()).HasParseError() && doc.IsObject() && doc.HasMember("ip") && doc["ip"].IsString()) nm -> server_ip = doc["ip"].GetString();
+            if (!doc.Parse(body.c_str()).HasParseError() && doc.IsObject() && doc.HasMember("ip") && doc["ip"].IsString()) Network::get_singleton() -> server_ip = doc["ip"].GetString();
         }
         catch (...) {}
 
@@ -460,26 +446,26 @@ namespace Vital::Manager {
         // change more often than physics steps it, so sending faster than that
         // just re-sends stale data. Clamp and warn if the owner set it higher.
         int effective_sync_rate = std::min(config.get_sync_rate(), physics_rate);
-        nm -> sync_interval                               = 1.0f / static_cast<float>(effective_sync_rate);
-        auto& sync_config = nm -> get_sync_config();
+        Network::get_singleton() -> sync_interval                               = 1.0f / static_cast<float>(effective_sync_rate);
+        auto& sync_config = Network::get_singleton() -> get_sync_config();
         sync_config.rate             = effective_sync_rate;
         sync_config.buffer_delay_max = config.get_sync_buffer_delay_max();
         sync_config.jitter_margin    = config.get_sync_jitter_margin();
         sync_config.snap_threshold   = config.get_sync_snap_threshold();
         if (effective_sync_rate < config.get_sync_rate()) {
-            nm -> log("warn", fmt::format(
+            Network::get_singleton() -> log("warn", fmt::format(
                 "network.sync_rate ({} Hz) exceeds network.physics_tick_rate ({} Hz) in config.yaml — "
                 "capping effective sync rate to {} Hz. Raise physics_tick_rate to send updates faster.",
                 config.get_sync_rate(), physics_rate, effective_sync_rate
             ));
         }
 
-        nm -> log("sbox", fmt::format(
+        Network::get_singleton() -> log("sbox", fmt::format(
             "Server is live!\n"
             "> IP — `{}`\n"
             "> Port — `{}`",
-            nm -> get_server_ip(),
-            nm -> get_server_config().get_network_port()
+            Network::get_singleton() -> get_server_ip(),
+            Network::get_singleton() -> get_server_config().get_network_port()
         ));
         Tool::Event::emit("network:host", {});
         return true;
@@ -487,29 +473,27 @@ namespace Vital::Manager {
 
     bool Network::Internal::close() {
         Tool::assert_main_thread("Network::Internal::close");
-        auto nm = Network::get_singleton();
-        if (!nm -> peer.is_valid()) return false;
-        nm -> unwire_signals();
-        nm -> connected_peers.clear();
-        nm -> admitted_count = 0;
-        nm -> peer_serials.clear();
-        nm -> peer -> close();
-        nm -> peer.unref();
+        if (!Network::get_singleton() -> peer.is_valid()) return false;
+        Network::get_singleton() -> unwire_signals();
+        Network::get_singleton() -> connected_peers.clear();
+        Network::get_singleton() -> admitted_count = 0;
+        Network::get_singleton() -> peer_serials.clear();
+        Network::get_singleton() -> peer -> close();
+        Network::get_singleton() -> peer.unref();
         auto tree = get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
-        nm -> log("sbox", "server closed");
-        Tool::LocalServer::retract_published(nm -> get_server_config().get_network_port());
+        Network::get_singleton() -> log("sbox", "server closed");
+        Tool::LocalServer::retract_published(Network::get_singleton() -> get_server_config().get_network_port());
         Tool::Event::emit("network:close", {});
         return true;
     }
 
     void Network::Internal::disconnect_peer(int peer_id, const std::string& reason) {
         Tool::assert_main_thread("Network::Internal::disconnect_peer");
-        auto nm = Network::get_singleton();
         // Unknown/stale ids must not reach ENetMultiplayerPeer::get_peer() — it
         // prints an engine error for ids missing from its peer map.
-        if (!nm -> is_peer_valid(peer_id)) { Tool::print("warn", fmt::format("Peer `{}` is not connected", peer_id)); return; }
-        auto ep = _enet_peer_for(nm -> peer, peer_id);
+        if (!Network::get_singleton() -> is_peer_valid(peer_id)) { Tool::print("warn", fmt::format("Peer `{}` is not connected", peer_id)); return; }
+        auto ep = _enet_peer_for(Network::get_singleton() -> peer, peer_id);
         if (!ep.is_valid()) return;
         // disconnect_peer() drops packets still queued for the peer, so the on_kick RPC would never leave. Disconnect later, once the queue is sent
         Network::rpc_id(false, peer_id, "on_kick", Tool::to_godot_string(reason).substr(0, 200));
@@ -568,8 +552,7 @@ namespace Vital::Manager {
             // Run after the entity spawn work already queued this frame, so a script handling a remote event
             // sees the entities spawned just before it (their Lua instances are created via Core::enqueue)
             Engine::Core::get_singleton() -> enqueue([stack]() {
-                auto sandbox = Manager::Sandbox::get_singleton();
-                auto vm = sandbox ? sandbox -> get_vm() : nullptr;
+                auto vm = Manager::Sandbox::get_singleton() -> get_vm();
                 if (vm) Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
             });
             return;
