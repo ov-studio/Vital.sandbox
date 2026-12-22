@@ -90,8 +90,8 @@ namespace Vital::Engine {
         #endif
     }
 
+    #if defined(VSDK_Client)
     void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
-        #if defined(VSDK_Client)
         auto* nm = Manager::Network::get_singleton();
         Engine::ISyncable* body_entity = nm -> find_syncable(net_id);
         if (!body_entity) {
@@ -145,7 +145,6 @@ namespace Vital::Engine {
                 Engine::Collision_Shape::create(body_node, true) -> assign_shape(shape, entry.xform);
             }
         });
-        #endif
     }
 
     godot::Node3D* Network::Internal::find_vehicle_node(uint32_t net_id) {
@@ -161,6 +160,7 @@ namespace Vital::Engine {
         }
         return nullptr;
     }
+    #endif
 }
 
 namespace Vital::Engine {
@@ -213,8 +213,8 @@ namespace Vital::Engine {
         rpc_config("on_sync_entities", server_unreliable);
     }
 
+    #if defined(VSDK_Client)
     void Network::apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params) {
-        #if defined(VSDK_Client)
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!entity) return;
 
@@ -308,7 +308,6 @@ namespace Vital::Engine {
             Internal::apply_mesh_ref(net_id, model_name, mode, std::move(entries));
         }
         else godot::UtilityFunctions::push_warning("on_sync_shape: unknown type or bad params: ", shape_type);
-        #endif
     }
 
     // Moves the node for net_id under parent_net_id (0 = back to Core).
@@ -348,7 +347,6 @@ namespace Vital::Engine {
         // Drop interpolation snapshots taken in the old coordinate space.
         child_sync -> reset_sync_state();
 
-        #if defined(VSDK_Client)
         // Apply a force transform that arrived before this reparent.
         {
             godot::Vector3 fpos, frot;
@@ -363,8 +361,8 @@ namespace Vital::Engine {
                 child_sync -> sync_accum     = 0.0f;
             }
         }
-        #endif
     }
+    #endif
 
 
     // Setters //
