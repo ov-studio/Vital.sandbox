@@ -92,10 +92,6 @@ namespace Vital::Engine {
 
             // Signals //
             void _receive(godot::Dictionary data);
-            void _spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
-            void _destroy_entity(int net_id);
-            void _reparent_entity(int net_id, int parent_net_id);
-            void _set_authority(int net_id, int peer_id);
             void _sync_entities(godot::PackedByteArray data);
             void _sync_state(godot::PackedByteArray data);
             void _sync_client(godot::PackedByteArray data);
@@ -103,6 +99,10 @@ namespace Vital::Engine {
             void _sync_fps_limit(int limit);
             void _wake_sync();
             void _kick(godot::String reason);
+            void _spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
+            void _destroy_entity(int net_id);
+            void _set_authority(int net_id, int peer_id);
+            void _reparent_entity(int net_id, int parent_net_id);
             void _sync_shape(int net_id, godot::String shape_type, godot::Array params);
             void _spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
             void _sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
@@ -116,7 +116,6 @@ namespace Vital::Engine {
             void _force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
             void _sync_dimension(int net_id, int dimension);
             void _sync_interior(int net_id, int interior);
-            void sync_world(int net_id, int value, bool dimension);
             void _on_auth(int id, godot::PackedByteArray data);
             void _on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
