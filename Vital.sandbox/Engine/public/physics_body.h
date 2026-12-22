@@ -149,7 +149,6 @@ namespace Vital::Engine {
             // Managers //
             void setup_create() {
                 #if !defined(VSDK_Client)
-                    // Server bodies are always replicated, owned by the server (authority 1) until set_syncer() hands them off
                     net_id = next_net_id++;
                     uint32_t captured_id = net_id;
                     godot::String captured_name = Tool::to_godot_string(get_sync_name());
@@ -175,10 +174,7 @@ namespace Vital::Engine {
 
             void setup_destroy() {
                 #if !defined(VSDK_Client)
-                if (net_id != 0) {
-                    // Queued so it can never overtake this entity's own spawn RPC (also sent via Core::enqueue)
-                    Manager::Network::rpc(true, "on_destroy_entity", (int)net_id);
-                }
+                if (net_id != 0) Manager::Network::rpc(true, "on_destroy_entity", (int)net_id);
                 #endif
                 Base::queue_free();
             }
