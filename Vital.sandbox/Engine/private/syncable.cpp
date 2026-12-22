@@ -218,9 +218,9 @@ namespace Vital::Engine {
         uint32_t captured_parent_id = parent_net_id;
         godot::ObjectID captured_oid = godot::ObjectID(self_node -> get_instance_id());
         core -> enqueue([captured_net_id, captured_parent_id, captured_oid, captured_dimension, captured_interior]() {
-            Manager::Network::rpc(false, "_reparent_entity", (int)captured_net_id, (int)captured_parent_id);
-            Manager::Network::rpc(false, "_sync_dimension", (int)captured_net_id, captured_dimension);
-            Manager::Network::rpc(false, "_sync_interior", (int)captured_net_id, captured_interior);
+            Manager::Network::rpc(false, "_on_reparent_entity", (int)captured_net_id, (int)captured_parent_id);
+            Manager::Network::rpc(false, "_on_sync_dimension", (int)captured_net_id, captured_dimension);
+            Manager::Network::rpc(false, "_on_sync_interior", (int)captured_net_id, captured_interior);
             auto node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(captured_oid));
             if (!node) return;
 
@@ -262,11 +262,11 @@ namespace Vital::Engine {
     }
 
     void ISyncable::sync_dimension(int dimension) {
-        if (is_replicated()) Internal::send_world_sync("_sync_dimension", net_id, dimension);
+        if (is_replicated()) Internal::send_world_sync("_on_sync_dimension", net_id, dimension);
     }
 
     void ISyncable::sync_interior(int interior) {
-        if (is_replicated()) Internal::send_world_sync("_sync_interior", net_id, interior);
+        if (is_replicated()) Internal::send_world_sync("_on_sync_interior", net_id, interior);
     }
 
     #if !defined(VSDK_Client)
@@ -295,7 +295,7 @@ namespace Vital::Engine {
         Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
         Internal::write_u32(buf, 4, (uint32_t)written);
         Manager::Network::get_singleton() -> broadcast_sync(buf);
-        if (sync_authority > 1) Manager::Network::rpc(true, "_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
+        if (sync_authority > 1) Manager::Network::rpc(true, "_on_force_transform", (int)net_id, cur_pos, cur_rot, cur_scale);
     }
 
     void ISyncable::flush_force_transform() {
@@ -305,7 +305,7 @@ namespace Vital::Engine {
             return;
         }
 
-        Manager::Network::rpc(false, "_force_transform", (int)net_id, sync_force_pending -> pos, sync_force_pending -> rot, sync_force_pending -> scale);
+        Manager::Network::rpc(false, "_on_force_transform", (int)net_id, sync_force_pending -> pos, sync_force_pending -> rot, sync_force_pending -> scale);
         sync_force_pending.reset();
     }
     #endif
@@ -349,7 +349,7 @@ namespace Vital::Engine {
         reset_sync_state();
         if (!sync_registered) return;
 
-        Manager::Network::rpc(true, "_set_authority", (int)net_id, sync_authority);
+        Manager::Network::rpc(true, "_on_set_authority", (int)net_id, sync_authority);
     }
 
     void ISyncable::set_parent(godot::Node3D* parent_node) {

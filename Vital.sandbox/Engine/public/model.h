@@ -301,8 +301,8 @@ namespace Vital::Engine {
             // Pure local application — never broadcasts, never throws. Same
             // relationship to set_component_visible()/set_component_rendered()
             // that apply_play_animation_layer() etc. have to their public
-            // API counterparts: called by Network::_sync_component_visible /
-            // _sync_component_render when mirroring a remote peer's state,
+            // API counterparts: called by Network::_on_sync_component_visible /
+            // _on_sync_component_render when mirroring a remote peer's state,
             // where an unhandled exception would unwind back through Godot's
             // GDExtensionCallError/MethodBind RPC dispatch and crash instead
             // of just failing the call. While `placeholder` is true (mesh
