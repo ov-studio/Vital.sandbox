@@ -107,10 +107,9 @@ namespace Vital::Engine {
 
 
             // Events //
+            void on_auth(int id, godot::PackedByteArray data);
             void on_receive(godot::Dictionary data);
             void on_kick(godot::String reason);
-
-            void on_auth(int id, godot::PackedByteArray data);
             void on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
             void on_authenticating(int id);
