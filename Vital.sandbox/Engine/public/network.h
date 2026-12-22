@@ -90,7 +90,16 @@ namespace Vital::Engine {
             static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
 
 
-            // Signals //
+            // Setters //
+            void set_handler(const std::string& type, std::function<void(const Payload&)> handler);
+
+
+            // Misc //
+            void signal(const std::string& type, const Payload& payload = {});
+
+
+            // Events //
+            // Messaging //
             void _receive(godot::Dictionary data);
             void _kick(godot::String reason);
             void _spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
