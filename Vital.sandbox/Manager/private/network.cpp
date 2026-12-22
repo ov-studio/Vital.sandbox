@@ -135,16 +135,16 @@ namespace Vital::Manager {
         node -> set_name("VitalNetwork");
         Engine::Core::get_scene_root() -> add_child(node);
         node -> setup_rpc();
-        node -> on_auth = [this](int id, const godot::PackedByteArray& data) { _on_auth_data(id, data); };
-        node -> on_peer_authentication_failed = [this](int id) { _on_peer_authentication_failed(id); };
+        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { _on_auth_data(payload.id, payload.data); });
+        node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { _on_peer_authentication_failed(payload.id); });
         #if defined(VSDK_Client)
-            node -> on_peer_authenticating = [this](int id) { _on_peer_authenticating(id); };
-            node -> on_connected_to_server = [this]() { _on_connected_to_server(); };
-            node -> on_connection_failed   = [this]() { _on_connection_failed(); };
-            node -> on_server_disconnected = [this]() { _on_server_disconnected(); };
+            node -> set_handler("peer_authenticating", [this](const Engine::Network::Payload& payload) { _on_peer_authenticating(payload.id); });
+            node -> set_handler("connected_to_server", [this](const Engine::Network::Payload&) { _on_connected_to_server(); });
+            node -> set_handler("connection_failed", [this](const Engine::Network::Payload&) { _on_connection_failed(); });
+            node -> set_handler("server_disconnected", [this](const Engine::Network::Payload&) { _on_server_disconnected(); });
         #else
-            node -> on_peer_connected    = [this](int id) { _on_peer_connected(id); };
-            node -> on_peer_disconnected = [this](int id) { _on_peer_disconnected(id); };
+            node -> set_handler("peer_connected", [this](const Engine::Network::Payload& payload) { _on_peer_connected(payload.id); });
+            node -> set_handler("peer_disconnected", [this](const Engine::Network::Payload& payload) { _on_peer_disconnected(payload.id); });
         #endif
     }
 
