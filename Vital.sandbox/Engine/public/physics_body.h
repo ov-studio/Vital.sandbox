@@ -62,10 +62,6 @@ namespace Vital::Engine {
                 return const_cast<Physics_Body*>(this) -> Base::is_inside_tree() && net_id != 0;
             }
 
-            // get_sync_position()/get_sync_rotation()/get_sync_scale(): use
-            // ISyncable's shared defaults (see syncable.cpp) — get_sync_node()
-            // below is all they need.
-
             void apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) override {
                 if (!Base::is_inside_tree()) return;
                 if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
@@ -78,10 +74,6 @@ namespace Vital::Engine {
                 sync_last_scale = scale;
                 sync_sleeping = false;
             }
-
-            // sync_process(): uses ISyncable's shared default (see
-            // syncable.cpp) — is_sync_active() and get_sync_node() below
-            // already give it everything it needs for this type.
 
             void _notification(int what) {
                 if (what == Base::NOTIFICATION_PREDELETE) _notify_predelete_sync();
@@ -109,10 +101,6 @@ namespace Vital::Engine {
                 pending_shape_broadcast.reset();
             }
 
-            // Storage for a shape that was set before net_id was registered.
-            // Only the most-recently-set shape is kept — calling set_shape_box
-            // after set_shape_sphere before the flush simply overwrites it,
-            // which matches what would happen if the calls ran post-registration.
             struct PendingShape {
                 std::string type;
                 godot::Array params;
