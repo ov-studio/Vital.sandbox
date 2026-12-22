@@ -145,10 +145,9 @@ namespace Vital::Engine {
             const bool visible = window_frame_enabled && window_frame_revealed;
             if (!window_frame) {
                 if (!visible) return;
-                auto kit = Manager::Kit::get_singleton();
-                auto channel = [&](int index) -> float { return kit -> get_json_value("config/theme", "accent", index).as<int32_t>() / 255.0f; };
+                auto channel = [&](int index) -> float { return Manager::Kit::get_singleton() -> get_json_value("config/theme", "accent", index).as<int32_t>() / 255.0f; };
                 const godot::Color color(channel(0), channel(1), channel(2), 1.0f);
-                const float thickness = static_cast<float>(kit -> get_json_value("config/theme", "frame", "thickness").as<int32_t>());
+                const float thickness = static_cast<float>(Manager::Kit::get_singleton() -> get_json_value("config/theme", "frame", "thickness").as<int32_t>());
 
                 window_frame = memnew(godot::CanvasLayer);
                 window_frame -> set_layer(127);
@@ -202,8 +201,7 @@ namespace Vital::Engine {
             if (!__node) return;
             godot::Node* __target = target_id.is_valid() ? godot::Object::cast_to<godot::Node>(godot::ObjectDB::get_instance(target_id)) : nullptr;
             if (target_id.is_valid() && !__target) return;
-            auto core = Core::get_singleton();
-            if (core) core -> execute_when_ready(__node, __target, exec);
+            Core::get_singleton() -> execute_when_ready(__node, __target, exec);
         });
     }
 
@@ -244,15 +242,14 @@ namespace Vital::Engine {
         static bool covered = false;
         if (!covered) {
             covered = true;
-            auto* rs = godot::RenderingServer::get_singleton();
-            if (rs) rs -> set_default_clear_color(godot::Color(0, 0, 0, 1));
+            godot::RenderingServer::get_singleton() -> set_default_clear_color(godot::Color(0, 0, 0, 1));
             auto* cover = memnew(godot::ColorRect);
             cover -> set_color(godot::Color(0, 0, 0, 1));
             cover -> set_as_top_level(true);
             cover -> set_z_index(godot::RenderingServer::CANVAS_ITEM_Z_MAX);
             add_child(cover);
             cover -> set_anchors_and_offsets_preset(godot::Control::PRESET_FULL_RECT);
-            if (rs) rs -> force_draw();
+            godot::RenderingServer::get_singleton() -> force_draw();
         }
         #endif
         Engine::Console::get_singleton() -> teardown();
