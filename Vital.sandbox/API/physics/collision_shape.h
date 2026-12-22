@@ -83,7 +83,7 @@ namespace Vital::Sandbox::API {
 
             static Tool::Event::Handle spawned_binding;
             spawned_binding.bind("entity:spawn", [](Tool::Stack args) {
-                API::Node_3D::on_spawn<Instance>(args, [](auto& instance, auto* entity) {
+                API::Node_3D::on_spawn<Instance>(args, [](auto& instance, auto entity) {
                     instance.body = entity;
                 });
             });
@@ -239,7 +239,7 @@ namespace Vital::Sandbox::API {
                     .optional(3, &Machine::is_table);
 
                 auto model = vm_module::get_userdata_object<Vital::Sandbox::API::Model::Instance>(vm, 2);
-                auto* model_node = (model && model -> is_alive()) ? model -> get_node() : nullptr;
+                auto model_node = (model && model -> is_alive()) ? model -> get_node() : nullptr;
                 if (!model_node) { 
                     vm -> push_value(false); 
                     return 1; 
@@ -299,15 +299,15 @@ namespace Vital::Sandbox::API {
                     return 1; 
                 }
 
-                auto* body = self -> body;
-                auto* physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
+                auto body = self -> body;
+                auto physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
                 if (!physics_body) physics_body = body;
                 std::vector<base_class::MeshEntry> entries;
                 std::vector<godot::Ref<godot::Shape3D>> shapes;
                 auto components = model_node -> get_components();
                 if (!include_children) {
                     if (components.empty()) { vm -> push_value(false); return 1; }
-                    auto* mesh = model_node -> find_mesh_node(model_node, components[0]);
+                    auto mesh = model_node -> find_mesh_node(model_node, components[0]);
                     auto shape = mesh ? base_class::Internal::build_shape(mesh, shape_type) : godot::Ref<godot::Shape3D>();
                     if (!shape.is_valid()) { vm -> push_value(false); return 1; }
                     entries.push_back({ components[0], shape_type, godot::Transform3D() });
@@ -318,7 +318,7 @@ namespace Vital::Sandbox::API {
                     for (auto& component : components) {
                         auto resolved = resolve_type(component);
                         if (resolved == "none") continue;
-                        auto* mesh = model_node -> find_mesh_node(model_node, component);
+                        auto mesh = model_node -> find_mesh_node(model_node, component);
                         if (!mesh) continue;
                         auto shape = base_class::Internal::build_shape(mesh, resolved);
                         if (!shape.is_valid()) continue;
@@ -336,7 +336,7 @@ namespace Vital::Sandbox::API {
                     anchor -> set_size(godot::Vector3(anchor_size, anchor_size, anchor_size));
                     body -> assign_shape(anchor);
                     for (size_t i = 0; i < shapes.size(); ++i) {
-                        auto* child = base_class::create(physics_body);
+                        auto child = base_class::create(physics_body);
                         child -> assign_shape(shapes[i], entries[i].xform);
                         body -> add_mesh_child(child);
                     }

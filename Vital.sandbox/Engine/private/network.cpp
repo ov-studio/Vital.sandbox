@@ -94,7 +94,7 @@ namespace Vital::Engine {
             return;
         }
 
-        auto* body_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(body_entity));
+        auto body_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(body_entity));
         if (!body_node) return;
         if (!Engine::Model::is_model_loaded(model_name)) {
             Engine::Model::when_loaded(model_name, [net_id, model_name, mode, entries]() {
@@ -115,16 +115,16 @@ namespace Vital::Engine {
                 godot::Node* instance = scene -> instantiate();
                 if (!instance) return {};
 
-                auto* holder = memnew(godot::Node);
+                auto holder = memnew(godot::Node);
                 holder -> add_child(instance);
                 godot::Ref<godot::Shape3D> shape;
-                if (auto* mesh = Engine::Model::find_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
+                if (auto mesh = Engine::Model::find_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
                 memdelete(holder); 
                 if (shape.is_valid()) Engine::Model::shape_cache[key] = shape;
                 return shape;
             };
 
-            auto* col = Engine::Collision_Shape::find_or_create(body_node, true);
+            auto col = Engine::Collision_Shape::find_or_create(body_node, true);
             Engine::Collision_Shape::destroy_others(body_node, col);
             for (const auto& entry : entries) {
                 godot::Ref<godot::Shape3D> shape = get_shape(entry.component, entry.type);
@@ -208,7 +208,7 @@ namespace Vital::Engine {
         auto node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(entity));
         if (!node) return;
 
-        auto* col = Engine::Collision_Shape::find_or_create(node, true);
+        auto col = Engine::Collision_Shape::find_or_create(node, true);
         std::string type = Tool::to_std_string(shape_type);
         if (type == "box" && params.size() >= 3) {
             godot::Ref<godot::BoxShape3D> s; s.instantiate();
@@ -273,7 +273,7 @@ namespace Vital::Engine {
                     s -> set_points(verts);
                     shape = s;
                 }
-                auto* child = Engine::Collision_Shape::create(node, true);
+                auto child = Engine::Collision_Shape::create(node, true);
                 godot::Basis basis = godot::Basis::from_euler(godot::Vector3(godot::Math::deg_to_rad(rx), godot::Math::deg_to_rad(ry), godot::Math::deg_to_rad(rz)));
                 child -> assign_shape(shape, godot::Transform3D(basis, godot::Vector3(px, py, pz)));
             }

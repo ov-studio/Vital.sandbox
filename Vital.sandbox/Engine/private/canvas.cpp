@@ -356,7 +356,7 @@ namespace Vital::Engine {
         if (shader -> get_mode() == Engine::Shader::Mode::Postprocess) return shader -> draw();
         draw_material(position, size, shader -> snapshot_draw_material(), rotation, pivot, color);
         for (size_t i = 0; i < shader -> get_output_count(); i++) {
-            auto* target = shader -> get_output_target(i);
+            auto target = shader -> get_output_target(i);
             if (!target || target == Engine::Rendertarget::get_active()) continue;
             draw_material(&target -> get_pool(), target -> get_canvas_item(), position, size, shader -> snapshot_output_material(i), rotation, pivot, color);
             target -> notify_drawn();

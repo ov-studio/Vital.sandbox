@@ -156,7 +156,7 @@ namespace Vital::Engine {
     // Events //
     void Rendertarget::on_frame_pre_draw() {
         if (!camera || !camera -> is_inside_tree()) return;
-        auto* source = Engine::Core::get_scene_root() -> get_camera_3d();
+        auto source = Engine::Core::get_scene_root() -> get_camera_3d();
         if (!source) return;
 
         camera -> set_global_transform(source -> get_global_transform());

@@ -119,7 +119,7 @@ namespace Vital::Sandbox::API {
                 }
                 #endif
 
-                API::Node_3D::on_spawn<Instance>(args, [](auto& instance, auto* entity) {
+                API::Node_3D::on_spawn<Instance>(args, [](auto& instance, auto entity) {
                     instance.body = entity;
                 });
             });

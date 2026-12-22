@@ -130,7 +130,7 @@ namespace Vital::Sandbox::API {
         // highest priority, ties go to the latest applied.
         static const Registration* pick_winner(const std::vector<Registration>& list, uint64_t model_id, const std::string& component, const std::string& material) {
             const Registration* best = nullptr;
-            for (const auto* reg : effective(list, model_id, component, material)) {
+            for (const auto reg : effective(list, model_id, component, material)) {
                 if (reg -> layered) continue;
                 if (!best || outranks(*reg, *best)) best = reg;
             }
@@ -140,7 +140,7 @@ namespace Vital::Sandbox::API {
         // Layered shaders for one surface, ordered BOTTOM -> TOP (the last entry is the topmost layer).
         static std::vector<const Registration*> pick_layers(const std::vector<Registration>& list, uint64_t model_id, const std::string& component, const std::string& material) {
             std::vector<const Registration*> layers;
-            for (const auto* reg : effective(list, model_id, component, material))
+            for (const auto reg : effective(list, model_id, component, material))
                 if (reg -> layered) layers.push_back(reg);
             std::sort(layers.begin(), layers.end(), [](const Registration* a, const Registration* b) { return outranks(*b, *a); });
             return layers;
@@ -204,7 +204,7 @@ namespace Vital::Sandbox::API {
             }
 
             godot::Ref<godot::Material> cursor = root;
-            for (const auto* layer : layers) {
+            for (const auto layer : layers) {
                 godot::Ref<godot::ShaderMaterial> clone = layer -> owner -> shader -> create_surface_material(original);
                 cursor -> set_next_pass(clone);
                 cursor = clone;
@@ -220,16 +220,16 @@ namespace Vital::Sandbox::API {
             model -> clear_material_proxies(component, material);
             auto add = [&](const Registration* reg) {
                 if (!reg || !reg -> owner || !reg -> owner -> shader) return;
-                auto* shader = reg -> owner -> shader;
+                auto shader = reg -> owner -> shader;
                 for (size_t i = 0; i < shader -> get_output_count(); i++) {
-                    auto* target = shader -> get_output_target(i);
+                    auto target = shader -> get_output_target(i);
                     if (!target || !target -> is_3d()) continue;
                     auto proxy_material = shader -> create_output_surface_material(i, original);
                     if (proxy_material.is_valid()) model -> apply_material_proxy(component, material, target -> get_layer_bit(), proxy_material);
                 }
             };
             add(winner);
-            for (const auto* layer : layers) add(layer);
+            for (const auto layer : layers) add(layer);
         }
 
         // Re-resolves every surface of one model matching the patterns.
@@ -276,15 +276,15 @@ namespace Vital::Sandbox::API {
         static void refresh(uint64_t target, const std::string& component_pattern, const std::string& material_pattern,
                             bool clear_unmatched, std::unordered_set<std::string>& touched) {
             if (target != 0) {
-                auto* object = godot::ObjectDB::get_instance(godot::ObjectID(target));
-                auto* model = object ? godot::Object::cast_to<Vital::Engine::Model>(object) : nullptr;
+                auto object = godot::ObjectDB::get_instance(godot::ObjectID(target));
+                auto model = object ? godot::Object::cast_to<Vital::Engine::Model>(object) : nullptr;
                 if (model) resolve_model(model, component_pattern, material_pattern, clear_unmatched, touched);
                 return;
             }
             std::lock_guard<std::mutex> model_lock(Model::registry.mutex);
             for (auto& [index, instance] : Model::registry.buffer) {
                 if (!instance || !instance -> is_alive()) continue;
-                auto* model = instance -> get_node();
+                auto model = instance -> get_node();
                 if (!model) continue;
                 resolve_model(model, component_pattern, material_pattern, clear_unmatched, touched);
             }
@@ -537,7 +537,7 @@ namespace Vital::Sandbox::API {
                 uint64_t target = 0;
                 if (is_model_instance) {
                     auto model_inst = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
-                    auto* model = (model_inst && model_inst -> is_alive()) ? model_inst -> get_node() : nullptr;
+                    auto model = (model_inst && model_inst -> is_alive()) ? model_inst -> get_node() : nullptr;
                     if (!model) {
                         vm -> push_value(0);
                         return 1;
@@ -575,7 +575,7 @@ namespace Vital::Sandbox::API {
                 uint64_t target = 0;
                 if (is_model_instance) {
                     auto model_inst = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
-                    auto* model = (model_inst && model_inst -> is_alive()) ? model_inst -> get_node() : nullptr;
+                    auto model = (model_inst && model_inst -> is_alive()) ? model_inst -> get_node() : nullptr;
                     if (!model) {
                         vm -> push_value(0);
                         return 1;

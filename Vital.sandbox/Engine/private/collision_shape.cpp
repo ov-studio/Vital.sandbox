@@ -279,15 +279,15 @@ namespace Vital::Engine {
     }
 
     Collision_Shape* Collision_Shape::find_or_create(godot::Node3D* body, bool remote) {
-        auto* collision = find(body);
+        auto collision = find(body);
         return collision ? collision : create(body, remote);
     }
 
     void Collision_Shape::destroy_others(godot::Node* body, Collision_Shape* keep) {
-        for (auto* parent : std::initializer_list<godot::Node*>{ keep, body }) {
+        for (auto parent : std::initializer_list<godot::Node*>{ keep, body }) {
             if (!parent) continue;
             for (int i = parent -> get_child_count() - 1; i >= 0; i--) {
-                auto* child = godot::Object::cast_to<Collision_Shape>(parent -> get_child(i));
+                auto child = godot::Object::cast_to<Collision_Shape>(parent -> get_child(i));
                 if (child && child != keep) child -> destroy();
             }
         }
@@ -322,7 +322,7 @@ namespace Vital::Engine {
 
     void Collision_Shape::clear_mesh_children() {
         for (auto id : mesh_children) {
-            auto* child = godot::Object::cast_to<Collision_Shape>(godot::ObjectDB::get_instance(id));
+            auto child = godot::Object::cast_to<Collision_Shape>(godot::ObjectDB::get_instance(id));
             if (child) child -> destroy();
         }
         mesh_children.clear();
@@ -353,7 +353,7 @@ namespace Vital::Engine {
     Collision_Shape* Collision_Shape::find(godot::Node* body) {
         if (!body) return nullptr;
         for (int i = 0; i < body -> get_child_count(); i++) {
-            if (auto* collision = godot::Object::cast_to<Collision_Shape>(body -> get_child(i))) return collision;
+            if (auto collision = godot::Object::cast_to<Collision_Shape>(body -> get_child(i))) return collision;
         }
         return nullptr;
     }

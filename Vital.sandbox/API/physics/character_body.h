@@ -143,7 +143,7 @@ namespace Vital::Sandbox::API {
                     else {
                         uint32_t collider_net_id = 0;
                         godot::Object* collider_obj = col -> get_collider();
-                        if (auto* sync = dynamic_cast<Vital::Engine::ISyncable*>(collider_obj)) collider_net_id = sync -> get_net_id();
+                        if (auto sync = dynamic_cast<Vital::Engine::ISyncable*>(collider_obj)) collider_net_id = sync -> get_net_id();
                         vm -> create_table();
                         vm -> push_value((int)collider_net_id);
                         vm -> set_table_field("collider_net_id", -2);

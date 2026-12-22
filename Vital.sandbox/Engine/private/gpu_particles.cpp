@@ -31,7 +31,7 @@ namespace Vital::Engine {
         const uint64_t current = godot::Engine::get_singleton() -> get_process_frames();
         if (current != frame) {
             frame = current;
-            auto* camera = Engine::Camera::get_active();
+            auto camera = Engine::Camera::get_active();
             clip = camera ? camera -> get_far() : 0.0f;
         }
         return clip;
@@ -43,7 +43,7 @@ namespace Vital::Engine {
         const uint64_t current = godot::Engine::get_singleton() -> get_process_frames();
         if (current == frame) return;
         frame = current;
-        auto* camera = Engine::Camera::get_active();
+        auto camera = Engine::Camera::get_active();
         if (!camera) return;
         const godot::Vector3 position = camera -> get_global_position();
         const float step_x = std::max(2.0f, world_collider_size.x/(float)world_collider_resolution);

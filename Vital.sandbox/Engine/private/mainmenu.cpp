@@ -199,7 +199,7 @@ namespace Vital::Engine {
             }
 
             if (settings.HasMember("volume") && settings["volume"].IsNumber()) {
-                if (auto* as = Engine::Core::get_audio_server()) {
+                if (auto as = Engine::Core::get_audio_server()) {
                     double linear = std::clamp(settings["volume"].GetDouble(), 0.0, 1.0);
                     int idx = as -> get_bus_index(godot::StringName("Master"));
                     if (idx < 0) idx = 0;
@@ -476,7 +476,7 @@ namespace Vital::Engine {
                     std::lock_guard<std::mutex> lock(update_mutex);
                     // A re-check must not reset a download/install that is already in flight for the same release.
                     for (auto& n : found) {
-                        const auto* old = find_entry(n.name);
+                        const auto old = find_entry(n.name);
                         if (old && old -> latest == n.latest) {
                             n.state = old -> state;
                             n.message = old -> message;
@@ -510,7 +510,7 @@ namespace Vital::Engine {
         bool start = false;
         {
             std::lock_guard<std::mutex> lock(update_mutex);
-            auto* e = find_entry(name);
+            auto e = find_entry(name);
             if (!e || e -> state == "downloading" || e -> state == "installing" || e -> state == "ready") return;
             if (e -> name != "Vital.sandbox") {
                 e -> state = "ready";
@@ -535,7 +535,7 @@ namespace Vital::Engine {
             auto set_state = [&](const std::string& state, const std::string& message) {
                 {
                     std::lock_guard<std::mutex> lock(update_mutex);
-                    auto* e = find_entry(job.name);
+                    auto e = find_entry(job.name);
                     if (!e || e -> latest != job.latest) return;
                     e -> state = state;
                     e -> message = message;
@@ -557,14 +557,14 @@ namespace Vital::Engine {
                     last_emit = t;
                     {
                         std::lock_guard<std::mutex> lock(update_mutex);
-                        auto* e = find_entry(job.name);
+                        auto e = find_entry(job.name);
                         if (e && e -> latest == job.latest) e -> received = bytes;
                     }
                     push_updates();
                 });
                 {
                     std::lock_guard<std::mutex> lock(update_mutex);
-                    auto* e = find_entry(job.name);
+                    auto e = find_entry(job.name);
                     if (e && e -> latest == job.latest) { e -> received = received; e -> total = received; }
                 }
                 set_state("ready", "Ready to install");
@@ -588,7 +588,7 @@ namespace Vital::Engine {
                 if (e.name == "Vital.sandbox") { tag = e.latest; file = e.asset_name; }
             }
             if (!any) return;
-            if (auto* s = find_entry("Vital.sandbox"); s && !file.empty()) {
+            if (auto s = find_entry("Vital.sandbox"); s && !file.empty()) {
                 s -> state = "installing";
                 s -> message = "Extracting update...";
             }
@@ -599,7 +599,7 @@ namespace Vital::Engine {
             if (!file.empty() && !Manager::Update::extract(file)) {
                 {
                     std::lock_guard<std::mutex> lock(update_mutex);
-                    if (auto* s = find_entry("Vital.sandbox")) { s -> state = "error"; s -> message = "Extraction failed, download it again"; }
+                    if (auto s = find_entry("Vital.sandbox")) { s -> state = "error"; s -> message = "Extraction failed, download it again"; }
                 }
                 push_updates();
                 return;
@@ -608,7 +608,7 @@ namespace Vital::Engine {
             if (!Manager::Update::restart(file)) {
                 {
                     std::lock_guard<std::mutex> lock(update_mutex);
-                    if (auto* s = find_entry("Vital.sandbox")) { s -> state = "error"; s -> message = "Could not start the updater"; }
+                    if (auto s = find_entry("Vital.sandbox")) { s -> state = "error"; s -> message = "Could not start the updater"; }
                 }
                 push_updates();
             }

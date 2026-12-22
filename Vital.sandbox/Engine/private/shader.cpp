@@ -315,8 +315,8 @@ namespace Vital::Engine {
             std::remove(postprocess_registry.begin(), postprocess_registry.end(), instance),
             postprocess_registry.end()
         );
-        if (auto* quad = get_postprocess_quad(instance)) {
-            if (auto* parent = quad -> get_parent()) parent -> remove_child(quad);
+        if (auto quad = get_postprocess_quad(instance)) {
+            if (auto parent = quad -> get_parent()) parent -> remove_child(quad);
             quad -> queue_free();
         }
         instance -> postprocess.quad_id = godot::ObjectID();
@@ -325,13 +325,13 @@ namespace Vital::Engine {
 
     void Shader::Internal::postprocess_draw(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-        auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
         if (!tree) return;
-        auto* root = tree -> get_root();
+        auto root = tree -> get_root();
         if (!root) return;
 
-        auto* cam = root -> get_camera_3d();
-        auto* quad = get_postprocess_quad(instance);
+        auto cam = root -> get_camera_3d();
+        auto quad = get_postprocess_quad(instance);
         if (!cam) {
             if (quad) quad -> set_visible(false);
             return;
@@ -356,7 +356,7 @@ namespace Vital::Engine {
             instance -> postprocess.quad_id = godot::ObjectID(quad -> get_instance_id());
         }
         if (quad -> get_parent() != cam) {
-            if (auto* old_parent = quad -> get_parent()) old_parent -> remove_child(quad);
+            if (auto old_parent = quad -> get_parent()) old_parent -> remove_child(quad);
             cam -> add_child(quad);
         }
         quad -> set_position(godot::Vector3(0, 0, -(cam -> get_near() + 0.001f)));
@@ -377,9 +377,9 @@ namespace Vital::Engine {
     void Shader::Internal::postprocess_flush() {
         if (postprocess_registry.empty()) return;
         const uint64_t frame = godot::Engine::get_singleton() -> get_process_frames();
-        for (auto* instance : postprocess_registry) {
+        for (auto instance : postprocess_registry) {
             if (!instance || instance -> postprocess.last_frame == frame) continue;
-            auto* quad = get_postprocess_quad(instance);
+            auto quad = get_postprocess_quad(instance);
             if (quad && quad -> is_visible()) quad -> set_visible(false);
         }
     }
@@ -592,7 +592,7 @@ namespace Vital::Engine {
 
     Rendertarget* Shader::get_output_target(size_t index) const {
         if (index >= outputs.size() || !outputs[index].rendertarget_id.is_valid()) return nullptr;
-        auto* object = godot::ObjectDB::get_instance(outputs[index].rendertarget_id);
+        auto object = godot::ObjectDB::get_instance(outputs[index].rendertarget_id);
         return object ? godot::Object::cast_to<Rendertarget>(object) : nullptr;
     }
 

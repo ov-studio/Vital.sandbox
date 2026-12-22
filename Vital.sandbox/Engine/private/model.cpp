@@ -1418,7 +1418,7 @@ namespace Vital::Engine {
         auto occluder = get_occluder_material();
 
         for (int i = mesh -> get_child_count() - 1; i >= 0; i--) {
-            auto* proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
             if (!proxy || !proxy -> has_meta("vsdk_proxy")) continue;
             proxy -> set_surface_override_material(idx, occluder);
 
@@ -1445,7 +1445,7 @@ namespace Vital::Engine {
 
         godot::MeshInstance3D* proxy = nullptr;
         for (int i = 0; i < mesh -> get_child_count(); i++) {
-            auto* child = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
+            auto child = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
             if (child && child -> has_meta("vsdk_proxy") && static_cast<int>(child -> get_meta("vsdk_proxy")) == layer_bit) { proxy = child; break; }
         }
 
@@ -1473,8 +1473,8 @@ namespace Vital::Engine {
     // Blendshape values are per MeshInstance3D, so mirror them onto the proxies
     void Model::sync_material_proxies() {
         for (auto it = proxy_pairs.begin(); it != proxy_pairs.end();) {
-            auto* mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
-            auto* proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
+            auto mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
             if (!mesh || !proxy) { it = proxy_pairs.erase(it); continue; }
             const int count = mesh -> get_blend_shape_count();
             for (int i = 0; i < count && i < proxy -> get_blend_shape_count(); i++) {

@@ -74,7 +74,7 @@ namespace Vital::Sandbox::API {
                 dispatch(sub_type, [&](auto tag) {
                     using API_Type = typename decltype(tag)::API_Type;
                     auto typed = static_cast<typename API_Type::base_class*>(entity);
-                    Node_3D::spawn_deferred<typename API_Type::Instance>(godot::ObjectID(typed -> get_instance_id()), remote, [](auto& instance, auto* body) {
+                    Node_3D::spawn_deferred<typename API_Type::Instance>(godot::ObjectID(typed -> get_instance_id()), remote, [](auto& instance, auto body) {
                         instance.body = body;
                     });
                 });

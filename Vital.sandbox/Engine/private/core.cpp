@@ -153,7 +153,7 @@ namespace Vital::Engine {
                 window_frame -> set_layer(127);
                 add_child(window_frame);
                 auto add_edge = [&](godot::Control::LayoutPreset preset, godot::Side side, float offset) {
-                    auto* edge = memnew(godot::ColorRect);
+                    auto edge = memnew(godot::ColorRect);
                     edge -> set_color(color);
                     edge -> set_mouse_filter(godot::Control::MOUSE_FILTER_IGNORE);
                     window_frame -> add_child(edge);
@@ -243,7 +243,7 @@ namespace Vital::Engine {
         if (!covered) {
             covered = true;
             godot::RenderingServer::get_singleton() -> set_default_clear_color(godot::Color(0, 0, 0, 1));
-            auto* cover = memnew(godot::ColorRect);
+            auto cover = memnew(godot::ColorRect);
             cover -> set_color(godot::Color(0, 0, 0, 1));
             cover -> set_as_top_level(true);
             cover -> set_z_index(godot::RenderingServer::CANVAS_ITEM_Z_MAX);
