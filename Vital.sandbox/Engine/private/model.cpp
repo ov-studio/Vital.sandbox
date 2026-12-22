@@ -420,8 +420,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(true, "on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
         #else
-        auto net_mgr = Manager::Network::get_singleton();
-        if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() != sync_authority) return;
         Manager::Network::rpc_id(false, 1, "on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
         #endif
     }
@@ -435,8 +434,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(true, "on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
         #else
-        auto net_mgr = Manager::Network::get_singleton();
-        if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() != sync_authority) return;
         Manager::Network::rpc_id(false, 1, "on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
         #endif
     }
@@ -487,8 +485,7 @@ namespace Vital::Engine {
     void Model::apply_sync(godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 vel, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
 
-        auto net = Manager::Network::get_singleton();
-        if (net && net -> get_peer_id() == sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
 
         sync_push_snapshot(pos, rot, vel);
         set_scale(scale);
@@ -722,10 +719,8 @@ namespace Vital::Engine {
     #endif
 
     void Model::cleanup_spawned() {
-        auto core = Engine::Core::get_singleton();
-        if (!core) return;
-        for (int i = core -> get_child_count() - 1; i >= 0; i--) {
-            godot::Node* child = core -> get_child(i);
+        for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
+            godot::Node* child = Engine::Core::get_singleton() -> get_child(i);
             if (godot::Object::cast_to<Model>(child)) child -> queue_free();
         }
     }
@@ -751,7 +746,6 @@ namespace Vital::Engine {
     }
 
     void Model::load_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        auto rm = Vital::Manager::Resource::get_singleton();
         const std::string base = Vital::Manager::Resource::get_resource_base(resource);
         std::vector<std::string> loaded, failed;
         for (const auto& file : files) {
@@ -772,12 +766,12 @@ namespace Vital::Engine {
         if (!loaded.empty()) {
             std::string report = fmt::format("resource `{}` registered {} model asset(s):\n", resource, loaded.size());
             for (const auto& n : loaded) report += fmt::format("> `{}`\n", n);
-            rm -> log("sbox", report);
+            Vital::Manager::Resource::get_singleton() -> log("sbox", report);
         }
         if (!failed.empty()) {
             std::string report = fmt::format("resource `{}` failed to load {} model asset(s):\n", resource, failed.size());
             for (const auto& n : failed) report += fmt::format("> `{}`\n", n);
-            rm -> log("error", report);
+            Vital::Manager::Resource::get_singleton() -> log("error", report);
         }
         #if defined(VSDK_Client)
         Manager::Asset::get_singleton() -> flush_ready_spawns();
@@ -804,14 +798,12 @@ namespace Vital::Engine {
             #endif
         }
         if (!to_unload.empty()) {
-            auto rm = Vital::Manager::Resource::get_singleton();
-            rm -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
+            Vital::Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
         }
         load_resource_models(resource, files);
     }
 
     void Model::unload_resource_models(const std::string& resource) {
-        auto rm = Vital::Manager::Resource::get_singleton();
         const std::string prefix = fmt::format(":{}/", resource);
         std::vector<std::string> to_unload;
         for (const auto& [name, _] : cache_loaded) {
@@ -826,7 +818,7 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
         Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(prefix);
         #endif
-        if (!to_unload.empty()) rm -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
+        if (!to_unload.empty()) Vital::Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
     }
 
 
@@ -1526,8 +1518,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(true, "on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
         #else
-        auto net_mgr = Manager::Network::get_singleton();
-        if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() != sync_authority) return;
         Manager::Network::rpc_id(false, 1, "on_sync_component_transform", (int)net_id, Tool::to_godot_string(component), transform);
         #endif
     }
@@ -1537,8 +1528,7 @@ namespace Vital::Engine {
         #if !defined(VSDK_Client)
         Manager::Network::rpc(true, "on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
         #else
-        auto net_mgr = Manager::Network::get_singleton();
-        if (!net_mgr || net_mgr -> get_peer_id() != sync_authority) return;
+        if (Manager::Network::get_singleton() -> get_peer_id() != sync_authority) return;
         Manager::Network::rpc_id(false, 1, "on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
         #endif
     }
