@@ -144,7 +144,7 @@ namespace Vital::Engine {
         const double render_time = snap_play - adaptive_delay;
 
         const Snapshot* before = nullptr;
-        const Snapshot* after  = nullptr;
+        const Snapshot* after = nullptr;
         for (int i = 0; i < snap_count; i++) {
             int idx = (snap_head - snap_count + i + SNAPSHOT_COUNT) % SNAPSHOT_COUNT;
             const Snapshot& s = snap_buf[idx];
@@ -180,7 +180,7 @@ namespace Vital::Engine {
             static constexpr float DEG2RAD = 3.14159265358979323846f / 180.0f;
             static constexpr float RAD2DEG = 180.0f / 3.14159265358979323846f;
             godot::Quaternion q_before = godot::Basis::from_euler(before -> rot * DEG2RAD).get_quaternion();
-            godot::Quaternion q_after  = godot::Basis::from_euler(after  -> rot * DEG2RAD).get_quaternion();
+            godot::Quaternion q_after = godot::Basis::from_euler(after -> rot * DEG2RAD).get_quaternion();
             godot::Quaternion q_interp = q_before.slerp(q_after, t);
             out_rot = godot::Basis(q_interp).get_euler() * RAD2DEG;
         }
@@ -194,7 +194,7 @@ namespace Vital::Engine {
         if (!self_node) return;
 
         uint32_t parent_net_id = 0;
-        godot::Node* target     = core;
+        godot::Node* target = core;
         if (parent_node && parent_node != target) {
             if (auto syncable = dynamic_cast<ISyncable*>(parent_node)) {
                 parent_net_id = syncable -> get_net_id();
