@@ -72,6 +72,7 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
                 return;
             }
+            
             auto node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(entity));
             if (!node) return;
             if (sender != 0 && Engine::World::is_attached(node)) {
