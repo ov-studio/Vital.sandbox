@@ -1058,37 +1058,37 @@ namespace Vital::Engine {
     }
 
     void Network::_on_auth(int id, godot::PackedByteArray data) { 
-        if (on_auth) on_auth(id, data); 
+        signal("auth", { id, data }); 
     }
 
     void Network::_on_peer_authentication_failed(int id) { 
-        if (on_peer_authentication_failed) on_peer_authentication_failed(id); 
+        signal("peer_authentication_failed", { id }); 
     }
 
     #if defined(VSDK_Client)
     void Network::_on_peer_authenticating(int id) { 
-        if (on_peer_authenticating) on_peer_authenticating(id); 
+        signal("peer_authenticating", { id }); 
     }
 
     void Network::_on_connected_to_server() { 
-        if (on_connected_to_server) on_connected_to_server(); 
+        signal("connected_to_server"); 
     }
 
     void Network::_on_connection_failed() { 
-        if (on_connection_failed) on_connection_failed(); 
+        signal("connection_failed"); 
     }
 
     void Network::_on_server_disconnected() { 
-        if (on_server_disconnected) on_server_disconnected(); 
+        signal("server_disconnected"); 
     }
     
     #else
     void Network::_on_peer_connected(int id) { 
-        if (on_peer_connected) on_peer_connected(id); 
+        signal("peer_connected", { id }); 
     }
 
     void Network::_on_peer_disconnected(int id) { 
-        if (on_peer_disconnected) on_peer_disconnected(id); 
+        signal("peer_disconnected", { id }); 
     }
     #endif
 }
