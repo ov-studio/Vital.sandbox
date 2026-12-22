@@ -622,8 +622,7 @@ namespace Vital::Engine {
     // Helpers //
     void GTAO::Internal::report(const std::string& message, bool error) {
         if (error) godot::UtilityFunctions::push_error(godot::String::utf8(message.c_str()));
-        auto core = Vital::Engine::Core::get_singleton();
-        if (core) core -> enqueue([message]() { Vital::Tool::print("sbox", message); });
+        Vital::Engine::Core::get_singleton() -> enqueue([message]() { Vital::Tool::print("sbox", message); });
     }
 
     bool GTAO::Internal::compile(godot::RenderingDevice* rd, const std::string& source, const char* name, godot::RID& shader, godot::RID& pipeline) {
@@ -674,8 +673,7 @@ namespace Vital::Engine {
     }
 
     void GTAO::Internal::free_resources(GTAO* gtao) {
-        auto rs = godot::RenderingServer::get_singleton();
-        auto rd = rs ? rs -> get_rendering_device() : nullptr;
+        auto rd = godot::RenderingServer::get_singleton() -> get_rendering_device();
         if (!rd) return;
 
         auto release = [&](godot::RID& rid) {
@@ -704,8 +702,7 @@ namespace Vital::Engine {
 
     void GTAO::_render_callback(int32_t type, godot::RenderData* data) {
         if (!data || failed) return;
-        auto rs = godot::RenderingServer::get_singleton();
-        auto rd = rs ? rs -> get_rendering_device() : nullptr;
+        auto rd = godot::RenderingServer::get_singleton() -> get_rendering_device();
         godot::Ref<godot::RenderSceneBuffers> base_buffers = data -> get_render_scene_buffers();
         auto scene = data -> get_render_scene_data();
         auto buffers = godot::Object::cast_to<godot::RenderSceneBuffersRD>(base_buffers.ptr());
