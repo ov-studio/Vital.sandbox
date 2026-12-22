@@ -34,6 +34,18 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_receive", "data"), &Network::on_receive);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_kick", "reason"), &Network::on_kick);
 
+                godot::ClassDB::bind_method(godot::D_METHOD("on_auth", "id", "data"), &Network::on_auth);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_authentication_failed", "id"), &Network::on_peer_authentication_failed);
+                #if defined(VSDK_Client)
+                godot::ClassDB::bind_method(godot::D_METHOD("on_authenticating", "id"), &Network::on_authenticating);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_connected_to_server"), &Network::on_connected_to_server);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_connection_failed"), &Network::on_connection_failed);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_server_disconnected"), &Network::on_server_disconnected);
+                #else
+                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_connected", "id"), &Network::on_peer_connected);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_disconnected", "id"), &Network::on_peer_disconnected);
+                #endif
+
                 godot::ClassDB::bind_method(godot::D_METHOD("on_spawn_entity", "net_id", "type_id", "name", "authority", "init_pos", "init_rot"), &Network::on_spawn_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_destroy_entity", "net_id"), &Network::on_destroy_entity);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_set_authority", "net_id", "peer_id"), &Network::on_set_authority);
@@ -41,12 +53,12 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_force_transform", "net_id", "pos", "rot", "scale"), &Network::on_force_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_spawn_wheel", "net_id", "wheel_id", "position", "rotation"), &Network::on_spawn_wheel);
 
+                godot::ClassDB::bind_method(godot::D_METHOD("on_wake_sync"), &Network::on_wake_sync);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_config", "rate", "buffer_delay_max", "jitter_margin", "snap_threshold"), &Network::on_sync_config);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_fps_limit", "limit"), &Network::on_sync_fps_limit);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_entities", "data"), &Network::on_sync_entities);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_state", "data"), &Network::on_sync_state);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_client", "data"), &Network::on_sync_client);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_wake_sync"), &Network::on_wake_sync);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_dimension", "net_id", "dimension"), &Network::on_sync_dimension);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_interior", "net_id", "interior"), &Network::on_sync_interior);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_shape", "net_id", "shape_type", "params"), &Network::on_sync_shape);
@@ -58,18 +70,6 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_render", "net_id", "component", "state"), &Network::on_sync_component_render);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_transform", "net_id", "component", "transform"), &Network::on_sync_component_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_blendshape", "net_id", "component", "blend_shape", "value"), &Network::on_sync_blendshape);
-
-                godot::ClassDB::bind_method(godot::D_METHOD("on_auth", "id", "data"), &Network::on_auth);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_authentication_failed", "id"), &Network::on_peer_authentication_failed);
-                #if defined(VSDK_Client)
-                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_authenticating", "id"), &Network::on_peer_authenticating);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_connected_to_server"), &Network::on_connected_to_server);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_connection_failed"), &Network::on_connection_failed);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_server_disconnected"), &Network::on_server_disconnected);
-                #else
-                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_connected", "id"), &Network::on_peer_connected);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_peer_disconnected", "id"), &Network::on_peer_disconnected);
-                #endif
             }
         public:
             struct Payload {
@@ -110,6 +110,18 @@ namespace Vital::Engine {
             void on_receive(godot::Dictionary data);
             void on_kick(godot::String reason);
 
+            void on_auth(int id, godot::PackedByteArray data);
+            void on_peer_authentication_failed(int id);
+            #if defined(VSDK_Client)
+            void on_authenticating(int id);
+            void on_connected_to_server();
+            void on_connection_failed();
+            void on_server_disconnected();
+            #else
+            void on_peer_connected(int id);
+            void on_peer_disconnected(int id);
+            #endif
+
             void on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot);
             void on_destroy_entity(int net_id);
             void on_set_authority(int net_id, int peer_id);
@@ -117,12 +129,12 @@ namespace Vital::Engine {
             void on_force_transform(int net_id, godot::Vector3 pos, godot::Vector3 rot, godot::Vector3 scale = godot::Vector3(1,1,1));
             void on_spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
 
+            void on_wake_sync();
             void on_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
             void on_sync_fps_limit(int limit);
             void on_sync_entities(godot::PackedByteArray data);
             void on_sync_state(godot::PackedByteArray data);
             void on_sync_client(godot::PackedByteArray data);
-            void on_wake_sync();
             void on_sync_dimension(int net_id, int dimension);
             void on_sync_interior(int net_id, int interior);
             void on_sync_shape(int net_id, godot::String shape_type, godot::Array params);
@@ -134,17 +146,5 @@ namespace Vital::Engine {
             void on_sync_component_render(int net_id, godot::String component, bool state);
             void on_sync_component_transform(int net_id, godot::String component, godot::Transform3D transform);
             void on_sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value);
-
-            void on_auth(int id, godot::PackedByteArray data);
-            void on_peer_authentication_failed(int id);
-            #if defined(VSDK_Client)
-            void on_peer_authenticating(int id);
-            void on_connected_to_server();
-            void on_connection_failed();
-            void on_server_disconnected();
-            #else
-            void on_peer_connected(int id);
-            void on_peer_disconnected(int id);
-            #endif
     };
 }
