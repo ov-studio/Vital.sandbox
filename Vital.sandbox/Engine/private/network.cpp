@@ -395,9 +395,8 @@ namespace Vital::Engine {
 
     void Network::on_spawn_entity(int net_id, int type_id, godot::String name, int authority, godot::Vector3 init_pos, godot::Vector3 init_rot) {
         #if defined(VSDK_Client)
-        using ST = Engine::ISyncable::Type;
-        switch (static_cast<ST>(type_id)) {
-            case ST::Model: {
+        switch (static_cast<Engine::ISyncable::Type>(type_id)) {
+            case Engine::ISyncable::Type::Model: {
                 std::string model_name = Tool::to_std_string(name);
                 auto it = Engine::Model::cache_loaded.find(model_name);
                 Engine::Model* object = memnew(Engine::Model);
@@ -425,7 +424,7 @@ namespace Vital::Engine {
                 Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
                 break;
             }
-            case ST::PhysicsBody: {
+            case Engine::ISyncable::Type::PhysicsBody: {
                 std::string sub = Tool::to_std_string(name);
                 Engine::ISyncable* entity = nullptr;
                 Engine::PhysicsType sub_type = Engine::PhysicsType::Rigid;
