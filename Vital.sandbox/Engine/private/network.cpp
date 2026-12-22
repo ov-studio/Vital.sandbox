@@ -604,7 +604,7 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
                 return;
             }
-            
+
             apply_shape((uint32_t)net_id, shape_type, params);
         #endif
     }
@@ -652,22 +652,9 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
                 return;
             }
-        #else
-            if (!entity) return;
-        #endif
 
-        #if !defined(VSDK_Client)
-            int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                godot::UtilityFunctions::push_warning("on_sync_anim_layer: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
-                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
-                return;
-            }
-            Manager::Network::rpc(false, "on_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
-        #else
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
-
             std::string std_name = Tool::to_std_string(name);
             switch (mode) {
                 case 0: model -> apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
@@ -676,6 +663,16 @@ namespace Vital::Engine {
                 case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
                 default: godot::UtilityFunctions::push_warning("on_sync_anim_layer: unknown mode=", mode); break;
             }
+        #else
+            if (!entity) return;
+            int sender = Internal::rpc_sender();
+            if (sender != 0 && sender != entity -> get_sync_authority()) {
+                godot::UtilityFunctions::push_warning("on_sync_anim_layer: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
+                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
+                return;
+            }
+            
+            Manager::Network::rpc(false, "on_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
         #endif
     }
 
@@ -690,11 +687,15 @@ namespace Vital::Engine {
                 Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
                 return;
             }
+
+            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            if (!model) return;
+            std::vector<std::string> paths;
+            paths.reserve(bones.size());
+            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
+            model -> apply_set_animation_layer_filter(layer, enabled, paths);
         #else
             if (!entity) return;
-        #endif
-
-        #if !defined(VSDK_Client)
             int sender = Internal::rpc_sender();
             if (sender != 0 && sender != entity -> get_sync_authority()) {
                 godot::UtilityFunctions::push_warning("on_sync_anim_layer_filter: rejected — sender ", sender, " is not the sync authority for net_id=", net_id);
@@ -709,13 +710,6 @@ namespace Vital::Engine {
                 model -> apply_set_animation_layer_filter(layer, enabled, paths);
             }
             Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
-        #else
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
-            if (!model) return;
-            std::vector<std::string> paths;
-            paths.reserve(bones.size());
-            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            model -> apply_set_animation_layer_filter(layer, enabled, paths);
         #endif
     }
 
