@@ -30,24 +30,22 @@
 namespace Vital::Engine {
     // Draw_Pool //
     godot::RID Canvas::Draw_Pool::next(godot::RID parent) {
-        auto rs = godot::RenderingServer::get_singleton();
         idle_time = 0.0;
         if (used >= items.size()) {
-            godot::RID item = rs -> canvas_item_create();
-            rs -> canvas_item_set_parent(item, parent);
+            godot::RID item = godot::RenderingServer::get_singleton() -> canvas_item_create();
+            godot::RenderingServer::get_singleton() -> canvas_item_set_parent(item, parent);
             items.push_back(item);
         }
         godot::RID item = items[used++];
-        rs -> canvas_item_clear(item);
-        rs -> canvas_item_set_visible(item, true);
-        rs -> canvas_item_set_z_index(item, 0);
-        rs -> canvas_item_set_material(item, godot::RID());
+        godot::RenderingServer::get_singleton() -> canvas_item_clear(item);
+        godot::RenderingServer::get_singleton() -> canvas_item_set_visible(item, true);
+        godot::RenderingServer::get_singleton() -> canvas_item_set_z_index(item, 0);
+        godot::RenderingServer::get_singleton() -> canvas_item_set_material(item, godot::RID());
         return item;
     }
 
     void Canvas::Draw_Pool::end_frame(double delta) {
-        auto rs = godot::RenderingServer::get_singleton();
-        for (size_t i = used; i < items.size(); i++) rs -> canvas_item_set_visible(items[i], false);
+        for (size_t i = used; i < items.size(); i++) godot::RenderingServer::get_singleton() -> canvas_item_set_visible(items[i], false);
         if (used == 0 && !items.empty()) {
             idle_time += delta;
             if (idle_time >= IDLE_SECONDS) free_all();
@@ -57,8 +55,7 @@ namespace Vital::Engine {
     }
 
     void Canvas::Draw_Pool::free_all() {
-        auto rs = godot::RenderingServer::get_singleton();
-        for (auto& item : items) rs -> free_rid(item);
+        for (auto& item : items) godot::RenderingServer::get_singleton() -> free_rid(item);
         items.clear();
         idle_time = 0.0;
     }
@@ -68,8 +65,7 @@ namespace Vital::Engine {
     std::pair<Canvas::Draw_Pool*, godot::RID> Canvas::get_target() {
         auto rendertarget = Engine::Rendertarget::get_active();
         if (rendertarget) return {&rendertarget -> get_pool(), rendertarget -> get_canvas_item()};
-        auto self = Canvas::get_singleton();
-        return {&self -> pool, self -> get_canvas_item()};
+        return {&Canvas::get_singleton() -> pool, Canvas::get_singleton() -> get_canvas_item()};
     }
 
     void Canvas::notify_drawn() {
@@ -151,12 +147,11 @@ namespace Vital::Engine {
     ) {
         if (points.size() < 2) return;
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D());
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D());
         godot::PackedColorArray colors;
         colors.push_back(color);
-        rs -> canvas_item_add_polyline(item, points, colors, thickness, true);
+        godot::RenderingServer::get_singleton() -> canvas_item_add_polyline(item, points, colors, thickness, true);
         Canvas::notify_drawn();
     }
 
@@ -215,17 +210,16 @@ namespace Vital::Engine {
         }
 
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), rect.position + local_pivot));
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), rect.position + local_pivot));
         if (stroke > 0.0f) {
             godot::PackedColorArray stroke_colors;
             stroke_colors.push_back(stroke_color);
-            rs -> canvas_item_add_polyline(item, stroke_points, stroke_colors, stroke, true);
+            godot::RenderingServer::get_singleton() -> canvas_item_add_polyline(item, stroke_points, stroke_colors, stroke, true);
         }
         godot::PackedColorArray colors;
         colors.push_back(color);
-        rs -> canvas_item_add_polygon(item, local_points, colors, godot::PackedVector2Array(), godot::RID());
+        godot::RenderingServer::get_singleton() -> canvas_item_add_polygon(item, local_points, colors, godot::PackedVector2Array(), godot::RID());
         Canvas::notify_drawn();
     }
 
@@ -240,15 +234,14 @@ namespace Vital::Engine {
     ) {
         auto piv = size*0.5f + pivot;
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
         if (stroke > 0.0f) {
             godot::Rect2 r(
                 -piv - godot::Vector2(stroke*0.5f, stroke*0.5f),
                 size + godot::Vector2(stroke, stroke)
             );
-            if (stroke >= r.size.width || stroke >= r.size.height) rs -> canvas_item_add_rect(item, r.grow(0.5f*stroke), stroke_color, true);
+            if (stroke >= r.size.width || stroke >= r.size.height) godot::RenderingServer::get_singleton() -> canvas_item_add_rect(item, r.grow(0.5f*stroke), stroke_color, true);
             else {
                 godot::PackedVector2Array pts;
                 pts.resize(5);
@@ -259,10 +252,10 @@ namespace Vital::Engine {
                 pts[4] = r.position;
                 godot::PackedColorArray cols;
                 cols.push_back(stroke_color);
-                rs -> canvas_item_add_polyline(item, pts, cols, stroke, true);
+                godot::RenderingServer::get_singleton() -> canvas_item_add_polyline(item, pts, cols, stroke, true);
             }
         }
-        rs -> canvas_item_add_rect(item, godot::Rect2(-piv, size), color, true);
+        godot::RenderingServer::get_singleton() -> canvas_item_add_rect(item, godot::Rect2(-piv, size), color, true);
         Canvas::notify_drawn();
     }
 
@@ -276,11 +269,10 @@ namespace Vital::Engine {
         godot::Vector2 pivot
     ) {
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + pivot));
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + pivot));
         if (stroke > 0.0f) {
-            if (stroke >= 2.0f*godot::Math::max(radius, radius)) rs -> canvas_item_add_ellipse(item, -pivot, radius + 0.5f*stroke, radius + 0.5f*stroke, stroke_color, true);
+            if (stroke >= 2.0f*godot::Math::max(radius, radius)) godot::RenderingServer::get_singleton() -> canvas_item_add_ellipse(item, -pivot, radius + 0.5f*stroke, radius + 0.5f*stroke, stroke_color, true);
             else {
                 constexpr int SEGMENTS = 64;
                 constexpr float TAU = 6.283185307179586f;
@@ -294,10 +286,10 @@ namespace Vital::Engine {
                 pts[SEGMENTS] = pts[0];
                 godot::PackedColorArray cols;
                 cols.push_back(stroke_color);
-                rs -> canvas_item_add_polyline(item, pts, cols, stroke, true);
+                godot::RenderingServer::get_singleton() -> canvas_item_add_polyline(item, pts, cols, stroke, true);
             }
         }
-        rs -> canvas_item_add_ellipse(item, -pivot, radius, radius, color, true);
+        godot::RenderingServer::get_singleton() -> canvas_item_add_ellipse(item, -pivot, radius, radius, color, true);
         Canvas::notify_drawn();
     }
 
@@ -312,10 +304,9 @@ namespace Vital::Engine {
         if (!texture.is_valid()) return;
         auto piv = size*0.5f + pivot;
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
-        rs -> canvas_item_add_texture_rect(item, godot::Rect2(-piv, size), texture, false, color);
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
+        godot::RenderingServer::get_singleton() -> canvas_item_add_texture_rect(item, godot::Rect2(-piv, size), texture, false, color);
         Canvas::notify_drawn();
     }
 
@@ -399,9 +390,8 @@ namespace Vital::Engine {
         if (!texture.is_valid()) return;
         auto piv = size*0.5f + pivot;
         auto [pool, parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
         texture -> draw_rect(item, godot::Rect2(-piv, size), false, color);
         Canvas::notify_drawn();
     }
@@ -432,11 +422,10 @@ namespace Vital::Engine {
         if (!material.is_valid()) return;
         material -> set_shader_parameter("modulate", godot::Variant(color));
         auto piv = size*0.5f + pivot;
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(parent);
-        rs -> canvas_item_set_material(item, material -> get_rid());
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
-        rs -> canvas_item_add_rect(item, godot::Rect2(-piv, size), color, true);
+        godot::RenderingServer::get_singleton() -> canvas_item_set_material(item, material -> get_rid());
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), position + piv));
+        godot::RenderingServer::get_singleton() -> canvas_item_add_rect(item, godot::Rect2(-piv, size), color, true);
     }
 
     void Canvas::draw_text(
@@ -493,9 +482,8 @@ namespace Vital::Engine {
         piv.y -= font_ascent;
 
         auto [pool, item_parent] = get_target();
-        auto rs = godot::RenderingServer::get_singleton();
         godot::RID item = pool -> next(item_parent);
-        rs -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), rect.position + piv));
+        godot::RenderingServer::get_singleton() -> canvas_item_set_transform(item, godot::Transform2D(godot::Math::deg_to_rad(rotation), rect.position + piv));
         if (stroke > 0) {
             font -> draw_multiline_string_outline(
                 item, -piv, gd_text,
