@@ -91,11 +91,10 @@ namespace Vital::Sandbox::API {
                 auto entity = godot::Object::cast_to<entity_type>(args.array[0].as_raw_ptr<godot::Node3D>());
                 auto instance = Instance::find_by_ptr(entity);
                 if (!instance) return;
-                auto sandbox = Manager::Sandbox::get_singleton();
                 auto previous_dimension = args.array[1].as<int32_t>(), previous_interior = args.array[2].as<int32_t>();
                 auto current_dimension = args.array[3].as<int32_t>(), current_interior = args.array[4].as<int32_t>();
-                if (previous_dimension != current_dimension) sandbox -> signal("entity:dimension_change", Tool::StackValue(instance), Tool::StackValue(previous_dimension), Tool::StackValue(current_dimension));
-                if (previous_interior != current_interior) sandbox -> signal("entity:interior_change", Tool::StackValue(instance), Tool::StackValue(previous_interior), Tool::StackValue(current_interior));
+                if (previous_dimension != current_dimension) Manager::Sandbox::get_singleton() -> signal("entity:dimension_change", Tool::StackValue(instance), Tool::StackValue(previous_dimension), Tool::StackValue(current_dimension));
+                if (previous_interior != current_interior) Manager::Sandbox::get_singleton() -> signal("entity:interior_change", Tool::StackValue(instance), Tool::StackValue(previous_interior), Tool::StackValue(current_interior));
             });
 
             static Tool::Event::Handle unspawned_binding;
@@ -294,7 +293,6 @@ namespace Vital::Sandbox::API {
                         .optional(2, &vm_module::is_node3d_userdata);
 
                     auto node = self -> get_node();
-                    auto core = Vital::Engine::Core::get_singleton();
                     auto self_syncable = dynamic_cast<Vital::Engine::ISyncable*>(node);
                     bool self_is_server = self_syncable && self_syncable -> get_net_id() > 0;
                     #if defined(VSDK_Client)
@@ -306,7 +304,7 @@ namespace Vital::Sandbox::API {
                         if (self_is_server) self_syncable -> set_parent(nullptr);
                         #endif
                         {
-                            reparent_safe(core, node, core);
+                            reparent_safe(Vital::Engine::Core::get_singleton(), node, Vital::Engine::Core::get_singleton());
                         }
                         vm -> push_value(true);
                         return 1;
@@ -333,7 +331,7 @@ namespace Vital::Sandbox::API {
                         return 1;
                     }
                     #endif
-                    reparent_safe(core, node, parent_node);
+                    reparent_safe(Vital::Engine::Core::get_singleton(), node, parent_node);
                     vm -> push_value(true);
                     return 1;
                 });
