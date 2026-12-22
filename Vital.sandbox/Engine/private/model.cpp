@@ -170,7 +170,7 @@ namespace Vital::Engine {
 
     bool Model::ensure_animation_layer(int layer) {
         if (layer < 0 || layer >= ANIM_LAYER_SOFT_MAX) {
-            godot::UtilityFunctions::push_warning("Model::ensure_animation_layer — invalid layer index: ", layer, " (soft max ", ANIM_LAYER_SOFT_MAX, ")");
+            Tool::print("warn", fmt::format("Model::ensure_animation_layer — invalid layer index: {} (soft max {})", layer, ANIM_LAYER_SOFT_MAX));
             return false;
         }
         const bool need_grow = (int)anim_layers.size() <= layer;
@@ -266,21 +266,21 @@ namespace Vital::Engine {
 
     bool Model::apply_play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time) {
         if (!ensure_animation_layer(layer)) {
-            godot::UtilityFunctions::push_warning("Model::play_animation_layer — invalid layer index: ", layer);
+            Tool::print("warn", fmt::format("Model::play_animation_layer — invalid layer index: {}", layer));
             return false;
         }
         if (!anim_player) {
-            godot::UtilityFunctions::push_warning("Model::apply_play_animation_layer — no AnimationPlayer yet on '", Tool::to_godot_string(model_name), "' (placeholder=", placeholder, ")");
+            Tool::print("warn", fmt::format("Model::apply_play_animation_layer — no AnimationPlayer yet on '{}' (placeholder={})", model_name, placeholder));
             return false;
         }
         auto player = anim_player;
         if (!player -> has_animation(Tool::to_godot_string(name))) {
-            godot::UtilityFunctions::push_warning("Animation '", Tool::to_godot_string(name), "' not found in model '", Tool::to_godot_string(model_name), "'");
+            Tool::print("warn", fmt::format("Animation '{}' not found in model '{}'", name, model_name));
             return false;
         }
         build_animation_tree();
         if (!anim_tree || blend_tree.is_null()) {
-            godot::UtilityFunctions::push_warning("Model::apply_play_animation_layer — anim tree not ready on '", Tool::to_godot_string(model_name), "'");
+            Tool::print("warn", fmt::format("Model::apply_play_animation_layer — anim tree not ready on '{}'", model_name));
             return false;
         }
 
@@ -666,12 +666,12 @@ namespace Vital::Engine {
         if (!placeholder) return;
         auto it = cache_loaded.find(model_name);
         if (it == cache_loaded.end() || it -> second.is_null()) {
-            godot::UtilityFunctions::push_warning("Model::hydrate — model not in cache: ", Tool::to_godot_string(model_name));
+            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
             return;
         }
         godot::Node* instance = it -> second -> instantiate();
         if (!instance) {
-            godot::UtilityFunctions::push_warning("Model::hydrate — failed to instantiate: ", Tool::to_godot_string(model_name));
+            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
             return;
         }
 
@@ -1233,9 +1233,7 @@ namespace Vital::Engine {
     bool Model::apply_component_visible(const std::string& component, bool state) {
         if (placeholder) {
             if (Tool::contains_wildcard(component)) {
-                godot::UtilityFunctions::push_warning(
-                    "Model::apply_component_visible — wildcard '", Tool::to_godot_string(component),
-                    "' sync dropped: model '", Tool::to_godot_string(model_name), "' still loading");
+                Tool::print("warn", fmt::format("Model::apply_component_visible — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
                 return false;
             }
             if (!state) component_hidden.insert(component);
@@ -1252,9 +1250,7 @@ namespace Vital::Engine {
             return true;
         };
         if (!apply_wildcard(component, [&]{ return get_components(); }, exec)) {
-            godot::UtilityFunctions::push_warning(
-                "Model::apply_component_visible — component '", Tool::to_godot_string(component),
-                "' not found in model '", Tool::to_godot_string(model_name), "'");
+            Tool::print("warn", fmt::format("Model::apply_component_visible — component '{}' not found in model '{}'", component, model_name));
             return false;
         }
         return true;
@@ -1263,9 +1259,7 @@ namespace Vital::Engine {
     bool Model::apply_component_rendered(const std::string& component, bool state) {
         if (placeholder) {
             if (Tool::contains_wildcard(component)) {
-                godot::UtilityFunctions::push_warning(
-                    "Model::apply_component_rendered — wildcard '", Tool::to_godot_string(component),
-                    "' sync dropped: model '", Tool::to_godot_string(model_name), "' still loading");
+                Tool::print("warn", fmt::format("Model::apply_component_rendered — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
                 return false;
             }
             if (!state) component_detached.insert(component);
@@ -1308,9 +1302,7 @@ namespace Vital::Engine {
                 return true;
             }
             if (!exec(component)) {
-                godot::UtilityFunctions::push_warning(
-                    "Model::apply_component_rendered — component '", Tool::to_godot_string(component),
-                    "' not found in model '", Tool::to_godot_string(model_name), "'");
+                Tool::print("warn", fmt::format("Model::apply_component_rendered — component '{}' not found in model '{}'", component, model_name));
                 return false;
             }
             return true;
@@ -1325,9 +1317,7 @@ namespace Vital::Engine {
         }
         godot::MeshInstance3D* mesh = find_component(component);
         if (!mesh) {
-            godot::UtilityFunctions::push_warning(
-                "Model::apply_component_transform — component '", Tool::to_godot_string(component),
-                "' not found in model '", Tool::to_godot_string(model_name), "'");
+            Tool::print("warn", fmt::format("Model::apply_component_transform — component '{}' not found in model '{}'", component, model_name));
             return false;
         }
         mesh -> set_transform(transform);
@@ -1339,9 +1329,7 @@ namespace Vital::Engine {
         if (!godot::Math::is_finite(value)) return false;
         if (placeholder) {
             if (Tool::contains_wildcard(blend_shape)) {
-                godot::UtilityFunctions::push_warning(
-                    "Model::apply_blendshape_value — wildcard '", Tool::to_godot_string(blend_shape),
-                    "' sync dropped: model '", Tool::to_godot_string(model_name), "' still loading");
+                Tool::print("warn", fmt::format("Model::apply_blendshape_value — wildcard '{}' sync dropped: model '{}' still loading", blend_shape, model_name));
                 return false;
             }
             blendshape_values[component][blend_shape] = value;
@@ -1349,9 +1337,7 @@ namespace Vital::Engine {
         }
         godot::MeshInstance3D* mesh = find_component(component);
         if (!mesh) {
-            godot::UtilityFunctions::push_warning(
-                "Model::apply_blendshape_value — component '", Tool::to_godot_string(component),
-                "' not found in model '", Tool::to_godot_string(model_name), "'");
+            Tool::print("warn", fmt::format("Model::apply_blendshape_value — component '{}' not found in model '{}'", component, model_name));
             return false;
         }
         auto& recorded = blendshape_values[component];
@@ -1363,9 +1349,7 @@ namespace Vital::Engine {
             return true;
         };
         if (!apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) {
-            godot::UtilityFunctions::push_warning(
-                "Model::apply_blendshape_value — blendshape '", Tool::to_godot_string(blend_shape),
-                "' not found in component '", Tool::to_godot_string(component), "'");
+            Tool::print("warn", fmt::format("Model::apply_blendshape_value — blendshape '{}' not found in component '{}'", blend_shape, component));
             return false;
         }
         return true;
