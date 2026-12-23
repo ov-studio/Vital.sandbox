@@ -67,7 +67,6 @@ namespace Vital::Engine {
                 auto eol = src.find('\n', pos);
                 const auto line = src.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
                 pos = eol == std::string::npos ? src.size() : eol + 1;
-
                 const auto first = line.find_first_not_of(" \t");
                 if (first != std::string::npos && line.compare(first, INCLUDE_DIRECTIVE.size(), INCLUDE_DIRECTIVE) == 0) {
                     const auto open = line.find('"', first + INCLUDE_DIRECTIVE.size());
@@ -429,7 +428,7 @@ namespace Vital::Engine {
 
             const std::string n = to_lower(std_name);
             godot::Variant v;
-            if  (n == "albedo_color") {
+            if (n == "albedo") {
                 godot::Color c = base -> get_albedo();
                 if (type == godot::Variant::COLOR) v = c;
                 else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
