@@ -58,13 +58,11 @@ namespace Vital::Engine {
     }
 
     std::string Shader::Internal::resolve_includes(const std::string& base, const std::string& path, const std::string& raw) {
-        static constexpr int MAX_DEPTH = 8;
-        static const std::string directive = "#include";
         std::set<std::string> included;
         included.insert(Tool::to_std_string(Tool::to_godot_string(path).simplify_path()));
 
         std::function<void(const std::string&, std::string&, int)> expand = [&](const std::string& src, std::string& out, int depth) {
-            if (depth > MAX_DEPTH) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "shader #include nested too deep");
+            if (depth > INCLUDE_MAX_DEPTH) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "shader #include nested too deep");
             std::size_t pos = 0;
             while (pos < src.size()) {
                 auto eol = src.find('\n', pos);
@@ -72,8 +70,8 @@ namespace Vital::Engine {
                 pos = eol == std::string::npos ? src.size() : eol + 1;
 
                 const auto first = line.find_first_not_of(" \t");
-                if (first != std::string::npos && line.compare(first, directive.size(), directive) == 0) {
-                    const auto open = line.find('"', first + directive.size());
+                if (first != std::string::npos && line.compare(first, INCLUDE_DIRECTIVE.size(), INCLUDE_DIRECTIVE) == 0) {
+                    const auto open = line.find('"', first + INCLUDE_DIRECTIVE.size());
                     const auto close = open == std::string::npos ? std::string::npos : line.find('"', open + 1);
                     if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "shader #include expects a quoted path");
                     const auto target = Tool::to_std_string(Tool::to_godot_string(line.substr(open + 1, close - open - 1)).simplify_path());
@@ -85,7 +83,7 @@ namespace Vital::Engine {
             }
         };
 
-        if (raw.find(directive) == std::string::npos) return raw;
+        if (raw.find(INCLUDE_DIRECTIVE) == std::string::npos) return raw;
         std::string result;
         expand(raw, result, 0);
         return result;
@@ -213,7 +211,6 @@ namespace Vital::Engine {
     }
 
     std::vector<Shader::Internal::Output_Call> Shader::Internal::find_output_calls(const std::string& src) {
-        static const std::string token = "VSDK_OUT";
         std::vector<Output_Call> calls;
         size_t i = 0;
         while (i < src.size()) {
@@ -229,11 +226,11 @@ namespace Vital::Engine {
                 i = stop + 2;
                 continue;
             }
-            if (src.compare(i, token.size(), token) != 0 || (i > 0 && is_ident_char(src[i - 1]))) {
+            if (src.compare(i, OUTPUT_TOKEN.size(), OUTPUT_TOKEN) != 0 || (i > 0 && is_ident_char(src[i - 1]))) {
                 i++;
                 continue;
             }
-            size_t j = i + token.size();
+            size_t j = i + OUTPUT_TOKEN.size();
             if (j < src.size() && is_ident_char(src[j])) { i = j; continue; }
             while (j < src.size() && std::isspace(static_cast<unsigned char>(src[j]))) j++;
             if (j >= src.size() || src[j] != '(') { i = j; continue; }
