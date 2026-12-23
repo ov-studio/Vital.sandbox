@@ -429,7 +429,7 @@ namespace Vital::Engine {
 
             const std::string n = to_lower(std_name);
             godot::Variant v;
-            if (n == "albedo_color") {
+            if  (n == "albedo_color") {
                 godot::Color c = base -> get_albedo();
                 if (type == godot::Variant::COLOR) v = c;
                 else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
@@ -437,7 +437,7 @@ namespace Vital::Engine {
             }
             else if (n == "roughness")                  v = base -> get_roughness();
             else if (n == "metallic")                   v = base -> get_metallic();
-            else if (n == "metallic_specular")          v = base -> get_specular();
+            else if (n == "specular")                   v = base -> get_specular();
             else if (n == "normal_scale")               v = base -> get_normal_scale();
             else if (n == "alpha_scissor_threshold")    v = base -> get_alpha_scissor_threshold();
             else if (n == "emission_energy_multiplier") v = base -> get_emission_energy_multiplier();
