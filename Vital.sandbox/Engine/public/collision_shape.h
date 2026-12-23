@@ -117,7 +117,7 @@ namespace Vital::Engine {
             // Getters //
             uint32_t get_parent_net_id() const;
             godot::Array get_mesh_ref() const;
-            static Collision_Shape* find(godot::Node* body);
+            static Collision_Shape* get_from_body(godot::Node* body);
 
 
             // Setters //
