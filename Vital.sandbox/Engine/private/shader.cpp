@@ -429,30 +429,28 @@ namespace Vital::Engine {
 
             const std::string n = to_lower(std_name);
             godot::Variant v;
-            if      (n == "albedo_color" || n == "albedo") {
+            if (n == "albedo_color") {
                 godot::Color c = base -> get_albedo();
                 if (type == godot::Variant::COLOR) v = c;
                 else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
                 else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
             }
-            else if (n == "roughness")               v = base -> get_roughness();
-            else if (n == "metallic")                v = base -> get_metallic();
-            else if (n == "specular")                v = base -> get_specular();
-            else if (n == "normal_scale")            v = base -> get_normal_scale();
-            else if (n == "alpha_scissor_threshold") v = base -> get_alpha_scissor_threshold();
-            else if (n == "emission_energy")         v = base -> get_emission_energy_multiplier();
-            else if (n == "emission" || n == "emission_color") {
+            else if (n == "roughness")                  v = base -> get_roughness();
+            else if (n == "metallic")                   v = base -> get_metallic();
+            else if (n == "metallic_specular")          v = base -> get_specular();
+            else if (n == "normal_scale")               v = base -> get_normal_scale();
+            else if (n == "alpha_scissor_threshold")    v = base -> get_alpha_scissor_threshold();
+            else if (n == "emission_energy_multiplier") v = base -> get_emission_energy_multiplier();
+            else if (n == "emission") {
                 godot::Color c = base -> get_emission();
                 if (type == godot::Variant::COLOR) v = c;
                 else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
                 else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
             }
-            else if (n == "roughness_channel" || n == "metallic_channel" || n == "ao_channel") {
-                // Which texture channel Godot reads for this property (glTF ORM: ao=R, roughness=G, metallic=B).
-                // Exposed as a vec4 mask: use dot(texture(tex, uv), mask).
-                int ch = (n == "roughness_channel") ? (int)base -> get_roughness_texture_channel()
-                       : (n == "metallic_channel")  ? (int)base -> get_metallic_texture_channel()
-                                                    : (int)base -> get_ao_texture_channel();
+            else if (n == "roughness_texture_channel" || n == "metallic_texture_channel" || n == "ao_texture_channel") {
+                int ch = (n == "roughness_texture_channel") ? (int)base -> get_roughness_texture_channel()
+                       : (n == "metallic_texture_channel")  ? (int)base -> get_metallic_texture_channel()
+                                                            : (int)base -> get_ao_texture_channel();
                 godot::Vector4 mask(1, 0, 0, 0);
                 switch (ch) {
                     case godot::BaseMaterial3D::TEXTURE_CHANNEL_GREEN:     mask = godot::Vector4(0, 1, 0, 0); break;
