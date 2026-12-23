@@ -363,7 +363,7 @@ namespace Vital::Sandbox::API {
                 }
                 else if (vm_module::is_userdata<API::Rendertarget::Instance>(vm, 3)) {
                     auto rendertarget = vm_module::get_userdata_object<API::Rendertarget::Instance>(vm, 3);
-                    vm -> push_value(self -> shader -> set_param_viewport_texture(name, rendertarget -> get_node() -> get_texture()));
+                    vm -> push_value(self -> shader -> set_param_texture(name, rendertarget -> get_node() -> get_texture()));
                 }
                 else if (vm_module::is_userdata<API::Display::Instance>(vm, 3)) {
                     vm -> push_value(self -> shader -> set_param_rid(name, Vital::Engine::Display::get_singleton() -> pin_last_frame_texture()));
