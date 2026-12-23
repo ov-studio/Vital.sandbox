@@ -60,15 +60,13 @@ namespace Vital::Manager {
 
 
                     // Helpers //
-                    #if defined(VSDK_Client)
-                    static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
-                    #endif
                     static godot::SceneTree* get_scene_tree();
                     static godot::SceneMultiplayer* get_scene_multiplayer();
                     static bool sync_refresh_due(float& timer, float delta);
                     static godot::Ref<godot::ENetPacketPeer> enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id);
                     static void apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep);
                     #if defined(VSDK_Client)
+                    static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     static std::string fetch_logo(const std::string& url);
                     static void reset_window_icon();
                     static void apply_window_icon(const std::string& data);
