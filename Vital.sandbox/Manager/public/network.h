@@ -55,7 +55,7 @@ namespace Vital::Manager {
                     // Members //
                     #if defined(VSDK_Client)
                     static inline std::string pending_logo;
-                    static inline bool icon_custom = false;
+                    static inline bool custom_icon = false;
                     #endif
 
 
