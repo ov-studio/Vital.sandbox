@@ -20,7 +20,6 @@
 // Vital: Engine: Collision_Shape //
 /////////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     #if defined(VSDK_Client)
@@ -215,6 +214,7 @@ namespace Vital::Engine {
         if (params.size() < MESH_REF_HEADER_SIZE || params[0].get_type() != godot::Variant::STRING) return false;
         const int raw_mode = (int)params[1];
         if (raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Single) && raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Children)) return false;
+
         model_name = Tool::to_std_string((godot::String)params[0]);
         mode = static_cast<Collision_Shape::Mesh_Ref_Mode>(raw_mode);
         entries.clear();
@@ -351,7 +351,7 @@ namespace Vital::Engine {
     godot::Array Collision_Shape::get_mesh_ref() const {
         return mesh_ref;
     }
-    
+
     Collision_Shape* Collision_Shape::find(godot::Node* body) {
         if (!body) return nullptr;
         for (int i = 0; i < body -> get_child_count(); i++) {
