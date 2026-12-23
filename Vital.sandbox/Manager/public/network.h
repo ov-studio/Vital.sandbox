@@ -233,10 +233,7 @@ namespace Vital::Manager {
             bool is_connected() const;
             bool is_connecting() const;
             #if defined(VSDK_Client)
-            bool has_pending_reparent(uint32_t child_net_id) {
-                std::lock_guard<std::mutex> lock(pending_mutex);
-                return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
-            }
+            bool has_pending_reparent(uint32_t child_net_id);
             #else
             bool is_peer_valid(int peer_id) const;
             void assert_peer(int peer_id) const;
