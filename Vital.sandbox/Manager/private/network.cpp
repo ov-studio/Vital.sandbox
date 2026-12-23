@@ -498,7 +498,6 @@ namespace Vital::Manager {
         #else
             Internal::close();
         #endif
-        singleton -> unwire_signals();
         singleton -> destroy();
     }
 
