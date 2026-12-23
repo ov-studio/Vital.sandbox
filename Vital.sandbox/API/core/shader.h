@@ -279,6 +279,18 @@ namespace Vital::Sandbox::API {
             drop_registrations([owner](const Registration& r) { return r.owner == owner; });
         }
 
+        static std::optional<uint64_t> read_target(Machine* vm, vm_args& args) {
+            if (!vm_module::is_userdata<API::Model::Instance>(vm, 2)) {
+                const bool is_wildcard = vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*");
+                if (!is_wildcard) args.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
+                return 0;
+            }
+            auto instance = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
+            auto model = (instance && instance -> is_alive()) ? instance -> get_node() : nullptr;
+            if (!model) return std::nullopt;
+            return model -> get_instance_id();
+        }
+
         static void init(Machine* vm) {
             static Tool::Event::Handle spawned_binding;
             spawned_binding.bind("entity:spawn", [](Tool::Stack args) {
