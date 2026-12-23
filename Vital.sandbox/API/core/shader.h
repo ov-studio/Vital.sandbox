@@ -284,8 +284,8 @@ namespace Vital::Sandbox::API {
             spawned_binding.bind("entity:spawn", [](Tool::Stack args) {
                 if (args.array.size() < 1) return;
                 if (!args.array[0].is_raw_ptr<Vital::Engine::Model>()) return;
-                auto entity = args.array[0].as_raw_ptr<Vital::Engine::Model>();
 
+                auto entity = args.array[0].as_raw_ptr<Vital::Engine::Model>();
                 const godot::ObjectID oid(entity -> get_instance_id());
                 Vital::Engine::Core::get_singleton() -> enqueue([oid]() {
                     godot::Object* obj = godot::ObjectDB::get_instance(oid);
@@ -410,7 +410,7 @@ namespace Vital::Sandbox::API {
 
             vm_module::bind_method<Instance>(vm, "apply_to_material", [](auto vm, auto self, auto& id) -> int {
                 bool is_model_instance = vm_module::is_userdata<API::Model::Instance>(vm, 2);
-                bool is_wildcard       = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
+                bool is_wildcard = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
 
                 vm_args args_check(vm, id, "(model, component, material, priority = 0, layered = false)", true);
                 if (!is_model_instance && !is_wildcard) args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
@@ -420,10 +420,10 @@ namespace Vital::Sandbox::API {
                           .optional(6, &Machine::is_bool);
 
                 auto component = vm -> get_string(3);
-                auto material  = vm -> get_string(4);
-                int  priority  = vm -> is_number(5) ? vm -> get_int(5) : 0;
-                bool layered   = vm -> is_bool(6) && vm -> get_bool(6);
-                auto env       = vm -> get_environment_id();
+                auto material = vm -> get_string(4);
+                int  priority = vm -> is_number(5) ? vm -> get_int(5) : 0;
+                bool layered = vm -> is_bool(6) && vm -> get_bool(6);
+                auto env = vm -> get_environment_id();
                 uint64_t target = 0;
                 if (is_model_instance) {
                     auto model_inst = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
@@ -448,7 +448,7 @@ namespace Vital::Sandbox::API {
                           .require(4, &Machine::is_string);
 
                 auto component = vm -> get_string(3);
-                auto material  = vm -> get_string(4);
+                auto material = vm -> get_string(4);
                 uint64_t target = 0;
                 if (is_model_instance) {
                     auto model_inst = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
@@ -469,7 +469,10 @@ namespace Vital::Sandbox::API {
         }
 
         static void clean(const std::string& env) {
-            drop_registrations([&env](const Registration& r) { return r.env == env; });
+            drop_registrations([&env](const Registration& r) { 
+                return r.env == env; 
+            });
+            
             Instance::collect_env(env);
         }
     };
