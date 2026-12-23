@@ -61,6 +61,10 @@ namespace Vital::Manager {
 
 
                     // Helpers //
+                    static void write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value);
+                    #if defined(VSDK_Client)
+                    static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
+                    #endif
                     static godot::SceneTree* get_scene_tree();
                     static godot::SceneMultiplayer* get_scene_multiplayer();
                     static bool sync_refresh_due(float& timer, float delta);
@@ -94,7 +98,6 @@ namespace Vital::Manager {
                     // Misc //
                     static bool send(const Tool::Stack& stack, int peer_id);
                     static bool broadcast_sync(const godot::PackedByteArray& data);
-                    static bool send_sync_to_server(const godot::PackedByteArray& data);
             };
 
 
@@ -108,6 +111,7 @@ namespace Vital::Manager {
             std::mutex sync_pending_mutex;
             #if defined(VSDK_Client)
             std::mutex pending_mutex;
+            godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>> pending_transform_syncs;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3>> pending_force_transform_syncs;
@@ -121,7 +125,6 @@ namespace Vital::Manager {
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, bool, std::vector<std::string>>>> pending_anim_layer_filter_syncs;
             #endif
-            godot::PackedByteArray sync_batch_buf;
 
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
             #if defined(VSDK_Client)
@@ -171,6 +174,7 @@ namespace Vital::Manager {
             void wire_signals();
             void unwire_signals();
             bool setup_authentication();
+            std::vector<Engine::ISyncable*> flush_pending_syncables();
             #if defined(VSDK_Client)
             void apply_fps_limit();
             #endif
@@ -190,7 +194,7 @@ namespace Vital::Manager {
 
             // Managers //
             void teardown();
-            void poll(double delta = 0.0);
+            void poll();
             void sync_tick(double delta);
             void register_syncable(Engine::ISyncable* entity);
             void register_syncable_locked(Engine::ISyncable* entity);
@@ -199,7 +203,7 @@ namespace Vital::Manager {
             void wake_all_syncables();
             #if defined(VSDK_Client)
             void reset();
-            void replay_pending_syncs(Engine::ISyncable* entity);
+            void replay_pending_syncs(Engine::ISyncable* entity, bool smooth = false);
             void destroy_all_syncables();
 
             void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id) {
@@ -300,7 +304,6 @@ namespace Vital::Manager {
             void broadcast(const Tool::Stack& stack);
             void send_to_server(const Tool::Stack& stack);
             void broadcast_sync(const godot::PackedByteArray& data);
-            void send_sync_to_server(const godot::PackedByteArray& data);
             void dispatch_sync_batch(const godot::PackedByteArray& data);
             void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
 
