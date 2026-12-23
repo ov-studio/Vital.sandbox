@@ -113,6 +113,7 @@ namespace Vital::Manager {
         if (size < 3 || size > Internal::AUTH_MAX_PAYLOAD || size - 2 > Internal::AUTH_MAX_FINGERPRINT) return false;
         const uint8_t* bytes = data.ptr();
         if (bytes[0] != Internal::AUTH_VERSION) return false;
+
         client_major = bytes[1];
         fingerprint.clear();
         fingerprint.reserve(static_cast<size_t>(size - 2));
