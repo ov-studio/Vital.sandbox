@@ -99,9 +99,8 @@ namespace Vital::Manager {
                 int pending = 0;
                 bool emitted = false;
             };
-            #endif
 
-            #if defined(VSDK_Client)
+            #else
             struct Pending_Blendshape { 
                 godot::String component; 
                 godot::String blend_shape; 
@@ -121,17 +120,6 @@ namespace Vital::Manager {
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
 
             #if !defined(VSDK_Client)
-            int fps_limit = 0;
-            std::unordered_set<int> connected_peers;
-            std::atomic<int> admitted_count{0};
-            std::unordered_map<int, std::string> peer_serials;
-            std::unordered_map<std::string, AuthRate> auth_rate;
-            std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
-            std::mutex violation_mutex;
-            const Config::Server* server_config = nullptr;
-            std::string server_ip;
-
-            #else
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
@@ -157,6 +145,17 @@ namespace Vital::Manager {
             int server_max_peers = -1;
             bool kicked = false;
             std::string kick_reason;
+
+            #else
+            int fps_limit = 0;
+            std::unordered_set<int> connected_peers;
+            std::atomic<int> admitted_count{0};
+            std::unordered_map<int, std::string> peer_serials;
+            std::unordered_map<std::string, AuthRate> auth_rate;
+            std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
+            std::mutex violation_mutex;
+            const Config::Server* server_config = nullptr;
+            std::string server_ip;
             #endif
 
 
@@ -213,8 +212,8 @@ namespace Vital::Manager {
             void apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
             void apply_server_fps_limit(int limit);
             void connect_to_server(const std::string& ip, int port, int http_port = -1);
-            void reconnect();
             void disconnect_from_server();
+            void reconnect();
             #else
             void host(Config::Server& config);
             void close();
@@ -228,8 +227,7 @@ namespace Vital::Manager {
             bool is_connecting() const;
             #if !defined(VSDK_Client)
             bool is_peer_valid(int peer_id) const;
-            #endif
-            #if defined(VSDK_Client)
+            #else
             bool has_pending_reparent(uint32_t child_net_id);
             #endif
 
