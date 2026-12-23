@@ -192,12 +192,12 @@ namespace Vital::Manager {
             // Managers //
             void teardown();
             void poll();
-            void sync_tick(double delta);
             void register_syncable(Engine::ISyncable* entity);
             void register_syncable_locked(Engine::ISyncable* entity);
             void unregister_syncable(Engine::ISyncable* entity);
             void enqueue_syncable_registration(Engine::ISyncable* entity);
             void wake_all_syncables();
+            void sync_tick(double delta);
             #if defined(VSDK_Client)
             void reset();
             void replay_pending_syncs(Engine::ISyncable* entity, bool smooth = false);
