@@ -58,7 +58,6 @@ namespace Vital::Manager {
 
 
                     // Helpers //
-                    static godot::SceneTree* get_scene_tree();
                     static godot::SceneMultiplayer* get_scene_multiplayer();
                     static const std::vector<std::pair<const char*, const char*>>& get_signal_bindings();
                     static bool sync_refresh_due(float& timer, float delta);
