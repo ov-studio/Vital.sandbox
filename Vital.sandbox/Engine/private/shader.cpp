@@ -294,6 +294,13 @@ namespace Vital::Engine {
         return -1;
     }
 
+    godot::Variant Shader::Internal::color_to_variant(const godot::Color& color, int type) {
+        if (type == godot::Variant::COLOR) return color;
+        if (type == godot::Variant::VECTOR4) return godot::Vector4(color.r, color.g, color.b, color.a);
+        if (type == godot::Variant::VECTOR3) return godot::Vector3(color.r, color.g, color.b);
+        return godot::Variant();
+    }
+
     godot::MeshInstance3D* Shader::Internal::get_postprocess_quad(const Shader* instance) {
         if (!instance -> postprocess.quad_id.is_valid()) return nullptr;
         return godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(instance -> postprocess.quad_id));
