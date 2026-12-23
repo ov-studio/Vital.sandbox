@@ -64,7 +64,7 @@ namespace Vital::Manager {
 
     void Network::Internal::apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep) {
         if (!ep.is_valid()) return;
-        ep -> set_timeout(32, 30000, 60000);   // limit (ENet default), min ms, max ms
+        ep -> set_timeout(32, 30000, 60000);
     }
 
     #if defined(VSDK_Client)
