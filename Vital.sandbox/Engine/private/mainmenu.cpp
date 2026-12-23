@@ -763,17 +763,12 @@ namespace Vital::Engine {
         else if (action == "hide") hide();
         else if (action == "drag") {
             const auto mode = Engine::Core::get_display_server() -> window_get_mode();
-            // No move-drag in exclusive or borderless-native fullscreen.
-            if (mode == godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN
-                || mode == godot::DisplayServer::WINDOW_MODE_FULLSCREEN) {
-                return;
-            }
+            if (mode == godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN || mode == godot::DisplayServer::WINDOW_MODE_FULLSCREEN) return;
             Engine::Core::get_display_server() -> window_start_drag();
         }
         else if (action == "minimize") Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_MINIMIZED);
         else if (action == "exit") Engine::Core::get_singleton() -> shutdown();
         else if (action == "open_url") {
-            // Opens in the OS default browser. Web links only: never hand arbitrary schemes/paths to the shell.
             if (!document.HasMember("url") || !document["url"].IsString()) return;
             const std::string url = document["url"].GetString();
             if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) return;
