@@ -39,11 +39,11 @@ namespace Vital::Engine {
             // Internals //
             struct Internal {
                 // Constants //
-                static constexpr uint32_t EMITTER_LAYER_MASK = 1u << 19;
-                static constexpr uint32_t WORLD_COLLIDER_MASK = (1u << 19) - 1u;
+                static constexpr uint32_t EMITTER_LAYER_MASK                            = 1u << 19;
+                static constexpr uint32_t WORLD_COLLIDER_MASK                           = (1u << 19) - 1u;
                 inline static godot::GPUParticlesCollisionHeightField3D* world_collider = nullptr;
-                inline static godot::Vector3 world_collider_size = godot::Vector3(48, 60, 48);
-                inline static int world_collider_resolution = 1024;
+                inline static godot::Vector3 world_collider_size                        = godot::Vector3(48, 60, 48);
+                inline static int world_collider_resolution                             = 1024;
 
 
                 // Helpers //

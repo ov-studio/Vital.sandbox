@@ -73,7 +73,7 @@ namespace Vital::Engine {
                 // Constants //
                 static constexpr const char* CONTEXT = "gtao";
                 static constexpr int SLICE_COUNTS[4] = { 1, 2, 3, 9 };
-                static constexpr int STEP_COUNTS[4] = { 2, 2, 3, 3 };
+                static constexpr int STEP_COUNTS[4]  = { 2, 2, 3, 3 };
                 static const char* const SHADER_COMMON;
                 static const char* const SHADER_PREFILTER;
                 static const char* const SHADER_MAIN;
