@@ -1433,7 +1433,7 @@ namespace Vital::Manager {
     // All sync packets use VSST batch format — no single-model packets.
     void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
         if (data.size() < 8) return;
-        if (Engine::ISyncable::read_u32(data, 0) != Engine::ISyncable::SYNC_FRAME_MAGIC) return;
+        if (Engine::ISyncable::read_u32(data, 0) != Engine::ISyncable::Internal::SYNC_FRAME_MAGIC) return;
         uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 4);
         if ((uint64_t)data.size() < 8ull + payload_bytes) return;
 
@@ -1471,7 +1471,7 @@ namespace Vital::Manager {
         if (data.size() < 12) return;
         if (connected_peers.find(sender) == connected_peers.end()) return;
         if ((int)Engine::ISyncable::read_u32(data, 0) != sender) { report_violation(sender, "sync", "spoofed"); return; } // anti-spoof
-        if (Engine::ISyncable::read_u32(data, 4) != Engine::ISyncable::SYNC_FRAME_MAGIC) return;
+        if (Engine::ISyncable::read_u32(data, 4) != Engine::ISyncable::Internal::SYNC_FRAME_MAGIC) return;
 
         uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 8);
         if ((uint64_t)data.size() < 12ull + payload_bytes) return;
