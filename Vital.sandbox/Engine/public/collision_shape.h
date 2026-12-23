@@ -50,6 +50,7 @@ namespace Vital::Engine {
             godot::MeshInstance3D* debug_mesh = nullptr;
             #endif
             std::vector<godot::ObjectID> mesh_children;
+            godot::Array mesh_ref;
 
 
             // Instantiators //
