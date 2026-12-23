@@ -125,9 +125,7 @@ namespace Vital::Sandbox::API {
         static std::vector<Registration> erase_covered(std::vector<Registration>& list, Instance* owner, uint64_t target, const std::string& component_pattern, const std::string& material_pattern) {
             std::vector<Registration> removed;
             for (auto it = list.begin(); it != list.end();) {
-                if (it -> owner == owner && it -> target == target
-                    && Tool::match_wildcard(component_pattern, it -> component_pattern)
-                    && Tool::match_wildcard(material_pattern, it -> material_pattern)) {
+                if (it -> owner == owner && it -> target == target && Tool::match_wildcard(component_pattern, it -> component_pattern) && Tool::match_wildcard(material_pattern, it -> material_pattern)) {
                     removed.push_back(*it);
                     it = list.erase(it);
                 }
@@ -185,11 +183,13 @@ namespace Vital::Sandbox::API {
                 if (!Tool::match_wildcard(component_pattern, component)) continue;
                 std::vector<std::string> materials;
                 try { materials = model -> get_materials(component); } catch (...) { continue; }
+
                 for (const auto& material : materials) {
                     if (!Tool::match_wildcard(material_pattern, material)) continue;
                     const Registration* winner = pick_winner(registrations, model_id, component, material);
                     const auto layers = pick_layers(registrations, model_id, component, material);
                     if (!winner && layers.empty() && !clear_unmatched) continue;
+                    
                     try {
                         if (winner || !layers.empty()) {
                             model -> apply_material_shader(component, material, Vital::Engine::Model::Surface_Material_Factory([&](godot::Ref<godot::Material> original) {
@@ -202,7 +202,8 @@ namespace Vital::Sandbox::API {
                             model -> apply_material_shader(component, material, godot::Ref<godot::ShaderMaterial>());
                         }
                         touched.insert(fmt::format("{}:{}:{}", model_id, component, material));
-                    } catch (...) {}
+                    } 
+                    catch (...) {}
                 }
             }
         }
