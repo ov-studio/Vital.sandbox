@@ -22,7 +22,6 @@
 // Vital: Engine: Physics_Body //
 //////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Manager { 
     class Network;
 }
@@ -40,91 +39,26 @@ namespace Vital::Engine {
     class Physics_Body : public Base, public Engine::ISyncable {
         friend class Manager::Network;
         
-        public:
-            Type get_sync_type() const override { 
-                return Type::PhysicsBody; 
-            }
-
-            virtual Physics_Type get_physics_type() const = 0;
-
-            virtual std::string get_sync_name() const override {
-                switch (get_physics_type()) {
-                    case Physics_Type::Rigid:      return "rigid_body";
-                    case Physics_Type::Static:     return "static_body";
-                    case Physics_Type::Character:  return "character_body";
-                    case Physics_Type::Animatable: return "animatable_body";
-                    case Physics_Type::Vehicle:    return "vehicle_body";
-                }
-                return "";
-            }
-
-            bool is_sync_active() const override {
-                return const_cast<Physics_Body*>(this) -> Base::is_inside_tree() && net_id != 0;
-            }
-
-            void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override {
-                if (!Base::is_inside_tree()) return;
-                if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
-
-                sync_push_snapshot(position, rotation, velocity);
-                Base::set_scale(scale);
-                sync_last_position = position;
-                sync_last_rotation = rotation;
-                sync_last_velocity = velocity;
-                sync_last_scale = scale;
-                sync_sleeping = false;
-            }
-
-            void _notification(int what) {
-                if (what == Base::NOTIFICATION_PREDELETE) _notify_predelete_sync();
-            }
-
-            void destroy_sync() override { 
-                Base::queue_free(); 
-            }
-
-            godot::Node3D* get_sync_node() override { 
-                return this; 
-            }
-
-            void reset_sync_state() override {
-                Engine::ISyncable::reset_sync_state();
-                if constexpr (std::is_base_of_v<godot::RigidBody3D, Base>) {
-                    bool is_authority = Manager::Network::get_singleton() -> get_peer_id() == sync_authority;
-                    Base::set_freeze_mode(godot::RigidBody3D::FREEZE_MODE_KINEMATIC);
-                    Base::set_freeze_enabled(net_id == 0 ? false : !is_authority);
-                }
-            }
-
-            uint32_t get_net_id() const override { 
-                return net_id; 
-            }
-
-            #if !defined(VSDK_Client)
-            void flush_pending_shape_broadcast() {
-                if (!pending_shape_broadcast.has_value()) return;
-                
-                Manager::Network::rpc(false, "on_sync_shape", (int)net_id, Tool::to_godot_string(pending_shape_broadcast -> type), pending_shape_broadcast -> params);
-                pending_shape_broadcast.reset();
-            }
-
+        protected:
             struct Pending_Shape {
                 std::string type;
                 godot::Array params;
             };
-            std::optional<Pending_Shape> pending_shape_broadcast;
-            #endif
-        protected:
+
+
             // Members //
             int pending_authority = 1;
+            #if !defined(VSDK_Client)
+            std::optional<Pending_Shape> pending_shape_broadcast;
+            #endif
 
 
             // Instantiators //
             Physics_Body() = default;
             ~Physics_Body() override = default;
 
-            
-            // Hooks //
+
+            // Helpers //
             void _ready_sync(int authority_peer) {
                 sync_authority = authority_peer;
                 sync_last_position = Base::get_global_position();
@@ -173,5 +107,88 @@ namespace Vital::Engine {
                 #endif
                 Base::queue_free();
             }
+        public:
+            // Hooks //
+            void _notification(int what) {
+                if (what == Base::NOTIFICATION_PREDELETE) _notify_predelete_sync();
+            }
+
+
+            // Managers //
+            void destroy_sync() override {
+                Base::queue_free();
+            }
+
+            void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override {
+                if (!Base::is_inside_tree()) return;
+                if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
+
+                sync_push_snapshot(position, rotation, velocity);
+                Base::set_scale(scale);
+                sync_last_position = position;
+                sync_last_rotation = rotation;
+                sync_last_velocity = velocity;
+                sync_last_scale = scale;
+                sync_sleeping = false;
+            }
+
+            void reset_sync_state() override {
+                Engine::ISyncable::reset_sync_state();
+                if constexpr (std::is_base_of_v<godot::RigidBody3D, Base>) {
+                    bool is_authority = Manager::Network::get_singleton() -> get_peer_id() == sync_authority;
+                    Base::set_freeze_mode(godot::RigidBody3D::FREEZE_MODE_KINEMATIC);
+                    Base::set_freeze_enabled(net_id == 0 ? false : !is_authority);
+                }
+            }
+
+            #if !defined(VSDK_Client)
+            void flush_pending_shape_broadcast() {
+                if (!pending_shape_broadcast.has_value()) return;
+
+                Manager::Network::rpc(false, "on_sync_shape", (int)net_id, Tool::to_godot_string(pending_shape_broadcast -> type), pending_shape_broadcast -> params);
+                pending_shape_broadcast.reset();
+            }
+            #endif
+
+
+            // Checkers //
+            bool is_sync_active() const override {
+                return const_cast<Physics_Body*>(this) -> Base::is_inside_tree() && net_id != 0;
+            }
+
+
+            // Getters //
+            virtual Physics_Type get_physics_type() const = 0;
+
+            Type get_sync_type() const override { 
+                return Type::PhysicsBody; 
+            }
+
+            virtual std::string get_sync_name() const override {
+                switch (get_physics_type()) {
+                    case Physics_Type::Rigid:      return "rigid_body";
+                    case Physics_Type::Static:     return "static_body";
+                    case Physics_Type::Character:  return "character_body";
+                    case Physics_Type::Animatable: return "animatable_body";
+                    case Physics_Type::Vehicle:    return "vehicle_body";
+                }
+                return "";
+            }
+
+            godot::Node3D* get_sync_node() override {
+                return this;
+            }
+
+            uint32_t get_net_id() const override {
+                return net_id;
+            }
+
+
+            // Setters //
+            #if !defined(VSDK_Client)
+            void set_pending_shape_broadcast(const std::string& type, const godot::Array& params) {
+                pending_shape_broadcast = { type, params };
+            }
+            #endif
     };
 }
