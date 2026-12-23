@@ -21,7 +21,6 @@
 // Vital: Engine: Collision_Shape //
 /////////////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     class Collision_Shape : public godot::CollisionShape3D, public Engine::ISync_Child {
         GDCLASS(Collision_Shape, godot::CollisionShape3D)
