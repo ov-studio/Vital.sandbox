@@ -411,12 +411,7 @@ namespace Vital::Engine {
                     }
 
                     Engine::Core::get_singleton() -> add_child(object);
-                    Manager::Network::get_singleton() -> register_syncable(object);
-                    if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
-                        object -> set_global_position(initial_position);
-                        object -> set_rotation_degrees(initial_rotation);
-                    }
-                    Manager::Network::get_singleton() -> replay_pending_syncs(object);
+                    Internal::register_spawned(object, authority, initial_position, initial_rotation);
                     Tool::Event::emit("entity:spawn", Tool::Stack({object, true}));
                     break;
                 }
@@ -460,15 +455,7 @@ namespace Vital::Engine {
                         entity -> net_id = (uint32_t)net_id;
                         entity -> sync_authority = authority;
                         entity -> reset_sync_state();
-                        Manager::Network::get_singleton() -> register_syncable(entity);
-                        if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
-                            auto node = entity -> get_sync_node();
-                            if (node) {
-                                node -> set_global_position(initial_position);
-                                node -> set_rotation_degrees(initial_rotation);
-                            }
-                        }
-                        Manager::Network::get_singleton() -> replay_pending_syncs(entity);
+                        Internal::register_spawned(entity, authority, initial_position, initial_rotation);
                         Tool::Event::emit("entity:spawn", Tool::Stack({entity, (int32_t)sub_type, true}));
                     }
                     break;
