@@ -270,18 +270,18 @@ namespace Vital::Sandbox::API {
             { "VERTICAL",   1 }
         };
 
-        struct BindHandler {
+        struct Bind_Handler {
             int exec_ref = LUA_NOREF;
             bool down;
         };
 
-        struct CommandHandler {
+        struct Command_Handler {
             int exec_ref = LUA_NOREF;
         };
 
-        inline static std::unordered_map<int, std::unordered_map<std::string, std::vector<BindHandler>>> key_binds;
-        inline static std::unordered_map<int, std::unordered_map<std::string, std::vector<BindHandler>>> mouse_binds;
-        inline static std::unordered_map<std::string, std::unordered_map<std::string, std::vector<CommandHandler>>> command_list;
+        inline static std::unordered_map<int, std::unordered_map<std::string, std::vector<Bind_Handler>>> key_binds;
+        inline static std::unordered_map<int, std::unordered_map<std::string, std::vector<Bind_Handler>>> mouse_binds;
+        inline static std::unordered_map<std::string, std::unordered_map<std::string, std::vector<Command_Handler>>> command_list;
         inline static std::unordered_map<std::string, bool> visible_votes;
         inline static godot::Input::MouseMode last_non_visible_mode = godot::Input::MOUSE_MODE_CONFINED;
         inline static int sandbox_ui_visible_count = 0;
@@ -400,10 +400,10 @@ namespace Vital::Sandbox::API {
             }
         }
 
-        static void dispatch_handler(const std::unordered_map<int, std::unordered_map<std::string, std::vector<BindHandler>>>& map, Machine* vm, int code, bool pressed) {
+        static void dispatch_handler(const std::unordered_map<int, std::unordered_map<std::string, std::vector<Bind_Handler>>>& map, Machine* vm, int code, bool pressed) {
             const std::string direction = pressed ? "down" : "up";
             execute_handler(map, vm, code,
-                [pressed](const BindHandler& h) { return h.down == pressed; },
+                [pressed](const Bind_Handler& h) { return h.down == pressed; },
                 [code, &direction](Machine* vm) {
                     vm -> push_value(code);
                     vm -> push_value(direction);
@@ -416,7 +416,7 @@ namespace Vital::Sandbox::API {
             if (command_list.find(name) == command_list.end()) return false;
 
             execute_handler(command_list, vm, name,
-                [](const CommandHandler&) { return true; },
+                [](const Command_Handler&) { return true; },
                 [&args](Machine* vm) {
                     vm -> create_table();
                     for (int i = 0; i < (int)args.size(); ++i) {
@@ -498,7 +498,7 @@ namespace Vital::Sandbox::API {
                     .require_enum(1, mouse_axis_registry);
 
                 auto axis = vm -> get_int(1);
-                vm -> push_value((axis == 0) ? Vital::Engine::MainMenu::get_mouse_horizontal_senstivity() : Vital::Engine::MainMenu::get_mouse_vertical_senstivity());
+                vm -> push_value((axis == 0) ? Vital::Engine::Main_Menu::get_mouse_horizontal_senstivity() : Vital::Engine::Main_Menu::get_mouse_vertical_senstivity());
                 return 1;
             });
 
@@ -546,7 +546,7 @@ namespace Vital::Sandbox::API {
                 bool down;
                 auto direction = vm -> get_string(2);
                 resolve_direction(direction, down);
-                auto ok = add_handler(mouse ? mouse_binds : key_binds, vm, code, 3, [down](int ref) { return BindHandler{ref, down}; });
+                auto ok = add_handler(mouse ? mouse_binds : key_binds, vm, code, 3, [down](int ref) { return Bind_Handler{ref, down}; });
                 vm -> push_value(ok);
                 return 1;
             });
@@ -565,7 +565,7 @@ namespace Vital::Sandbox::API {
                 bool down;
                 auto direction = vm -> get_string(2);
                 resolve_direction(direction, down);
-                auto ok = remove_handler(mouse ? mouse_binds : key_binds, vm, code, 3, [down](const BindHandler& handle) { return handle.down == down; });
+                auto ok = remove_handler(mouse ? mouse_binds : key_binds, vm, code, 3, [down](const Bind_Handler& handle) { return handle.down == down; });
                 vm -> push_value(ok);
                 return 1;
             });
@@ -576,7 +576,7 @@ namespace Vital::Sandbox::API {
                     .require(2, &Machine::is_function);
 
                 auto name = vm -> get_string(1);
-                auto ok = add_handler(command_list, vm, name, 2, [](int ref) { return CommandHandler{ref}; });
+                auto ok = add_handler(command_list, vm, name, 2, [](int ref) { return Command_Handler{ref}; });
                 vm -> push_value(ok);
                 return 1;
             });
@@ -587,7 +587,7 @@ namespace Vital::Sandbox::API {
                     .require(2, &Machine::is_function);
 
                 auto name = vm -> get_string(1);
-                auto ok = remove_handler(command_list, vm, name, 2, [](const CommandHandler& handle) { return true; });
+                auto ok = remove_handler(command_list, vm, name, 2, [](const Command_Handler& handle) { return true; });
                 vm -> push_value(ok);
                 return 1;
             });

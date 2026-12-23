@@ -30,7 +30,7 @@ namespace Vital::Engine {
         private:
             enum class Type {
                 Console,
-                MainMenu,
+                Main_Menu,
                 Screenshot
             };
 
@@ -48,7 +48,7 @@ namespace Vital::Engine {
 
             std::array<Slot, 3> slots = {{
                 { Type::Console,    "config/console"    },
-                { Type::MainMenu,   "config/mainmenu"   },
+                { Type::Main_Menu,   "config/mainmenu"   },
                 { Type::Screenshot, "config/screenshot" }
             }};
 

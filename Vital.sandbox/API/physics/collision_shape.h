@@ -302,7 +302,7 @@ namespace Vital::Sandbox::API {
                 auto body = self -> body;
                 auto physics_body = godot::Object::cast_to<godot::Node3D>(body -> get_parent());
                 if (!physics_body) physics_body = body;
-                std::vector<base_class::MeshEntry> entries;
+                std::vector<base_class::Mesh_Entry> entries;
                 std::vector<godot::Ref<godot::Shape3D>> shapes;
                 auto components = model_node -> get_components();
                 if (!include_children) {
@@ -343,7 +343,7 @@ namespace Vital::Sandbox::API {
                 }
 
                 #if !defined(VSDK_Client)
-                const auto mode = include_children ? base_class::MeshRefMode::Children : base_class::MeshRefMode::Single;
+                const auto mode = include_children ? base_class::Mesh_Ref_Mode::Children : base_class::Mesh_Ref_Mode::Single;
                 const auto params = base_class::Internal::pack_mesh_ref(model_node -> get_model_name(), mode, entries);
                 self -> broadcast("mesh_ref", params);
                 body -> mesh_ref = params;

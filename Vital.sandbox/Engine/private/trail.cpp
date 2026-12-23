@@ -121,7 +121,7 @@ namespace Vital::Engine {
             Internal::set_active(this, false);
             return;
         }
-        const float mult = Engine::MainMenu::get_particle_distance();
+        const float mult = Engine::Main_Menu::get_particle_distance();
         if (mult < 1.0f) {
             auto camera = Engine::Camera::get_active();
             if (camera) {

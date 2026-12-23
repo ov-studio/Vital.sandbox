@@ -255,7 +255,7 @@ namespace Vital::Sandbox::API {
                     if (!winner && layers.empty() && !clear_unmatched) continue;
                     try {
                         if (winner || !layers.empty()) {
-                            model -> apply_material_shader(component, material, Vital::Engine::Model::SurfaceMaterialFactory(
+                            model -> apply_material_shader(component, material, Vital::Engine::Model::Surface_Material_Factory(
                                 [&](godot::Ref<godot::Material> original) {
                                     build_proxies(model, component, material, winner, layers, original);
                                     return build_surface(winner, layers, original);

@@ -132,7 +132,7 @@ namespace Vital::Engine {
         if (!mesh) return false;
         godot::Node* parent = mesh -> get_parent();
         if (!parent) return false;
-        DetachedOrigin origin;
+        Detached_Origin origin;
         origin.parent_id = parent -> get_instance_id();
         origin.index = mesh -> get_index();
         mesh -> set_physics_process(false);
@@ -1356,11 +1356,11 @@ namespace Vital::Engine {
     }
 
     int Model::apply_material_shader(const std::string& component, const std::string& material, godot::Ref<godot::ShaderMaterial> shader_material) {
-        if (!shader_material.is_valid()) return apply_material_shader(component, material, SurfaceMaterialFactory{});
-        return apply_material_shader(component, material, SurfaceMaterialFactory([shader_material](godot::Ref<godot::Material>) { return shader_material; }));
+        if (!shader_material.is_valid()) return apply_material_shader(component, material, Surface_Material_Factory{});
+        return apply_material_shader(component, material, Surface_Material_Factory([shader_material](godot::Ref<godot::Material>) { return shader_material; }));
     }
 
-    int Model::apply_material_shader(const std::string& component, const std::string& material, const SurfaceMaterialFactory& factory) {
+    int Model::apply_material_shader(const std::string& component, const std::string& material, const Surface_Material_Factory& factory) {
         int count = 0;
         const bool wildcard_component = Tool::contains_wildcard(component);
 

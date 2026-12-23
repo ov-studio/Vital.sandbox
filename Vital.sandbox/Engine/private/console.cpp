@@ -49,8 +49,8 @@ namespace Vital::Engine {
         const auto b = Manager::Kit::get_singleton() -> get_json_value("config/console", "log", mode, "color", 2);
         return Tool::Stack(
             r.is<int32_t>() && g.is<int32_t>() && b.is<int32_t>()
-            ? std::initializer_list<Tool::StackValue>{ r.as<int32_t>(), g.as<int32_t>(), b.as<int32_t>() }
-            : std::initializer_list<Tool::StackValue>{ int32_t(220), int32_t(220), int32_t(220) }
+            ? std::initializer_list<Tool::Stack_Value>{ r.as<int32_t>(), g.as<int32_t>(), b.as<int32_t>() }
+            : std::initializer_list<Tool::Stack_Value>{ int32_t(220), int32_t(220), int32_t(220) }
         );
     }
 
@@ -666,8 +666,8 @@ namespace Vital::Engine {
         arguments.array.reserve(tokens.size() - 1);
         for (std::size_t i = 1; i < tokens.size(); ++i) arguments.array.emplace_back(tokens[i]);
         Manager::Sandbox::get_singleton() -> signal("sandbox:console_input",
-            Tool::StackValue(tokens[0]),
-            Tool::StackValue(std::move(arguments))
+            Tool::Stack_Value(tokens[0]),
+            Tool::Stack_Value(std::move(arguments))
         );
     }
 

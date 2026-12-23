@@ -45,7 +45,7 @@ namespace Vital::Engine {
 
 
     // Getters //
-    Engine::PhysicsType Rigid_Body::get_physics_type() const { 
-        return PhysicsType::Rigid; 
+    Engine::Physics_Type Rigid_Body::get_physics_type() const { 
+        return Physics_Type::Rigid; 
     }
 }

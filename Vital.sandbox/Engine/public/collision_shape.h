@@ -23,17 +23,17 @@
 
 // TODO: Improve
 namespace Vital::Engine {
-    class Collision_Shape : public godot::CollisionShape3D, public Engine::ISyncChild {
+    class Collision_Shape : public godot::CollisionShape3D, public Engine::ISync_Child {
         GDCLASS(Collision_Shape, godot::CollisionShape3D)
         friend class Network;
 
         public:
-            enum class MeshRefMode : int {
+            enum class Mesh_Ref_Mode : int {
                 Single = 0,
                 Children = 1
             };
 
-            struct MeshEntry {
+            struct Mesh_Entry {
                 std::string component;
                 std::string type;
                 godot::Transform3D xform;
@@ -81,8 +81,8 @@ namespace Vital::Engine {
                     static godot::Ref<godot::ConvexPolygonShape3D> build_convex_shape(godot::MeshInstance3D* mesh);
                     static godot::Ref<godot::ConcavePolygonShape3D> build_concave_shape(godot::MeshInstance3D* mesh);
                     static godot::Ref<godot::Shape3D> build_shape(godot::MeshInstance3D* mesh, const std::string& type);
-                    static godot::Array pack_mesh_ref(const std::string& model_name, Collision_Shape::MeshRefMode mode, const std::vector<Collision_Shape::MeshEntry>& entries);
-                    static bool unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::MeshRefMode& mode, std::vector<Collision_Shape::MeshEntry>& entries);
+                    static godot::Array pack_mesh_ref(const std::string& model_name, Collision_Shape::Mesh_Ref_Mode mode, const std::vector<Collision_Shape::Mesh_Entry>& entries);
+                    static bool unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::Mesh_Ref_Mode& mode, std::vector<Collision_Shape::Mesh_Entry>& entries);
             };
 
             

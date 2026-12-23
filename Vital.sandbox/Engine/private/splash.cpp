@@ -101,7 +101,7 @@ namespace Vital::Engine {
         if (action.empty()) return;
         if (action == "ready") ready();
         else if (action == "prehide") {
-            Engine::MainMenu::get_singleton() -> show();
+            Engine::Main_Menu::get_singleton() -> show();
             Engine::Core::get_singleton() -> reveal_window_frame();
         }
         else if (action == "hide") hide();

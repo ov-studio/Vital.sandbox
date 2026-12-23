@@ -32,14 +32,14 @@ namespace Vital::Tool {
                 bool nullable = true;
             };
             
-            enum class SchemaActionType { 
+            enum class Schema_Action_Type { 
                 Add, 
                 Drop, 
                 Modify
             };
             
-            struct SchemaAction {
-                SchemaActionType type;
+            struct Schema_Action {
+                Schema_Action_Type type;
                 std::string column;
                 Column definition;
             };
@@ -85,14 +85,14 @@ namespace Vital::Tool {
                 }
             };
 
-            using TableSchema = std::unordered_map<std::string, Column>;
-            using GlobalSchema = std::unordered_map<std::string, TableSchema>;
-            using SchemaActions = std::vector<SchemaAction>;
-            using Row = std::vector<std::pair<std::string, Tool::StackValue>>;
+            using Table_Schema = std::unordered_map<std::string, Column>;
+            using Global_Schema = std::unordered_map<std::string, Table_Schema>;
+            using Schema_Actions = std::vector<Schema_Action>;
+            using Row = std::vector<std::pair<std::string, Tool::Stack_Value>>;
             using Rows = std::vector<Row>;
         private:
             std::unique_ptr<soci::session> session;
-            GlobalSchema schema;
+            Global_Schema schema;
             std::mutex mutex;
 
             void assert_identifier(const std::string& name) const {
@@ -183,7 +183,7 @@ namespace Vital::Tool {
                 return session != nullptr && session -> is_connected();
             }
 
-            void define(const std::string& table, const TableSchema& columns) {
+            void define(const std::string& table, const Table_Schema& columns) {
                 std::lock_guard<std::mutex> lock(mutex);
                 assert_identifier(table);
                 for (const auto& [column, definition] : columns) assert_identifier(column);
@@ -251,7 +251,7 @@ namespace Vital::Tool {
                     Row row;
                     for (std::size_t i = 0; i < row_out.size(); i++) {
                         const soci::column_properties& props = row_out.get_properties(i);
-                        Tool::StackValue cell;
+                        Tool::Stack_Value cell;
                         if (row_out.get_indicator(i) == soci::i_null) cell = nullptr;
                         else {
                             switch (props.get_data_type()) {
@@ -269,7 +269,7 @@ namespace Vital::Tool {
                 return rows;
             }
 
-            void alter(const std::string& table, const SchemaActions& actions) {
+            void alter(const std::string& table, const Schema_Actions& actions) {
                 std::lock_guard<std::mutex> lock(mutex);
                 assert_session_and_table(table);
                 if (actions.empty()) throw Tool::Log::fetch("invalid-argument", Tool::Log::Type::error, "no actions specified");
@@ -281,9 +281,9 @@ namespace Vital::Tool {
                     if (!first) sql += ", ";
                     first = false;
                     switch (action.type) {
-                        case SchemaActionType::Add:    sql += fmt::format("ADD COLUMN {}", build_column(action.column, action.definition));    break;
-                        case SchemaActionType::Drop:   sql += fmt::format("DROP COLUMN `{}`", action.column);                                  break;
-                        case SchemaActionType::Modify: sql += fmt::format("MODIFY COLUMN {}", build_column(action.column, action.definition)); break;
+                        case Schema_Action_Type::Add:    sql += fmt::format("ADD COLUMN {}", build_column(action.column, action.definition));    break;
+                        case Schema_Action_Type::Drop:   sql += fmt::format("DROP COLUMN `{}`", action.column);                                  break;
+                        case Schema_Action_Type::Modify: sql += fmt::format("MODIFY COLUMN {}", build_column(action.column, action.definition)); break;
                     }
                 }
                 *session << sql;
@@ -291,9 +291,9 @@ namespace Vital::Tool {
                 auto& table_schema = schema[table];
                 for (const auto& action : actions) {
                     switch (action.type) {
-                        case SchemaActionType::Add:
-                        case SchemaActionType::Modify: table_schema[action.column] = action.definition; break;
-                        case SchemaActionType::Drop:   table_schema.erase(action.column);               break;
+                        case Schema_Action_Type::Add:
+                        case Schema_Action_Type::Modify: table_schema[action.column] = action.definition; break;
+                        case Schema_Action_Type::Drop:   table_schema.erase(action.column);               break;
                     }
                 }
             }

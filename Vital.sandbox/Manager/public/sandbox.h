@@ -59,15 +59,15 @@ namespace Vital::Manager {
             // Misc //
             template<typename... Args>
             void signal(const std::string& name, Args&&... args) {
-                static_assert((std::is_same_v<std::decay_t<Args>, Tool::StackValue> && ...), "Sandbox::signal() expects StackValue arguments");
+                static_assert((std::is_same_v<std::decay_t<Args>, Tool::Stack_Value> && ...), "Sandbox::signal() expects Stack_Value arguments");
                 Tool::Stack stack;
                 stack.array.reserve(sizeof...(Args));
                 (stack.array.emplace_back(std::forward<Args>(args)), ...);
                 Engine::Core::get_singleton() -> execute([this, name, stack = std::move(stack)]() {
                     Tool::Event::emit(name, stack);
                     Tool::Event::emit("sandbox:signal", Tool::Stack({
-                        Tool::StackValue(name),
-                        Tool::StackValue(std::make_shared<Tool::Stack>(stack))
+                        Tool::Stack_Value(name),
+                        Tool::Stack_Value(std::make_shared<Tool::Stack>(stack))
                     }));
                 });
             }

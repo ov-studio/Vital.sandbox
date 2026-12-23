@@ -48,8 +48,8 @@ namespace Vital::Sandbox::API {
             return definition;
         }
 
-        static base_class::SchemaActions read_schema_actions(Machine* vm, int idx, base_class::SchemaActionType action) {
-            base_class::SchemaActions actions;
+        static base_class::Schema_Actions read_schema_actions(Machine* vm, int idx, base_class::Schema_Action_Type action) {
+            base_class::Schema_Actions actions;
             vm -> push_nil();
             while (vm -> next(idx)) {
                 if (!vm -> is_string(-2) || !vm -> is_table(-1)) { vm -> pop(1); continue; }
@@ -95,7 +95,7 @@ namespace Vital::Sandbox::API {
                     .require(3, &Machine::is_table);
 
                 auto table = vm -> get_string(2);
-                base_class::TableSchema columns;
+                base_class::Table_Schema columns;
                 vm -> push_nil();
                 while (vm -> next(3)) {
                     if (!vm -> is_string(-2) || !vm -> is_table(-1)) { vm -> pop(1); continue; }

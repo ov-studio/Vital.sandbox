@@ -23,10 +23,10 @@
 namespace Vital::Tool {
     class YAML {
         private:
-            struct ErrorScope {
+            struct Error_Scope {
                 ryml::Callbacks prev;
 
-                ErrorScope() {
+                Error_Scope() {
                     prev = ryml::get_callbacks();
                     ryml::Callbacks cb = prev;
                     cb.m_error = [](const char*, size_t, ryml::Location loc, void*) {
@@ -37,7 +37,7 @@ namespace Vital::Tool {
                     ryml::set_callbacks(cb);
                 }
 
-                ~ErrorScope() {
+                ~Error_Scope() {
                     ryml::set_callbacks(prev);
                 }
             };
@@ -53,7 +53,7 @@ namespace Vital::Tool {
             YAML& operator=(YAML&&) = default;
 
             void parse(const std::string& input) {
-                ErrorScope scope;
+                Error_Scope scope;
                 try { tree = ryml::parse_in_arena(ryml::to_csubstr(input)); }
                 catch (const std::runtime_error& e) { throw Tool::Log::fetch("parse-failed", Tool::Log::Type::error, e.what()); }
                 catch (...) { throw Tool::Log::fetch("parse-failed", Tool::Log::Type::error, "unknown yaml error"); }

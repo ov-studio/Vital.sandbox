@@ -32,7 +32,7 @@ namespace Vital::Engine {
         private:
             // Internals //
             struct Internal {
-                struct NativeLogEntry {
+                struct Native_Log_Entry {
                     const char* prefix;
                     const char* mode;
                     bool strip;
@@ -41,7 +41,7 @@ namespace Vital::Engine {
 
                 
                 // Constants //
-                static inline constexpr NativeLogEntry native_logs[] = {
+                static inline constexpr Native_Log_Entry native_logs[] = {
                     { "[Vital.wry]",          "warn",  true,  "Vital.wry"          },
                     { "[Vital.wry.protocol]", "warn",  true,  "Vital.wry.protocol" },
                     { "[Godot ERR]",          "error", true,  "Godot.engine"       },

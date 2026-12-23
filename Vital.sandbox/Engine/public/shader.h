@@ -39,7 +39,7 @@ namespace Vital::Engine {
         private:
             // Internals //
             struct Internal {
-                struct EntryPoint {
+                struct Entry_Point {
                     std::string signature;
                     std::string usage;
                 };

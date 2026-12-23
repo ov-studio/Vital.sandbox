@@ -22,7 +22,7 @@
 ///////////////////////////////////
 
 namespace Vital::Engine {
-    class Vehicle_Wheel : public godot::VehicleWheel3D, public Engine::ISyncChild {
+    class Vehicle_Wheel : public godot::VehicleWheel3D, public Engine::ISync_Child {
         GDCLASS(Vehicle_Wheel, godot::VehicleWheel3D)
         friend class Network;
 
@@ -56,7 +56,7 @@ namespace Vital::Engine {
             #endif
 
             #if defined(VSDK_Client)
-            struct DebugLayer {
+            struct Debug_Layer {
                 godot::MeshInstance3D* node = nullptr;
                 godot::Ref<godot::ImmediateMesh> mesh;
             };
@@ -74,8 +74,8 @@ namespace Vital::Engine {
             #if defined(VSDK_Client)
             bool debug_visible = false;
             std::optional<godot::Transform3D> rest_transform;
-            DebugLayer debug_wheel;
-            DebugLayer debug_suspension;
+            Debug_Layer debug_wheel;
+            Debug_Layer debug_suspension;
             godot::Ref<godot::StandardMaterial3D> debug_material;
             #endif
 

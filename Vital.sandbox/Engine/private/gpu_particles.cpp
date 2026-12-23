@@ -57,7 +57,7 @@ namespace Vital::Engine {
     }
 
     void GPU_Particles::Internal::sync_distance(GPU_Particles* particles) {
-        const float mult = Engine::MainMenu::get_particle_distance();
+        const float mult = Engine::Main_Menu::get_particle_distance();
         float range = 0.0f;
         if (mult < 1.0f) {
             const float clip = get_reference_clip();

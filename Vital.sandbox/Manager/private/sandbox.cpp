@@ -53,14 +53,14 @@ namespace Vital::Manager {
         Engine::Bind::get_singleton() -> poll(delta);
         if (!Engine::Core::get_singleton() -> is_sandbox_ui_ready()) return;
         #endif
-        signal("sandbox:process", Tool::StackValue(delta));
+        signal("sandbox:process", Tool::Stack_Value(delta));
     }
 
     void Sandbox::physics_process(double delta) {
         #if defined(VSDK_Client)
         if (!Engine::Core::get_singleton() -> is_sandbox_ui_ready()) return;
         #endif
-        signal("sandbox:physics_process", Tool::StackValue(delta));
+        signal("sandbox:physics_process", Tool::Stack_Value(delta));
     }
 
     #if defined(VSDK_Client)
@@ -80,23 +80,23 @@ namespace Vital::Manager {
 
             if (!forward_input) return;
             signal("sandbox:key_input",
-                Tool::StackValue(static_cast<int32_t>(event_key -> get_keycode())),
-                Tool::StackValue(event_key -> is_pressed())
+                Tool::Stack_Value(static_cast<int32_t>(event_key -> get_keycode())),
+                Tool::Stack_Value(event_key -> is_pressed())
             );
         }
         else if (auto event_mouse_button = godot::Object::cast_to<godot::InputEventMouseButton>(event.ptr())) {
             if (!forward_input) return;
             signal("sandbox:key_input",
-                Tool::StackValue(static_cast<int32_t>(event_mouse_button -> get_button_index())),
-                Tool::StackValue(event_mouse_button -> is_pressed())
+                Tool::Stack_Value(static_cast<int32_t>(event_mouse_button -> get_button_index())),
+                Tool::Stack_Value(event_mouse_button -> is_pressed())
             );
         }
         else if (auto event_mouse_motion = godot::Object::cast_to<godot::InputEventMouseMotion>(event.ptr())) {
             if (!forward_input) return;
             auto position = event_mouse_motion -> get_position();
             signal("sandbox:mouse_move",
-                Tool::StackValue(position.x),
-                Tool::StackValue(position.y)
+                Tool::Stack_Value(position.x),
+                Tool::Stack_Value(position.y)
             );
         }
     }

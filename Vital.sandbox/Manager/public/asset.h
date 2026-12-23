@@ -29,7 +29,7 @@ namespace Vital::Manager {
         public:
             static constexpr const char* Name = "Asset.manager";
         private:
-            struct AssetEntry {
+            struct Asset_Entry {
                 std::string hash;
                 std::string group = "";
             };
@@ -42,7 +42,7 @@ namespace Vital::Manager {
                 std::unordered_map<std::string, uint32_t> gens;
             };
 
-            struct PendingSpawn {
+            struct Pending_Spawn {
                 godot::ObjectID placeholder;
                 int authority_peer = 1;
             };
@@ -51,10 +51,10 @@ namespace Vital::Manager {
 
             // Members //
             mutable std::shared_mutex registered_assets_mutex;
-            std::unordered_map<std::string, AssetEntry> registered_assets;
+            std::unordered_map<std::string, Asset_Entry> registered_assets;
             #if defined(VSDK_Client)
             std::unordered_map<std::string, std::shared_ptr<Download>> active_downloads;
-            std::unordered_map<std::string, std::vector<PendingSpawn>> spawn_queue;
+            std::unordered_map<std::string, std::vector<Pending_Spawn>> spawn_queue;
             std::unordered_map<std::string, int> group_pending_counts;
             std::unordered_map<std::string, uint32_t> group_generations;
             std::string server_http_ip;

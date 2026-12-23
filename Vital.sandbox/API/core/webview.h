@@ -57,12 +57,12 @@ namespace Vital::Sandbox::API {
             for (const auto& type : base_class::signal_registry) {
                 instance -> webview -> set_handler(type, [instance, type](base_class::Payload payload) {
                     if (!Instance::find_unlocked(instance)) return;
-                    auto webview = Tool::StackValue(instance);
+                    auto webview = Tool::Stack_Value(instance);
                     auto signal = fmt::format("webview:{}", type);
                     std::visit([&](auto&& value) {
                         using V = std::decay_t<decltype(value)>;
                         if constexpr (std::is_same_v<V, std::monostate>) Manager::Sandbox::get_singleton() -> signal(signal, webview);
-                        else Manager::Sandbox::get_singleton() -> signal(signal, webview, Tool::StackValue(value));
+                        else Manager::Sandbox::get_singleton() -> signal(signal, webview, Tool::Stack_Value(value));
                     }, payload);
                 });
             }

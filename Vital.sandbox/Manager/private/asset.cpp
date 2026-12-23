@@ -281,15 +281,15 @@ namespace Vital::Manager {
         if (registered_assets.empty()) return;
         for (int pid : all_peers) {
             Tool::Stack msg = Tool::Stack::make_packet(Asset::Name, { 
-                Tool::StackValue(std::string("manifest")) 
+                Tool::Stack_Value(std::string("manifest")) 
             });
-            msg.object["asset_count"] = Tool::StackValue((int32_t)registered_assets.size());
-            msg.object["http_port"] = Tool::StackValue((int32_t)http_server.get_port());
+            msg.object["asset_count"] = Tool::Stack_Value((int32_t)registered_assets.size());
+            msg.object["http_port"] = Tool::Stack_Value((int32_t)http_server.get_port());
             int i = 0;
             for (auto& [path, entry] : registered_assets) {
-                msg.object[fmt::format("asset_path_{}", i)] = Tool::StackValue(path);
-                msg.object[fmt::format("asset_hash_{}", i)] = Tool::StackValue(entry.hash);
-                msg.object[fmt::format("asset_group_{}", i)] = Tool::StackValue(entry.group);
+                msg.object[fmt::format("asset_path_{}", i)] = Tool::Stack_Value(path);
+                msg.object[fmt::format("asset_hash_{}", i)] = Tool::Stack_Value(entry.hash);
+                msg.object[fmt::format("asset_group_{}", i)] = Tool::Stack_Value(entry.group);
                 i++;
             }
             Manager::Network::get_singleton() -> send(msg, pid);
@@ -319,7 +319,7 @@ namespace Vital::Manager {
             Engine::Core::get_singleton() -> enqueue([this, group, gen]() {
                 if (group_generations[group] != gen) return;
                 Tool::Stack args;
-                args.object["group"] = Tool::StackValue(group);
+                args.object["group"] = Tool::Stack_Value(group);
                 Tool::Event::emit("asset:group_ready", args);
             });
         }
@@ -570,7 +570,7 @@ namespace Vital::Manager {
         auto it = spawn_queue.find(loaded_name);
         if (it == spawn_queue.end()) return;
 
-        std::vector<PendingSpawn> pending = std::move(it -> second);
+        std::vector<Pending_Spawn> pending = std::move(it -> second);
         spawn_queue.erase(it);
         const uint32_t gen = spawn_generation;
         Engine::Core::get_singleton() -> enqueue([this, loaded_name, gen, pending = std::move(pending)]() mutable {

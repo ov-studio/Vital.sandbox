@@ -43,7 +43,7 @@ namespace Vital::Engine {
                     static void sync_world(int net_id, int value, bool dimension);
                     #if defined(VSDK_Client)
                     static void register_spawned(Engine::ISyncable* entity, int authority, godot::Vector3 position, godot::Vector3 rotation);
-                    static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::MeshRefMode mode, std::vector<Collision_Shape::MeshEntry> entries, int attempt = 0);
+                    static void apply_mesh_ref(uint32_t net_id, const std::string& model_name, Collision_Shape::Mesh_Ref_Mode mode, std::vector<Collision_Shape::Mesh_Entry> entries, int attempt = 0);
                     static godot::Node3D* find_vehicle_node(uint32_t net_id);
                     static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
                     #endif

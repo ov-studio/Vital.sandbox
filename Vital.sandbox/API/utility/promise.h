@@ -83,9 +83,9 @@ namespace Vital::Sandbox::API {
             bool resolved = instance -> resolved;
             for (int tid : waiting) {
                 Tool::Event::emit("promise:settle", Tool::Stack({
-                    Tool::StackValue(tid),
-                    Tool::StackValue(resolved),
-                    Tool::StackValue(instance)
+                    Tool::Stack_Value(tid),
+                    Tool::Stack_Value(resolved),
+                    Tool::Stack_Value(instance)
                 }));
             }
         }

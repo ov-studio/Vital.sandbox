@@ -92,18 +92,18 @@ namespace Vital::Manager {
             };
 
             #if !defined(VSDK_Client)  
-            struct AuthRate {
+            struct Auth_Rate {
                 std::chrono::steady_clock::time_point start;
                 int count = 0;
             };
 
-            struct ViolationRate {
+            struct Violation_Rate {
                 std::chrono::steady_clock::time_point last_emit;
                 int pending = 0;
                 bool emitted = false;
             };
 
-            struct SyncUpdate {
+            struct Sync_Update {
                 Engine::ISyncable* model;
                 godot::Vector3 position;
                 godot::Vector3 rotation;
@@ -112,7 +112,7 @@ namespace Vital::Manager {
                 uint16_t stamp;
             };
 
-            struct SyncObserver {
+            struct Sync_Observer {
                 int peer;
                 godot::Vector3 position;
                 int dimension;
@@ -170,8 +170,8 @@ namespace Vital::Manager {
             std::unordered_set<int> connected_peers;
             std::atomic<int> admitted_count{0};
             std::unordered_map<int, std::string> peer_serials;
-            std::unordered_map<std::string, AuthRate> auth_rate;
-            std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
+            std::unordered_map<std::string, Auth_Rate> auth_rate;
+            std::map<std::tuple<int, std::string, std::string>, Violation_Rate> violation_rate;
             std::mutex violation_mutex;
             const Config::Server* server_config = nullptr;
             std::string server_ip;

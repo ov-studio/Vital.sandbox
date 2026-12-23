@@ -50,7 +50,7 @@ namespace Vital::Engine {
                 { Format::GLB, "glb", { 0x67, 0x6C, 0x54, 0x46 } }
             };
         private:
-            struct AnimLayerState {
+            struct Anim_Layer_State {
                 std::string current_anim;
                 float speed = 1.0f;
                 bool loop = true;
@@ -66,7 +66,7 @@ namespace Vital::Engine {
             // Where each detached component lived before removal (parent + child index),
             // so re-attaching puts it back under its original parent (e.g. the Skeleton3D)
             // instead of the Model root. Parent is stored as an instance id so a freed parent is detected safely.
-            struct DetachedOrigin {
+            struct Detached_Origin {
                 uint64_t parent_id = 0;
                 int index = -1;
             };
@@ -81,14 +81,14 @@ namespace Vital::Engine {
             godot::AnimationTree* anim_tree = nullptr;
             godot::Ref<godot::AnimationNodeBlendTree> blend_tree;
 
-            std::vector<AnimLayerState> anim_layers;
+            std::vector<Anim_Layer_State> anim_layers;
 
             // Detached components — removed from the scene tree but kept alive
             // so they can be reattached later without reloading from the GLB.
             // Keyed by the same component path string used in find_mesh_node.
             std::unordered_map<std::string, godot::MeshInstance3D*> detached_components;
 
-            std::unordered_map<std::string, DetachedOrigin> detached_origins;
+            std::unordered_map<std::string, Detached_Origin> detached_origins;
 
             // Detach `mesh` from its parent remembering the origin; returns false if it has no parent.
             bool detach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh);
@@ -372,9 +372,9 @@ namespace Vital::Engine {
             bool play_animation_layer(int layer, const std::string& name, bool loop = true, float speed = 1.0f, float weight = 1.0f, float blend_time = 0.25f, bool sync = true);
             void stop_animation_layer(int layer, float blend_time = 0.25f, bool sync = true);
             bool set_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths = {}, bool sync = true);
-            using SurfaceMaterialFactory = std::function<godot::Ref<godot::Material>(godot::Ref<godot::Material>)>;
+            using Surface_Material_Factory = std::function<godot::Ref<godot::Material>(godot::Ref<godot::Material>)>;
             int apply_material_shader(const std::string& component, const std::string& material, godot::Ref<godot::ShaderMaterial> shader_material);
-            int apply_material_shader(const std::string& component, const std::string& material, const SurfaceMaterialFactory& factory);
+            int apply_material_shader(const std::string& component, const std::string& material, const Surface_Material_Factory& factory);
 
             // Shader output proxies: hidden copies of a component seen only by one 3D rendertarget's layer.
             // Surfaces not using an output draw opaque black so they still occlude.

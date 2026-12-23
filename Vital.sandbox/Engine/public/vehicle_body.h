@@ -48,6 +48,6 @@ namespace Vital::Engine {
 
 
             // Getters //
-            PhysicsType get_physics_type() const override;
+            Physics_Type get_physics_type() const override;
     };
 }

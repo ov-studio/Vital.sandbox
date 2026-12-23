@@ -29,9 +29,9 @@ namespace Vital::Engine {
     
     // Marker for children that have no authority of their own and follow the ISyncable they are attached to (collision shapes, vehicle wheels, ...).
     // Inherit it from any new child type, authority checks then resolve to its parent automatically
-    class ISyncChild {
+    class ISync_Child {
         public:
-            virtual ~ISyncChild() = default;
+            virtual ~ISync_Child() = default;
     };
 
     class ISyncable {
@@ -76,7 +76,7 @@ namespace Vital::Engine {
             };
 
             #if !defined(VSDK_Client)
-            struct ForceTransform {
+            struct Force_Transform {
                 godot::Vector3 position;
                 godot::Vector3 rotation;
                 godot::Vector3 scale = godot::Vector3(1, 1, 1);
@@ -128,7 +128,7 @@ namespace Vital::Engine {
             godot::Vector3 sync_last_velocity;
             godot::Vector3 sync_last_scale = godot::Vector3(1, 1, 1);
             #if !defined(VSDK_Client)
-            std::optional<ForceTransform> sync_force_pending;
+            std::optional<Force_Transform> sync_force_pending;
             #endif
 
 

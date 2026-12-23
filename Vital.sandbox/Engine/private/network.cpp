@@ -96,7 +96,7 @@ namespace Vital::Engine {
         Manager::Network::get_singleton() -> replay_pending_syncs(entity);
     }
     
-    void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
+    void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::Mesh_Ref_Mode mode, std::vector<Engine::Collision_Shape::Mesh_Entry> entries, int attempt) {
         Engine::ISyncable* body_entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!body_entity) {
             if (attempt >= MESH_REF_MAX_ATTEMPTS) return;
@@ -141,7 +141,7 @@ namespace Vital::Engine {
             for (const auto& entry : entries) {
                 godot::Ref<godot::Shape3D> shape = get_shape(entry.component, entry.type);
                 if (!shape.is_valid()) continue;
-                if (mode == Engine::Collision_Shape::MeshRefMode::Single) {
+                if (mode == Engine::Collision_Shape::Mesh_Ref_Mode::Single) {
                     col -> assign_shape(shape, entry.xform);
                     return;
                 }
@@ -292,8 +292,8 @@ namespace Vital::Engine {
         }
         else if (type == "mesh_ref") {
             std::string model_name;
-            auto mode = Engine::Collision_Shape::MeshRefMode::Single;
-            std::vector<Engine::Collision_Shape::MeshEntry> entries;
+            auto mode = Engine::Collision_Shape::Mesh_Ref_Mode::Single;
+            std::vector<Engine::Collision_Shape::Mesh_Entry> entries;
             if (!Engine::Collision_Shape::Internal::unpack_mesh_ref(params, model_name, mode, entries)) return;
             Internal::apply_mesh_ref(net_id, model_name, mode, std::move(entries));
         }
@@ -417,33 +417,33 @@ namespace Vital::Engine {
                 case Engine::ISyncable::Type::PhysicsBody: {
                     std::string sub = Tool::to_std_string(name);
                     Engine::ISyncable* entity = nullptr;
-                    Engine::PhysicsType sub_type = Engine::PhysicsType::Rigid;
+                    Engine::Physics_Type sub_type = Engine::Physics_Type::Rigid;
                     if (sub == "rigid_body") {
-                        sub_type = Engine::PhysicsType::Rigid;
+                        sub_type = Engine::Physics_Type::Rigid;
                         auto body = memnew(Engine::Rigid_Body);
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;
                     }
                     else if (sub == "static_body") {
-                        sub_type = Engine::PhysicsType::Static;
+                        sub_type = Engine::Physics_Type::Static;
                         auto body = memnew(Engine::Static_Body);
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;
                     }
                     else if (sub == "character_body") {
-                        sub_type = Engine::PhysicsType::Character;
+                        sub_type = Engine::Physics_Type::Character;
                         auto body = memnew(Engine::Character_Body);
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;
                     }
                     else if (sub == "animatable_body") {
-                        sub_type = Engine::PhysicsType::Animatable;
+                        sub_type = Engine::Physics_Type::Animatable;
                         auto body = memnew(Engine::Animatable_Body);
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;
                     }
                     else if (sub == "vehicle_body") {
-                        sub_type = Engine::PhysicsType::Vehicle;
+                        sub_type = Engine::Physics_Type::Vehicle;
                         auto body = memnew(Engine::Vehicle_Body);
                         Engine::Core::get_singleton() -> add_child(body);
                         entity = body;

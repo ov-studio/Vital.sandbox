@@ -40,9 +40,9 @@ namespace Vital::Sandbox {
             void push_value(const godot::PackedVector4Array& value) { self() -> push_vector4_array(value); }
             void push_value(const godot::Transform3D& value) { self() -> push_transform3d(value); }
             void push_value(const godot::Projection& value) { self() -> push_projection(value); }
-            void push_value(const godot::Variant& value) { push_value(Tool::StackValue::from_variant(value)); }
+            void push_value(const godot::Variant& value) { push_value(Tool::Stack_Value::from_variant(value)); }
 
-            void push_value(const Tool::StackValue& value) {
+            void push_value(const Tool::Stack_Value& value) {
                 std::visit([this](auto&& v) {
                     using T = std::decay_t<decltype(v)>;
                     if constexpr (std::is_same_v<T, std::nullptr_t>) self() -> push_nil();
@@ -199,13 +199,13 @@ namespace Vital::Sandbox {
 
 
             // Collectors //
-            Tool::StackValue collect_value(int idx, std::unordered_set<const void*>& visited, int depth = 0) {
-                if (self() -> is_nil(idx)) return Tool::StackValue(nullptr);
-                if (self() -> is_bool(idx)) return Tool::StackValue(self() -> get_bool(idx));
-                if (self() -> is_number(idx)) return Tool::StackValue(self() -> get_double(idx));
-                if (self() -> is_string(idx)) return Tool::StackValue(self() -> get_string(idx));
-                if (self() -> is_table(idx)) return Tool::StackValue(collect_table(idx, visited, depth));
-                return Tool::StackValue(nullptr);
+            Tool::Stack_Value collect_value(int idx, std::unordered_set<const void*>& visited, int depth = 0) {
+                if (self() -> is_nil(idx)) return Tool::Stack_Value(nullptr);
+                if (self() -> is_bool(idx)) return Tool::Stack_Value(self() -> get_bool(idx));
+                if (self() -> is_number(idx)) return Tool::Stack_Value(self() -> get_double(idx));
+                if (self() -> is_string(idx)) return Tool::Stack_Value(self() -> get_string(idx));
+                if (self() -> is_table(idx)) return Tool::Stack_Value(collect_table(idx, visited, depth));
+                return Tool::Stack_Value(nullptr);
             }
 
             Tool::Stack collect_args(int idx) {
@@ -232,7 +232,7 @@ namespace Vital::Sandbox {
                         auto key_idx = self() -> get_int(-2);
                         if (key_idx >= 1) {
                             auto val = collect_value(self() -> get_count(), visited, depth + 1);
-                            if (static_cast<int>(stack -> array.size()) < key_idx) stack -> array.resize(key_idx, Tool::StackValue(nullptr));
+                            if (static_cast<int>(stack -> array.size()) < key_idx) stack -> array.resize(key_idx, Tool::Stack_Value(nullptr));
                             stack -> array[key_idx - 1] = val;
                         }
                     }

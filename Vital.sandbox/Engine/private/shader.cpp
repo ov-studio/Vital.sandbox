@@ -27,7 +27,7 @@ namespace Vital::Engine {
     // Helpers //
     std::string Shader::Internal::inject_sentinel(const std::string& src, Mode mode) {
         const std::string decl = fmt::format("uniform float {} : hint_range(1.0, 1.0) = 1.0;\n", SENTINEL);
-        std::vector<EntryPoint> entry_points;
+        std::vector<Entry_Point> entry_points;
         if (mode == Mode::Spatial || mode == Mode::Postprocess) {
             entry_points = {
                 { "void fragment()", fmt::format("ROUGHNESS *= {};\n", SENTINEL) },

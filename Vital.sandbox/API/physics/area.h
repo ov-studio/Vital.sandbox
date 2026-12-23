@@ -52,19 +52,19 @@ namespace Vital::Sandbox::API {
 
         static void resolve_entity(std::shared_ptr<Instance>& self, const std::string& signal, godot::Node3D* other) {
             if (auto ptr = godot::Object::cast_to<Vital::Engine::Rigid_Body>(other)) {
-                if (auto entity = Rigid_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self), Tool::StackValue(entity));
+                if (auto entity = Rigid_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self), Tool::Stack_Value(entity));
             } 
             else if (auto ptr = godot::Object::cast_to<Vital::Engine::Static_Body>(other)) {
-                if (auto entity = Static_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self), Tool::StackValue(entity));
+                if (auto entity = Static_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self), Tool::Stack_Value(entity));
             } 
             else if (auto ptr = godot::Object::cast_to<Vital::Engine::Character_Body>(other)) {
-                if (auto entity = Character_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self), Tool::StackValue(entity));
+                if (auto entity = Character_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self), Tool::Stack_Value(entity));
             } 
             else if (auto ptr = godot::Object::cast_to<Vital::Engine::Animatable_Body>(other)) {
-                if (auto entity = Animatable_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self), Tool::StackValue(entity));
+                if (auto entity = Animatable_Body::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self), Tool::Stack_Value(entity));
             } 
             else if (auto ptr = godot::Object::cast_to<Vital::Engine::Area>(other)) {
-                if (auto entity = Area::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self), Tool::StackValue(entity));
+                if (auto entity = Area::Instance::find_by_ptr(ptr)) Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self), Tool::Stack_Value(entity));
             }
         }
 

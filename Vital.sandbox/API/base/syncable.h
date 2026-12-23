@@ -29,11 +29,11 @@ namespace Vital::Sandbox::API {
         // a client may only modify a replicated entity it owns, and client-local entities (net_id == 0) are unrestricted
         //
         // Returns the syncable that governs authority over `node`: the node itself if it is one, or its parent for
-        // children marked ISyncChild (shapes, wheels, ...). Any other node is unrestricted (nullptr)
+        // children marked ISync_Child (shapes, wheels, ...). Any other node is unrestricted (nullptr)
         static Vital::Engine::ISyncable* resolve_syncable(godot::Node* node) {
             if (!node) return nullptr;
             if (auto sync = dynamic_cast<Vital::Engine::ISyncable*>(node)) return sync;
-            if (dynamic_cast<Vital::Engine::ISyncChild*>(node)) return dynamic_cast<Vital::Engine::ISyncable*>(node -> get_parent());
+            if (dynamic_cast<Vital::Engine::ISync_Child*>(node)) return dynamic_cast<Vital::Engine::ISyncable*>(node -> get_parent());
             return nullptr;
         }
 

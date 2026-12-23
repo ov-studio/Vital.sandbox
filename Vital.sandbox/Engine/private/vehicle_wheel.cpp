@@ -229,7 +229,7 @@ namespace Vital::Engine {
                 debug_material -> set_render_priority(64);
             }
 
-            auto make_layer = [&](DebugLayer& layer, const char* name, bool top_level) {
+            auto make_layer = [&](Debug_Layer& layer, const char* name, bool top_level) {
                 if (layer.node) return;
                 layer.mesh.instantiate();
                 layer.node = memnew(godot::MeshInstance3D);

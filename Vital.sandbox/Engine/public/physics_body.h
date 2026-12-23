@@ -28,7 +28,7 @@ namespace Vital::Manager {
 }
 
 namespace Vital::Engine {
-    enum class PhysicsType {
+    enum class Physics_Type {
         Rigid,
         Static,
         Character,
@@ -45,15 +45,15 @@ namespace Vital::Engine {
                 return Type::PhysicsBody; 
             }
 
-            virtual PhysicsType get_physics_type() const = 0;
+            virtual Physics_Type get_physics_type() const = 0;
 
             virtual std::string get_sync_name() const override {
                 switch (get_physics_type()) {
-                    case PhysicsType::Rigid:      return "rigid_body";
-                    case PhysicsType::Static:     return "static_body";
-                    case PhysicsType::Character:  return "character_body";
-                    case PhysicsType::Animatable: return "animatable_body";
-                    case PhysicsType::Vehicle:    return "vehicle_body";
+                    case Physics_Type::Rigid:      return "rigid_body";
+                    case Physics_Type::Static:     return "static_body";
+                    case Physics_Type::Character:  return "character_body";
+                    case Physics_Type::Animatable: return "animatable_body";
+                    case Physics_Type::Vehicle:    return "vehicle_body";
                 }
                 return "";
             }
@@ -101,11 +101,11 @@ namespace Vital::Engine {
                 pending_shape_broadcast.reset();
             }
 
-            struct PendingShape {
+            struct Pending_Shape {
                 std::string type;
                 godot::Array params;
             };
-            std::optional<PendingShape> pending_shape_broadcast;
+            std::optional<Pending_Shape> pending_shape_broadcast;
             #endif
         protected:
             // Members //

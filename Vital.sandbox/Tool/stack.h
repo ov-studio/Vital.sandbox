@@ -24,7 +24,7 @@ namespace Vital::Tool {
     inline constexpr int stack_max_depth = 64; // Maximum nesting depth when converting untrusted Variants - deeper values are truncated to nil
 
     struct Stack;
-    struct StackValue {
+    struct Stack_Value {
         using stack_value = std::variant<
             std::nullptr_t,
             bool,
@@ -42,22 +42,22 @@ namespace Vital::Tool {
 
 
         // Constructors //
-        StackValue() = default;
-        StackValue(std::nullptr_t)                : value(nullptr) {}
-        StackValue(bool v)                        : value(v) {}
-        StackValue(int32_t v)                     : value(v) {}
-        StackValue(int64_t v)                     : value(v) {}
-        StackValue(float v)                       : value(v) {}
-        StackValue(double v)                      : value(v) {}
-        StackValue(const char* v)                 : value(std::string(v)) {}
-        StackValue(std::string v)                 : value(std::move(v)) {}
-        StackValue(std::shared_ptr<Stack> v)      : value(std::move(v)) {}
+        Stack_Value() = default;
+        Stack_Value(std::nullptr_t)                : value(nullptr) {}
+        Stack_Value(bool v)                        : value(v) {}
+        Stack_Value(int32_t v)                     : value(v) {}
+        Stack_Value(int64_t v)                     : value(v) {}
+        Stack_Value(float v)                       : value(v) {}
+        Stack_Value(double v)                      : value(v) {}
+        Stack_Value(const char* v)                 : value(std::string(v)) {}
+        Stack_Value(std::string v)                 : value(std::move(v)) {}
+        Stack_Value(std::shared_ptr<Stack> v)      : value(std::move(v)) {}
         template<typename T>
-        explicit StackValue(std::shared_ptr<T> v) : value(std::static_pointer_cast<void>(std::move(v))), ptr_type(&typeid(T)) {}
+        explicit Stack_Value(std::shared_ptr<T> v) : value(std::static_pointer_cast<void>(std::move(v))), ptr_type(&typeid(T)) {}
         template<typename T>
-        StackValue(T* v)                          : value(static_cast<void*>(v)), ptr_type(&typeid(T)) {}
+        Stack_Value(T* v)                          : value(static_cast<void*>(v)), ptr_type(&typeid(T)) {}
         template<typename T = void>
-        explicit StackValue(Stack v) : value(std::make_shared<Stack>(std::move(v))) {}
+        explicit Stack_Value(Stack v) : value(std::make_shared<Stack>(std::move(v))) {}
 
 
         // Checkers //
@@ -126,31 +126,31 @@ namespace Vital::Tool {
         }
         
         template<typename T = void>
-        static StackValue from_variant(const godot::Variant& v, int depth = 0) {
-            if (depth > stack_max_depth) return StackValue(nullptr);
+        static Stack_Value from_variant(const godot::Variant& v, int depth = 0) {
+            if (depth > stack_max_depth) return Stack_Value(nullptr);
             switch (v.get_type()) {
-                case godot::Variant::NIL:    return StackValue(nullptr);
-                case godot::Variant::BOOL:   return StackValue((bool)v);
-                case godot::Variant::INT:    return StackValue((int32_t)(int64_t)v);
-                case godot::Variant::FLOAT:  return StackValue((double)v);
-                case godot::Variant::STRING: return StackValue(std::string(((godot::String)v).utf8().get_data()));
+                case godot::Variant::NIL:    return Stack_Value(nullptr);
+                case godot::Variant::BOOL:   return Stack_Value((bool)v);
+                case godot::Variant::INT:    return Stack_Value((int32_t)(int64_t)v);
+                case godot::Variant::FLOAT:  return Stack_Value((double)v);
+                case godot::Variant::STRING: return Stack_Value(std::string(((godot::String)v).utf8().get_data()));
                 case godot::Variant::ARRAY: {
                     const godot::Array arr = v;
                     auto nested = std::make_shared<Stack>();
                     nested -> array.reserve(arr.size());
-                    for (int i = 0; i < arr.size(); ++i) nested -> array.push_back(StackValue::from_variant(arr[i], depth + 1));
-                    return StackValue(std::move(nested));
+                    for (int i = 0; i < arr.size(); ++i) nested -> array.push_back(Stack_Value::from_variant(arr[i], depth + 1));
+                    return Stack_Value(std::move(nested));
                 }
                 case godot::Variant::DICTIONARY:
-                    return StackValue(std::make_shared<Stack>(Stack::from_dict((godot::Dictionary)v, depth + 1)));
-                default: return StackValue(nullptr);
+                    return Stack_Value(std::make_shared<Stack>(Stack::from_dict((godot::Dictionary)v, depth + 1)));
+                default: return Stack_Value(nullptr);
             }
         }
 
 
         // Equality //
         template<typename T = void>
-        bool operator==(const StackValue& other) const {
+        bool operator==(const Stack_Value& other) const {
             if (value.index() != other.value.index()) return false;
             return std::visit([&](auto&& lhs) -> bool {
                 using V = std::decay_t<decltype(lhs)>;
@@ -164,17 +164,17 @@ namespace Vital::Tool {
                 else return lhs == rhs;
             }, value);
         }
-        bool operator!=(const StackValue& other) const { return !(*this == other); }
+        bool operator!=(const Stack_Value& other) const { return !(*this == other); }
     };
 
     struct Stack {
-        std::vector<StackValue> array;
-        std::map<std::string, StackValue> object;
+        std::vector<Stack_Value> array;
+        std::map<std::string, Stack_Value> object;
 
 
         // Constructors //
         Stack() = default;
-        Stack(std::initializer_list<StackValue> arr) : array(arr) {}
+        Stack(std::initializer_list<Stack_Value> arr) : array(arr) {}
 
 
         // Accessors //
@@ -186,12 +186,12 @@ namespace Vital::Tool {
             return object.find(key) != object.end();
         }
 
-        const StackValue* get(const std::string& key) const {
+        const Stack_Value* get(const std::string& key) const {
             auto it = object.find(key);
             return it != object.end() ? &it -> second : nullptr;
         }
 
-        StackValue* get(const std::string& key) {
+        Stack_Value* get(const std::string& key) {
             auto it = object.find(key);
             return it != object.end() ? &it -> second : nullptr;
         }
@@ -208,9 +208,9 @@ namespace Vital::Tool {
             return it != object.end() && it -> second.is<std::string>() && it -> second.as<std::string>() == type;
         }
 
-        static Stack make_packet(const std::string& type, std::vector<StackValue> args = {}) {
+        static Stack make_packet(const std::string& type, std::vector<Stack_Value> args = {}) {
             Stack packet;
-            packet.object["packet"] = StackValue(type);
+            packet.object["packet"] = Stack_Value(type);
             for (auto& a : args) packet.array.push_back(std::move(a));
             return packet;
         }
@@ -235,14 +235,14 @@ namespace Vital::Tool {
             if (dict.has("array") && dict["array"].get_type() == godot::Variant::ARRAY) {
                 const godot::Array arr = dict["array"];
                 stack.array.reserve(arr.size());
-                for (int i = 0; i < arr.size(); ++i) stack.array.push_back(StackValue::from_variant(arr[i], depth + 1));
+                for (int i = 0; i < arr.size(); ++i) stack.array.push_back(Stack_Value::from_variant(arr[i], depth + 1));
             }
             if (dict.has("object") && dict["object"].get_type() == godot::Variant::DICTIONARY) {
                 const godot::Dictionary obj = dict["object"];
                 const godot::Array keys = obj.keys();
                 for (int i = 0; i < keys.size(); ++i) {
                     std::string key = ((godot::String)keys[i]).utf8().get_data();
-                    stack.object[key] = StackValue::from_variant(obj[keys[i]], depth + 1);
+                    stack.object[key] = Stack_Value::from_variant(obj[keys[i]], depth + 1);
                 }
             }
             return stack;

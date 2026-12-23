@@ -45,7 +45,7 @@ namespace Vital::Engine {
 
 
     // Getters //
-    Engine::PhysicsType Animatable_Body::get_physics_type() const { 
-        return PhysicsType::Animatable; 
+    Engine::Physics_Type Animatable_Body::get_physics_type() const { 
+        return Physics_Type::Animatable; 
     }
 }

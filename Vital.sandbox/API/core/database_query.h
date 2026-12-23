@@ -150,16 +150,16 @@ namespace Vital::Sandbox::API {
                     .require(2, &Machine::is_table);
 
                 int idx = 2;
-                Tool::Database::SchemaActions actions;
+                Tool::Database::Schema_Actions actions;
                 vm -> table_get_value("add", idx);
                 if (vm -> is_table(-1)) {
-                    auto steps = API::Database::read_schema_actions(vm, vm -> get_count(), Tool::Database::SchemaActionType::Add);
+                    auto steps = API::Database::read_schema_actions(vm, vm -> get_count(), Tool::Database::Schema_Action_Type::Add);
                     actions.insert(actions.end(), steps.begin(), steps.end());
                 }
                 vm -> pop(1);
                 vm -> table_get_value("modify", idx);
                 if (vm -> is_table(-1)) {
-                    auto steps = API::Database::read_schema_actions(vm, vm -> get_count(), Tool::Database::SchemaActionType::Modify);
+                    auto steps = API::Database::read_schema_actions(vm, vm -> get_count(), Tool::Database::Schema_Action_Type::Modify);
                     actions.insert(actions.end(), steps.begin(), steps.end());
                 }
                 vm -> pop(1);
@@ -169,8 +169,8 @@ namespace Vital::Sandbox::API {
                     for (int i = 1; i <= vm -> get_length(step_index); i++) {
                         vm -> table_get_value(i, step_index);
                         if (vm -> is_string(-1)) {
-                            Tool::Database::SchemaAction step;
-                            step.type = Tool::Database::SchemaActionType::Drop;
+                            Tool::Database::Schema_Action step;
+                            step.type = Tool::Database::Schema_Action_Type::Drop;
                             step.column = vm -> get_string(-1);
                             actions.push_back(step);
                         }

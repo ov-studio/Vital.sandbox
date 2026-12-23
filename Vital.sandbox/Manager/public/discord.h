@@ -42,7 +42,7 @@ namespace Vital::Manager {
         private:
             static constexpr uint64_t SERVER_REFRESH_MS = 10000;
 
-            struct InfoRequest {
+            struct Info_Request {
                 std::atomic<bool> done{false};
                 std::string body;
             };
@@ -64,7 +64,7 @@ namespace Vital::Manager {
                 int64_t started_at = 0;
                 Activity activity = {};
                 uint64_t next_refresh = 0;
-                std::shared_ptr<InfoRequest> info_request;
+                std::shared_ptr<Info_Request> info_request;
             };
 
 

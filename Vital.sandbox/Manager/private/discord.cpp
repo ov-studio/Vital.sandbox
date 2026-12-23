@@ -163,7 +163,7 @@ namespace Vital::Manager {
         auto now = static_cast<uint64_t>(godot::Time::get_singleton() -> get_ticks_msec());
         if (now < server.next_refresh) return;
         server.next_refresh = now + SERVER_REFRESH_MS;
-        auto request = std::make_shared<InfoRequest>();
+        auto request = std::make_shared<Info_Request>();
         server.info_request = request;
         std::thread([request, url = server.info_url]() {
             try { request -> body = Tool::HTTP::get(url, {}, 3); }

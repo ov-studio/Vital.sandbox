@@ -31,7 +31,7 @@ namespace Vital::Engine {
         private:
             // Internals //
             struct Internal {
-                struct LastFrame {
+                struct Last_Frame {
                     godot::RID viewport;
                     godot::RID target;
                     godot::RID rid;
@@ -62,7 +62,7 @@ namespace Vital::Engine {
 
 
             // Members //
-            Internal::LastFrame last_frame;
+            Internal::Last_Frame last_frame;
             godot::Ref<godot::ShaderMaterial> screen_material;
 
 

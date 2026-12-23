@@ -92,7 +92,7 @@ namespace Vital::Manager {
 
     #if defined(VSDK_Client)
     void Network::Internal::emit_connect_fail(const std::string& reason, Tool::Stack status) {
-        status.object["reason"] = Tool::StackValue(reason);
+        status.object["reason"] = Tool::Stack_Value(reason);
         Tool::Event::emit("network:connect:fail", status);
     }
 
@@ -169,8 +169,8 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> server_max_peers = -1;
 
         Tool::Stack status;
-        status.object["ip"] = Tool::StackValue(ip);
-        status.object["port"] = Tool::StackValue(Tool::to_std_string(port));
+        status.object["ip"] = Tool::Stack_Value(ip);
+        status.object["port"] = Tool::Stack_Value(Tool::to_std_string(port));
         if (http_port > 0) {
             const std::string info_url = fmt::format("http://{}:{}/info", ip, http_port);
             try {
@@ -189,8 +189,8 @@ namespace Vital::Manager {
                     const int client_major = Tool::Version::SDK.get_network_major();
                     if ((server_major >= 0 || server_is_dev) && server_major != client_major) {
                         Manager::Network::get_singleton() -> log("sbox", fmt::format("server version mismatch — refused {}:{}  (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
-                        status.object["server_sdk"] = Tool::StackValue(server_sdk);
-                        status.object["client_sdk"] = Tool::StackValue(Tool::Version::SDK.to_string());
+                        status.object["server_sdk"] = Tool::Stack_Value(server_sdk);
+                        status.object["client_sdk"] = Tool::Stack_Value(Tool::Version::SDK.to_string());
                         Internal::emit_connect_fail("version-mismatch", status);
                         return false;
                     }
@@ -262,7 +262,7 @@ namespace Vital::Manager {
 
         Manager::Network::get_singleton() -> unwire_signals();
         Internal::send(Tool::Stack::make_packet(Network::Name, {
-            Tool::StackValue(std::string("quit"))
+            Tool::Stack_Value(std::string("quit"))
         }), 1);
 
         Manager::Network::get_singleton() -> peer -> close();
@@ -586,7 +586,7 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
             {
                 const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
-                std::vector<SyncUpdate> updates;
+                std::vector<Sync_Update> updates;
                 for (auto model : snapshot) {
                     if (!model -> is_sync_active()) continue;
                     const bool refresh = Internal::sync_refresh_due(model -> sync_refresh, step);
@@ -631,7 +631,7 @@ namespace Vital::Manager {
                 std::unordered_map<int, int> peer_index;
                 for (int i = 0; i < (int)peers.size(); i++) peer_index[peers[i]] = i;
 
-                std::unordered_map<uint64_t, std::vector<SyncObserver>> grid;
+                std::unordered_map<uint64_t, std::vector<Sync_Observer>> grid;
                 std::vector<bool> located(peers.size(), false);
                 auto cell_of = [&](float value) { return static_cast<int>(std::floor(value / cell)); };
                 auto cell_key = [](int dimension, int interior, int x, int z) {
@@ -659,7 +659,7 @@ namespace Vital::Manager {
                 godot::PackedByteArray entry;
                 entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
                 for (size_t u = 0; u < updates.size(); u++) {
-                    const SyncUpdate& update = updates[u];
+                    const Sync_Update& update = updates[u];
                     const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model -> get_net_id(), update.stamp, update.position, update.rotation, update.velocity, update.scale);
                     if (entry_size == 0) continue;
                     const uint8_t* bytes = entry.ptr();
@@ -690,7 +690,7 @@ namespace Vital::Manager {
                         for (int z = cz - 1; z <= cz + 1; z++) {
                             auto found = grid.find(cell_key(dimension, interior, x, z));
                             if (found == grid.end()) continue;
-                            for (const SyncObserver& observer : found -> second) {
+                            for (const Sync_Observer& observer : found -> second) {
                                 if (observer.dimension == dimension && observer.interior == interior && observer.position.distance_squared_to(position) <= radius * radius) append(observer.peer);
                             }
                         }
@@ -1241,7 +1241,7 @@ namespace Vital::Manager {
         log("warn", fmt::format("peer {} anticheat: {}:{} (net_id={}, x{})", peer_id, category, reason, net_id, count));
 
         Engine::Core::get_singleton() -> enqueue([peer_id, category, reason, net_id, count]() {
-            Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::StackValue((int32_t)peer_id), Tool::StackValue(reason), Tool::StackValue((int32_t)net_id), Tool::StackValue((int32_t)count));
+            Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::Stack_Value((int32_t)peer_id), Tool::Stack_Value(reason), Tool::Stack_Value((int32_t)net_id), Tool::Stack_Value((int32_t)count));
         });
     }
     #endif
@@ -1379,8 +1379,8 @@ namespace Vital::Manager {
         Internal::release_peer();
         Tool::Stack status;
         if (kicked) {
-            status.object["kicked"] = Tool::StackValue(true);
-            status.object["reason"] = Tool::StackValue(kick_reason);
+            status.object["kicked"] = Tool::Stack_Value(true);
+            status.object["reason"] = Tool::Stack_Value(kick_reason);
             log("sbox", kick_reason.empty() ? std::string("kicked by the server") : fmt::format("kicked by the server: {}", kick_reason));
         }
         kicked = false;
@@ -1566,7 +1566,7 @@ namespace Vital::Manager {
         connected_peers.insert(id);
         admitted_count = static_cast<int>(connected_peers.size());
         log("sbox", fmt::format("peer admitted <- peer {}", id));
-        Manager::Sandbox::get_singleton() -> signal("peer:join", Tool::StackValue((int32_t)id));
+        Manager::Sandbox::get_singleton() -> signal("peer:join", Tool::Stack_Value((int32_t)id));
     }
 
     void Network::on_peer_disconnected(int id) {
@@ -1595,7 +1595,7 @@ namespace Vital::Manager {
                     }
                 }
             }
-            Manager::Sandbox::get_singleton() -> signal("peer:leave", Tool::StackValue((int32_t)id));
+            Manager::Sandbox::get_singleton() -> signal("peer:leave", Tool::Stack_Value((int32_t)id));
         }
     }
     #endif

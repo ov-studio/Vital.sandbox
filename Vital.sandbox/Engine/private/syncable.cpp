@@ -272,7 +272,7 @@ namespace Vital::Engine {
         godot::Vector3 current_rotation = get_sync_rotation();
         godot::Vector3 current_scale = get_sync_scale();
         if (net_id == 0) {
-            sync_force_pending = ForceTransform{ current_position, current_rotation, current_scale };
+            sync_force_pending = Force_Transform{ current_position, current_rotation, current_scale };
             return;
         }
 

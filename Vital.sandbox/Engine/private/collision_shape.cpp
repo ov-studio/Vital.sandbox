@@ -193,7 +193,7 @@ namespace Vital::Engine {
         return build_convex_shape(mesh);
     }
 
-    godot::Array Collision_Shape::Internal::pack_mesh_ref(const std::string& model_name, Collision_Shape::MeshRefMode mode, const std::vector<Collision_Shape::MeshEntry>& entries) {
+    godot::Array Collision_Shape::Internal::pack_mesh_ref(const std::string& model_name, Collision_Shape::Mesh_Ref_Mode mode, const std::vector<Collision_Shape::Mesh_Entry>& entries) {
         godot::Array params;
         params.push_back(Tool::to_godot_string(model_name));
         params.push_back(static_cast<int>(mode));
@@ -211,17 +211,17 @@ namespace Vital::Engine {
         return params;
     }
 
-    bool Collision_Shape::Internal::unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::MeshRefMode& mode, std::vector<Collision_Shape::MeshEntry>& entries) {
+    bool Collision_Shape::Internal::unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::Mesh_Ref_Mode& mode, std::vector<Collision_Shape::Mesh_Entry>& entries) {
         constexpr int header_size = 2;      // model_name, mode
         constexpr int entry_size = 8;       // component, type, position xyz, rotation xyz
         if (params.size() < header_size || params[0].get_type() != godot::Variant::STRING) return false;
         const int raw_mode = (int)params[1];
-        if (raw_mode != static_cast<int>(Collision_Shape::MeshRefMode::Single) && raw_mode != static_cast<int>(Collision_Shape::MeshRefMode::Children)) return false;
+        if (raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Single) && raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Children)) return false;
         model_name = Tool::to_std_string((godot::String)params[0]);
-        mode = static_cast<Collision_Shape::MeshRefMode>(raw_mode);
+        mode = static_cast<Collision_Shape::Mesh_Ref_Mode>(raw_mode);
         entries.clear();
         for (int i = header_size; i + entry_size <= params.size(); i += entry_size) {
-            Collision_Shape::MeshEntry entry;
+            Collision_Shape::Mesh_Entry entry;
             entry.component = Tool::to_std_string((godot::String)params[i]);
             entry.type = Tool::to_std_string((godot::String)params[i + 1]);
             const godot::Vector3 position((float)params[i + 2], (float)params[i + 3], (float)params[i + 4]);

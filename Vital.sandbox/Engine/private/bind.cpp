@@ -190,7 +190,7 @@ namespace Vital::Engine {
     bool Bind::is_available(const Slot& slot) {
         if (slot.key == godot::Key::KEY_NONE) return false;
         switch (slot.type) {
-            case Type::MainMenu: return Engine::MainMenu::has_singleton() && Manager::Network::get_singleton() -> is_connected();
+            case Type::Main_Menu: return Engine::Main_Menu::has_singleton() && Manager::Network::get_singleton() -> is_connected();
             case Type::Screenshot: return Manager::Network::get_singleton() -> is_connected();
             default: return true;
         }
@@ -216,8 +216,8 @@ namespace Vital::Engine {
                 Engine::Console::get_singleton() -> toggle();
                 break;
             }
-            case Type::MainMenu: {
-                Engine::MainMenu::get_singleton() -> toggle();
+            case Type::Main_Menu: {
+                Engine::Main_Menu::get_singleton() -> toggle();
                 break;
             }
             case Type::Screenshot: {

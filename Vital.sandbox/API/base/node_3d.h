@@ -93,8 +93,8 @@ namespace Vital::Sandbox::API {
                 if (!instance) return;
                 auto previous_dimension = args.array[1].as<int32_t>(), previous_interior = args.array[2].as<int32_t>();
                 auto current_dimension = args.array[3].as<int32_t>(), current_interior = args.array[4].as<int32_t>();
-                if (previous_dimension != current_dimension) Manager::Sandbox::get_singleton() -> signal("entity:dimension_change", Tool::StackValue(instance), Tool::StackValue(previous_dimension), Tool::StackValue(current_dimension));
-                if (previous_interior != current_interior) Manager::Sandbox::get_singleton() -> signal("entity:interior_change", Tool::StackValue(instance), Tool::StackValue(previous_interior), Tool::StackValue(current_interior));
+                if (previous_dimension != current_dimension) Manager::Sandbox::get_singleton() -> signal("entity:dimension_change", Tool::Stack_Value(instance), Tool::Stack_Value(previous_dimension), Tool::Stack_Value(current_dimension));
+                if (previous_interior != current_interior) Manager::Sandbox::get_singleton() -> signal("entity:interior_change", Tool::Stack_Value(instance), Tool::Stack_Value(previous_interior), Tool::Stack_Value(current_interior));
             });
 
             static Tool::Event::Handle unspawned_binding;

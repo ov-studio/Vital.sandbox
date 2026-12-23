@@ -40,7 +40,7 @@ namespace Vital::Sandbox::API {
             });
 
             API::bind(vm, base_scope, "is_mainmenu_visible", [](auto vm, auto& id) -> int {
-                vm -> push_value(Vital::Engine::MainMenu::has_singleton() && Vital::Engine::MainMenu::get_singleton() -> is_visible());
+                vm -> push_value(Vital::Engine::Main_Menu::has_singleton() && Vital::Engine::Main_Menu::get_singleton() -> is_visible());
                 return 1;
             });
 
@@ -110,7 +110,7 @@ namespace Vital::Sandbox::API {
                     .optional(1, &Machine::is_bool);
 
                 auto os_username = vm -> is_bool(1) ? vm -> get_bool(1) : false;
-                vm -> push_value(os_username ? Vital::Tool::get_username() : Vital::Engine::MainMenu::get_nickname());
+                vm -> push_value(os_username ? Vital::Tool::get_username() : Vital::Engine::Main_Menu::get_nickname());
                 return 1;
             });
             #endif

@@ -100,7 +100,7 @@ namespace Vital::Sandbox::API {
                 if (thread_id == -1) {
                     Machine::enqueue([promise]() {
                         Tool::Event::emit("promise:reply", Tool::Stack({
-                            Tool::StackValue(promise)
+                            Tool::Stack_Value(promise)
                         }));
                     });
                 }
@@ -221,12 +221,12 @@ namespace Vital::Sandbox::API {
                 else {
                     self -> awaiting = true;
                     promise -> waiting.push_back(self -> id);
-                    struct AwaitCTX { int base; int thread_id; };
-                    auto actx = new AwaitCTX { vm -> get_count(), self -> id };
+                    struct Await_CTX { int base; int thread_id; };
+                    auto actx = new Await_CTX { vm -> get_count(), self -> id };
                     lua_KContext ctx = reinterpret_cast<lua_KContext>(actx);
 
                     return lua_yieldk(vm -> get_state(), 0, ctx, [](lua_State* state, int, lua_KContext ctx) -> int {
-                        auto actx = reinterpret_cast<AwaitCTX*>(ctx);
+                        auto actx = reinterpret_cast<Await_CTX*>(ctx);
                         auto self = Instance::find_unlocked(actx -> thread_id);
                         if (self) self -> awaiting = false;
                         int n = lua_gettop(state) - actx -> base;

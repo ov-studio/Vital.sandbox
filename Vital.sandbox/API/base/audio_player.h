@@ -30,7 +30,7 @@ namespace Vital::Sandbox::API {
                 instance -> audio -> set_handler(type, [weak, signal = fmt::format("audio:{}", type)]() {
                     auto self = weak.lock();
                     if (!Instance::find_unlocked(self)) return;
-                    Manager::Sandbox::get_singleton() -> signal(signal, Tool::StackValue(self));
+                    Manager::Sandbox::get_singleton() -> signal(signal, Tool::Stack_Value(self));
                 });
             }
         }

@@ -108,7 +108,7 @@ namespace Vital::Manager {
             }
 
             template<typename... Keys>
-            Tool::StackValue get_json_value(const std::string& name, Keys&&... keys) {
+            Tool::Stack_Value get_json_value(const std::string& name, Keys&&... keys) {
                 std::lock_guard<std::mutex> lock(mutex);
                 auto& document = Internal::get_json(name);
                 if (document.HasParseError() || !document.IsObject()) return {};

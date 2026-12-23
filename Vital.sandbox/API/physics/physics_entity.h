@@ -51,13 +51,13 @@ namespace Vital::Sandbox::API {
         struct Body_Tag { using API_Type = T; };
 
         template<typename Fn>
-        static void dispatch(Vital::Engine::PhysicsType type, Fn fn) {
+        static void dispatch(Vital::Engine::Physics_Type type, Fn fn) {
             switch (type) {
-                case Vital::Engine::PhysicsType::Rigid:      fn(Body_Tag<Rigid_Body>{});      break;
-                case Vital::Engine::PhysicsType::Static:     fn(Body_Tag<Static_Body>{});     break;
-                case Vital::Engine::PhysicsType::Character:  fn(Body_Tag<Character_Body>{});  break;
-                case Vital::Engine::PhysicsType::Animatable: fn(Body_Tag<Animatable_Body>{}); break;
-                case Vital::Engine::PhysicsType::Vehicle:    fn(Body_Tag<Vehicle_Body>{});    break;
+                case Vital::Engine::Physics_Type::Rigid:      fn(Body_Tag<Rigid_Body>{});      break;
+                case Vital::Engine::Physics_Type::Static:     fn(Body_Tag<Static_Body>{});     break;
+                case Vital::Engine::Physics_Type::Character:  fn(Body_Tag<Character_Body>{});  break;
+                case Vital::Engine::Physics_Type::Animatable: fn(Body_Tag<Animatable_Body>{}); break;
+                case Vital::Engine::Physics_Type::Vehicle:    fn(Body_Tag<Vehicle_Body>{});    break;
                 default: break;
             }
         }
@@ -69,7 +69,7 @@ namespace Vital::Sandbox::API {
                 auto entity = args.array[0].as<Vital::Engine::ISyncable*>();
                 if (!entity) return;
 
-                auto sub_type = (Vital::Engine::PhysicsType)args.array[1].as<int32_t>();
+                auto sub_type = (Vital::Engine::Physics_Type)args.array[1].as<int32_t>();
                 bool remote = args.array[2].as<bool>();
                 dispatch(sub_type, [&](auto tag) {
                     using API_Type = typename decltype(tag)::API_Type;
@@ -86,7 +86,7 @@ namespace Vital::Sandbox::API {
                 auto entity = args.array[0].as<Vital::Engine::ISyncable*>();
                 if (!entity) return;
 
-                auto sub_type = (Vital::Engine::PhysicsType)args.array[1].as<int32_t>();
+                auto sub_type = (Vital::Engine::Physics_Type)args.array[1].as<int32_t>();
                 dispatch(sub_type, [&](auto tag) {
                     using API_Type = typename decltype(tag)::API_Type;
                     API_Type::Instance::destroy_by_ptr(static_cast<typename API_Type::base_class*>(entity), [](std::shared_ptr<typename API_Type::Instance> instance) {

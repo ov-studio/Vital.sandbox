@@ -62,7 +62,7 @@ void vsdk_initialize() {
     Vital::Tool::Event::bind("core:preready", [](Vital::Tool::Stack arguments) {
         #if defined(VSDK_Client)
         Vital::Engine::Splash::get_singleton();
-        Vital::Engine::MainMenu::get_singleton();
+        Vital::Engine::Main_Menu::get_singleton();
         #endif
         Vital::Engine::Console::get_singleton();
     });
@@ -82,7 +82,7 @@ void vsdk_initialize() {
     Vital::Tool::Event::bind("core:free", [](Vital::Tool::Stack arguments) {
         #if defined(VSDK_Client)
         Vital::Engine::Splash::free_singleton();
-        Vital::Engine::MainMenu::free_singleton();
+        Vital::Engine::Main_Menu::free_singleton();
         Vital::Engine::Canvas::free_singleton();
         Vital::Engine::Display::free_singleton();
         Vital::Engine::Bind::free_singleton();

@@ -37,17 +37,17 @@ namespace Vital::Manager {
         Tool::Stack dependencies;
         for (const auto& s : manifest.scripts) {
             Tool::Stack entry;
-            entry.object["src"] = Tool::StackValue(s.src);
-            entry.object["type"] = Tool::StackValue(s.type);
-            scripts.array.push_back(Tool::StackValue(std::move(entry)));
+            entry.object["src"] = Tool::Stack_Value(s.src);
+            entry.object["type"] = Tool::Stack_Value(s.type);
+            scripts.array.push_back(Tool::Stack_Value(std::move(entry)));
         }
-        out.object["scripts"] = Tool::StackValue(std::move(scripts));
-        for (const auto& f : manifest.files) files.array.push_back(Tool::StackValue(f));
-        out.object["files"] = Tool::StackValue(std::move(files));
-        for (const auto& f : manifest.models) models.array.push_back(Tool::StackValue(f));
-        out.object["models"] = Tool::StackValue(std::move(models));
-        for (const auto& d : manifest.dependencies) dependencies.array.push_back(Tool::StackValue(d));
-        out.object["dependencies"] = Tool::StackValue(std::move(dependencies));
+        out.object["scripts"] = Tool::Stack_Value(std::move(scripts));
+        for (const auto& f : manifest.files) files.array.push_back(Tool::Stack_Value(f));
+        out.object["files"] = Tool::Stack_Value(std::move(files));
+        for (const auto& f : manifest.models) models.array.push_back(Tool::Stack_Value(f));
+        out.object["models"] = Tool::Stack_Value(std::move(models));
+        for (const auto& d : manifest.dependencies) dependencies.array.push_back(Tool::Stack_Value(d));
+        out.object["dependencies"] = Tool::Stack_Value(std::move(dependencies));
         return out;
     }
 
@@ -178,15 +178,15 @@ namespace Vital::Manager {
                     packet = Internal::build_packet("resource:start", name, resource);
                 }
                 Manager::Network::get_singleton() -> broadcast(std::move(packet));
-                Manager::Sandbox::get_singleton() -> signal("resource:start", Tool::StackValue(name));
+                Manager::Sandbox::get_singleton() -> signal("resource:start", Tool::Stack_Value(name));
             });
         #else
-            Manager::Sandbox::get_singleton() -> signal("resource:start", Tool::StackValue(name));
+            Manager::Sandbox::get_singleton() -> signal("resource:start", Tool::Stack_Value(name));
             Tool::Stack ready = Tool::Stack::make_packet(Resource::Name, {
-                Tool::StackValue(std::string("resource:ready")),
-                Tool::StackValue(name)
+                Tool::Stack_Value(std::string("resource:ready")),
+                Tool::Stack_Value(name)
             });
-            ready.object["run"] = Tool::StackValue(Internal::get_run_id(name));
+            ready.object["run"] = Tool::Stack_Value(Internal::get_run_id(name));
             Manager::Network::get_singleton() -> send_to_server(ready);
         #endif
     }
@@ -333,11 +333,11 @@ namespace Vital::Manager {
 
     Tool::Stack Resource::Internal::build_packet(const std::string& event, const std::string& name, const Manifest* manifest) {
         Tool::Stack packet = Tool::Stack::make_packet(Resource::Name, { 
-            Tool::StackValue(event) 
+            Tool::Stack_Value(event) 
         });
-        packet.object["name"] = Tool::StackValue(name);
+        packet.object["name"] = Tool::Stack_Value(name);
         if (manifest) {
-            packet.object["run"] = Tool::StackValue(Internal::get_run_id(name));
+            packet.object["run"] = Tool::Stack_Value(Internal::get_run_id(name));
             auto packed = Internal::pack_manifest(*manifest);
             packet.object["scripts"] = std::move(packed.object["scripts"]);
             packet.object["files"] = std::move(packed.object["files"]);
@@ -557,10 +557,10 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
             Engine::Core::get_singleton() -> enqueue([name]() {
                 Manager::Network::get_singleton() -> broadcast(Internal::build_packet("resource:stop", name));
-                Manager::Sandbox::get_singleton() -> signal("resource:stop", Tool::StackValue(name));
+                Manager::Sandbox::get_singleton() -> signal("resource:stop", Tool::Stack_Value(name));
             });
         #else
-            if (was_running) Manager::Sandbox::get_singleton() -> signal("resource:stop", Tool::StackValue(name));
+            if (was_running) Manager::Sandbox::get_singleton() -> signal("resource:stop", Tool::Stack_Value(name));
         #endif
         return true;
     }
@@ -852,7 +852,7 @@ namespace Vital::Manager {
                         Manager::Resource::get_singleton() -> log("sbox", fmt::format("ignored stale ready for `{}` from peer {} (older run)", resource_name, sender));
                         return;
                     }
-                    Manager::Sandbox::get_singleton() -> signal("peer:resource:start", Tool::StackValue(sender), Tool::StackValue(resource_name));
+                    Manager::Sandbox::get_singleton() -> signal("peer:resource:start", Tool::Stack_Value(sender), Tool::Stack_Value(resource_name));
                 }
             });
         #endif
