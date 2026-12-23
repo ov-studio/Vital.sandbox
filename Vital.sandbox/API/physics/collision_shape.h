@@ -54,7 +54,7 @@ namespace Vital::Sandbox::API {
                             using PB_Animatable  = Vital::Engine::Physics_Body<godot::AnimatableBody3D>;
                             auto try_stash = [&](auto pb) -> bool {
                                 if (!pb) return false;
-                                pb -> pending_shape_broadcast = { shape_type, params };
+                                pb -> set_pending_shape_broadcast(shape_type, params);
                                 return true;
                             };
                             try_stash(dynamic_cast<PB_Rigid*>(parent))      ||
