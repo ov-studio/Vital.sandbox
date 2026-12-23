@@ -31,6 +31,8 @@ namespace Vital::Engine {
                 Postprocess
             };
 
+
+            // Constants //
             inline static const std::vector<std::pair<std::string, Mode>> mode_registry = {
                 { "CANVAS_ITEM",   Mode::CanvasItem   },
                 { "SPATIAL",       Mode::Spatial      },
@@ -39,6 +41,13 @@ namespace Vital::Engine {
         private:
             // Internals //
             struct Internal {
+                // Constants //
+                static constexpr const char* SENTINEL             = "vsdk_sentinel";  // uniform that only survives a successful compile
+                static constexpr int INCLUDE_MAX_DEPTH            = 8;               // nesting limit of #include expansion
+                inline static const std::string INCLUDE_DIRECTIVE = "#include";      // line prefix that pulls in another file
+                inline static const std::string OUTPUT_TOKEN      = "VSDK_OUT";      // call that declares a named output
+
+
                 struct Entry_Point {
                     std::string signature;
                     std::string usage;
@@ -59,11 +68,7 @@ namespace Vital::Engine {
                 };
 
 
-                // Constants //
-                static constexpr const char* SENTINEL = "vsdk_sentinel";
-
-
-                // State //
+                // Members //
                 inline static std::vector<Shader*> postprocess_registry;
 
                 
