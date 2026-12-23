@@ -283,8 +283,8 @@ namespace Vital::Manager {
             }
 
             void send(const Tool::Stack& stack, int peer_id = 0);
-            void broadcast(const Tool::Stack& stack);
             void send_to_server(const Tool::Stack& stack);
+            void broadcast(const Tool::Stack& stack);
             void broadcast_sync(const godot::PackedByteArray& data);
             void dispatch_sync_batch(const godot::PackedByteArray& data);
             void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
