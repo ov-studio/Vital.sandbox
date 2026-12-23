@@ -204,16 +204,8 @@ namespace Vital::Manager {
             void replay_pending_syncs(Engine::ISyncable* entity, bool smooth = false);
             void destroy_all_syncables();
 
-            void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id) {
-                std::lock_guard<std::mutex> lock(pending_mutex);
-                pending_reparent_syncs[child_net_id] = parent_net_id;
-            }
-
-            void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1)) {
-                std::lock_guard<std::mutex> lock(pending_mutex);
-                pending_force_transform_syncs[net_id] = { position, rotation, scale };
-            }
-
+            void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id);
+            void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1));
             void defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params);
             void defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale = godot::Vector3(1,1,1));
             void defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state);
