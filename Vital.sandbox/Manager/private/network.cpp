@@ -1410,8 +1410,7 @@ namespace Vital::Manager {
                         e -> get_sync_position(),
                         e -> get_sync_rotation());
                 }
-            }
-            if (node) {
+
                 for (auto e : sync_models) {
                     auto parent_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(e));
                     if (!parent_node) continue;
@@ -1478,19 +1477,13 @@ namespace Vital::Manager {
                             if (mesh_ref_params.size() > 0) continue;
                             bool has_mesh_children = false;
                             for (int ci = 0; ci < col -> get_child_count(); ci++) {
-                                if (godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci))) { has_mesh_children = true; break; }
+                                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci));
+                                if (!child_col) continue;
+                                has_mesh_children = true;
+                                auto cs = child_col -> get_shape();
+                                if (cs.is_valid()) pack_mesh_entry(cs, child_col -> get_transform());
                             }
-                            if (has_mesh_children) {
-                                for (int ci = 0; ci < col -> get_child_count(); ci++) {
-                                    auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci));
-                                    if (!child_col) continue;
-                                    auto cs = child_col -> get_shape();
-                                    if (cs.is_valid()) pack_mesh_entry(cs, child_col -> get_transform());
-                                }
-                            }
-                            else {
-                                pack_mesh_entry(shape, col -> get_transform());
-                            }
+                            if (!has_mesh_children) pack_mesh_entry(shape, col -> get_transform());
                             continue;
                         }
                         else continue;
@@ -1521,8 +1514,7 @@ namespace Vital::Manager {
                         send_cfg("roll_influence",         wheel -> get_roll_influence());
                     }
                 }
-            }
-            if (node) {
+
                 for (auto e : sync_models) {
                     auto model = dynamic_cast<Engine::Model*>(e);
                     if (!model) continue;
@@ -1530,26 +1522,22 @@ namespace Vital::Manager {
                     if (parent_net_id == 0) continue;
                     node -> rpc_id(id, "on_reparent_entity", (int)e -> get_net_id(), (int)parent_net_id);
                 }
-            }
-            if (node) {
-                std::vector<std::pair<int, Engine::ISyncable*>> entries;
-                {
-                    for (auto e : sync_models) {
-                        auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                        if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
-                        int depth = 0;
-                        for (auto it = dim_node -> get_parent(); it; it = it -> get_parent()) depth++;
-                        entries.emplace_back(depth, e);
-                    }
-                }
-                std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-                for (const auto& [depth, e] : entries) {
+
+                std::vector<std::tuple<int, int, godot::Node*>> entries;
+                for (auto e : sync_models) {
                     auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                    if (Engine::World::has_dimension(dim_node)) node -> rpc_id(id, "on_sync_dimension", (int)e -> get_net_id(), Engine::World::get_dimension(dim_node));
-                    if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "on_sync_interior", (int)e -> get_net_id(), Engine::World::get_interior(dim_node));
+                    if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
+                    int depth = 0;
+                    for (auto it = dim_node -> get_parent(); it; it = it -> get_parent()) depth++;
+                    entries.emplace_back(depth, (int)e -> get_net_id(), dim_node);
                 }
-            }
-            if (node) {
+
+                std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b); });
+                for (const auto& [depth, net_id, dim_node] : entries) {
+                    if (Engine::World::has_dimension(dim_node)) node -> rpc_id(id, "on_sync_dimension", net_id, Engine::World::get_dimension(dim_node));
+                    if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "on_sync_interior", net_id, Engine::World::get_interior(dim_node));
+                }
+                
                 for (auto e : sync_models) {
                     auto model = dynamic_cast<Engine::Model*>(e);
                     if (!model) continue;
@@ -1565,12 +1553,6 @@ namespace Vital::Manager {
                         for (const auto& b : state.filter_bones) bones.push_back(Tool::to_godot_string(b));
                         node -> rpc_id(id, "on_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, bones);
                     }
-                }
-            }
-            if (node) {
-                for (auto e : sync_models) {
-                    auto model = dynamic_cast<Engine::Model*>(e);
-                    if (!model) continue;
                     for (const auto& name : model -> get_components_hidden()) node -> rpc_id(id, "on_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
                     for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "on_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
                     for (const auto& [name, transform] : model -> get_component_transforms()) node -> rpc_id(id, "on_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
