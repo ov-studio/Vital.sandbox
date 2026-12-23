@@ -277,7 +277,7 @@ namespace Vital::Engine {
     }
 
     Collision_Shape* Collision_Shape::find_or_create(godot::Node3D* body, bool remote) {
-        auto collision = find(body);
+        auto collision = get_from_body(body);
         return collision ? collision : create(body, remote);
     }
 
@@ -352,7 +352,7 @@ namespace Vital::Engine {
         return mesh_ref;
     }
 
-    Collision_Shape* Collision_Shape::find(godot::Node* body) {
+    Collision_Shape* Collision_Shape::get_from_body(godot::Node* body) {
         if (!body) return nullptr;
         for (int i = 0; i < body -> get_child_count(); i++) {
             if (auto collision = godot::Object::cast_to<Collision_Shape>(body -> get_child(i))) return collision;
