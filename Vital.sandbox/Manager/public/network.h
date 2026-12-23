@@ -60,14 +60,18 @@ namespace Vital::Manager {
                     // Helpers //
                     static godot::SceneTree* get_scene_tree();
                     static godot::SceneMultiplayer* get_scene_multiplayer();
+                    static const std::vector<std::pair<const char*, const char*>>& get_signal_bindings();
                     static bool sync_refresh_due(float& timer, float delta);
                     static godot::Ref<godot::ENetPacketPeer> enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id);
                     static void apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep);
+                    static void release_peer();
+                    static void set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale);
                     #if defined(VSDK_Client)
                     static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     static std::string fetch_logo(const std::string& url);
                     static void apply_window_icon(const std::string& data);
                     static void reset_window_icon();
+                    static godot::Node3D* set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation);
                     #else
                     static bool parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint);
                     #endif
@@ -166,8 +170,35 @@ namespace Vital::Manager {
             void unwire_signals();
             bool setup_authentication();
             std::vector<Engine::ISyncable*> flush_pending_syncables();
+            std::vector<Engine::ISyncable*> snapshot_syncables();
+            double get_peer_statistic(int peer_id, godot::ENetPacketPeer::PeerStatistic statistic) const;
             #if defined(VSDK_Client)
             void apply_fps_limit();
+
+            template<typename Map>
+            std::optional<typename Map::mapped_type> take_pending(Map& map, uint32_t net_id) {
+                std::lock_guard<std::mutex> lock(pending_mutex);
+                auto it = map.find(net_id);
+                if (it == map.end()) return std::nullopt;
+                std::optional<typename Map::mapped_type> value = std::move(it -> second);
+                map.erase(it);
+                return value;
+            }
+
+            template<typename Visitor>
+            void visit_pending(Visitor&& visit) {
+                visit(pending_shape_syncs);
+                visit(pending_transform_syncs);
+                visit(pending_force_transform_syncs);
+                visit(pending_reparent_syncs);
+                for (auto& pending : pending_world_syncs) visit(pending);
+                visit(pending_component_visible_syncs);
+                visit(pending_component_render_syncs);
+                visit(pending_component_transform_syncs);
+                visit(pending_blendshape_syncs);
+                visit(pending_anim_layer_syncs);
+                visit(pending_anim_layer_filter_syncs);
+            }
             #endif
 
             template<typename... Args>
