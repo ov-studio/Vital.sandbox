@@ -266,17 +266,15 @@ namespace Vital::Manager {
             probe -> stop();
         }
 
-        Manager::Network::get_singleton() -> server_config = &config;
-        Manager::Network::get_singleton() -> create();
-        Manager::Network::get_singleton() -> peer.instantiate();
-
         auto abort_host = []() {
             Manager::Network::get_singleton() -> peer.unref();
             Manager::Network::get_singleton() -> server_config = nullptr;
             return false;
         };
 
-        // ENet with default channel count (RPC via MultiplayerAPI)
+        Manager::Network::get_singleton() -> server_config = &config;
+        Manager::Network::get_singleton() -> create();
+        Manager::Network::get_singleton() -> peer.instantiate();
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
         if (err != godot::OK) {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
@@ -284,7 +282,6 @@ namespace Vital::Manager {
         }
         auto tree = Internal::get_scene_tree();
         if (!tree) return abort_host();
-        // Fail closed: never accept peers without the authentication step in place
         if (!Manager::Network::get_singleton() -> setup_authentication()) return abort_host();
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
