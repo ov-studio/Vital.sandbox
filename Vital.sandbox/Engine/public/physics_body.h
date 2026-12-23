@@ -79,8 +79,13 @@ namespace Vital::Engine {
                 if (what == Base::NOTIFICATION_PREDELETE) _notify_predelete_sync();
             }
 
-            void destroy_sync() override { Base::queue_free(); }
-            godot::Node3D* get_sync_node() override { return this; }
+            void destroy_sync() override { 
+                Base::queue_free(); 
+            }
+
+            godot::Node3D* get_sync_node() override { 
+                return this; 
+            }
 
             void reset_sync_state() override {
                 Engine::ISyncable::reset_sync_state();
@@ -91,12 +96,14 @@ namespace Vital::Engine {
                 }
             }
 
-            uint32_t get_net_id() const override { return net_id; }
+            uint32_t get_net_id() const override { 
+                return net_id; 
+            }
 
             #if !defined(VSDK_Client)
             void flush_pending_shape_broadcast() {
                 if (!pending_shape_broadcast.has_value()) return;
-
+                
                 Manager::Network::rpc(false, "on_sync_shape", (int)net_id, Tool::to_godot_string(pending_shape_broadcast -> type), pending_shape_broadcast -> params);
                 pending_shape_broadcast.reset();
             }
