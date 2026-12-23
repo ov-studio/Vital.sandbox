@@ -24,8 +24,6 @@
 // Vital: Manager: Network //
 //////////////////////////////
 
-// TODO: Improve
-
 namespace Vital::Engine {
     class ISyncable;
 }
