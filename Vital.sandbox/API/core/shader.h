@@ -310,8 +310,6 @@ namespace Vital::Sandbox::API {
             }
         }
 
-        // Drops every assignment matching the predicate and resolves the surfaces they covered,
-        // so lower priority shaders that overlap them take over again.
         template<typename Predicate>
         static void drop_registrations(Predicate&& predicate) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
@@ -327,13 +325,11 @@ namespace Vital::Sandbox::API {
             for (const auto& r : removed) refresh(r.target, r.component_pattern, r.material_pattern, true, touched);
         }
 
-        // Called when a shader instance is destroyed: the next best shader takes over its surfaces
         static void purge_registrations(Instance* owner) {
             drop_registrations([owner](const Registration& r) { return r.owner == owner; });
         }
 
         static void init(Machine* vm) {
-            // Hook entity:spawn so every new model gets the assignments that cover it
             static Tool::Event::Handle spawned_binding;
             spawned_binding.bind("entity:spawn", [](Tool::Stack args) {
                 if (args.array.size() < 1) return;
@@ -439,9 +435,6 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
-            // set_output(name, rendertarget)
-            // Binds a VSDK_OUT(name, value) output of the shader (used inside fragment()) to a rendertarget, nil unbinds.
-            // Each bound output costs one extra draw. Binding a spatial output turns the rendertarget's 3D rendering on.
             vm_module::bind_method<Instance>(vm, "set_output", [](auto vm, auto self, auto& id) -> int {
                 vm_args(vm, id, "(name, rendertarget = nil)", true)
                     .require(2, &Machine::is_string)
