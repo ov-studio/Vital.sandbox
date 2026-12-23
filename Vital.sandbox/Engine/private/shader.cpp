@@ -475,15 +475,7 @@ namespace Vital::Engine {
         }
 
         auto& clone = clones[used++];
-        auto list = shader -> get_shader_uniform_list();
-        for (int i = 0; i < list.size(); i++) {
-            auto dict = static_cast<godot::Dictionary>(list[i]);
-            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
-            std::string sname = Tool::to_std_string(godot::String(name));
-            if (sname == Shader::Internal::SENTINEL) continue;
-            godot::Variant v = source -> get_shader_parameter(name);
-            if (v.get_type() != godot::Variant::NIL) clone -> set_shader_parameter(name, v);
-        }
+        Shader::Internal::copy_params(shader, source, clone);
         return clone;
     }
 }
@@ -526,12 +518,6 @@ namespace Vital::Engine {
 
     void Shader::destroy() {
         Internal::postprocess_free(this);
-        draw_pool.clear();
-        for (auto& output : outputs) output.pool.clear();
-        outputs.clear();
-        surface_materials.clear();
-        material.unref();
-        shader.unref();
         delete this;
     }
 
