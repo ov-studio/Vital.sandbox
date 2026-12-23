@@ -106,6 +106,7 @@ namespace Vital::Manager {
             std::vector<Engine::ISyncable*> sync_pending;
             std::mutex sync_pending_mutex;
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
+
             #if defined(VSDK_Client)
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
@@ -265,19 +266,6 @@ namespace Vital::Manager {
 
 
             // Misc //
-            void send(const Tool::Stack& stack, int peer_id = 0);
-            void broadcast(const Tool::Stack& stack);
-            void send_to_server(const Tool::Stack& stack);
-            void broadcast_sync(const godot::PackedByteArray& data);
-            void dispatch_sync_batch(const godot::PackedByteArray& data);
-            void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
-            Engine::ISyncable* find_syncable(uint32_t net_id);
-            #if defined(VSDK_Client)
-            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale);
-            #else
-            void assert_peer(int peer_id) const;
-            #endif
-
             template<typename... Args>
             static void rpc(bool deferred, const char* method, Args... args) {
                 if (deferred) Engine::Core::get_singleton() -> enqueue([method, args...]() { dispatch_rpc(-1, method, args...); });
@@ -289,7 +277,18 @@ namespace Vital::Manager {
                 if (deferred) Engine::Core::get_singleton() -> enqueue([peer_id, method, args...]() { dispatch_rpc(peer_id, method, args...); });
                 else dispatch_rpc(peer_id, method, args...);
             }
-            #if !defined(VSDK_Client)
+
+            void send(const Tool::Stack& stack, int peer_id = 0);
+            void broadcast(const Tool::Stack& stack);
+            void send_to_server(const Tool::Stack& stack);
+            void broadcast_sync(const godot::PackedByteArray& data);
+            void dispatch_sync_batch(const godot::PackedByteArray& data);
+            void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
+            Engine::ISyncable* find_syncable(uint32_t net_id);
+            #if defined(VSDK_Client)
+            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale);
+            #else
+            void assert_peer(int peer_id) const;
             void report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id = 0);
             #endif
 
