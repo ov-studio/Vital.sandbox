@@ -29,11 +29,11 @@ namespace Vital::Manager {
             static constexpr const char* Name = "Kit.manager";
         private:
             // Constants //
-            static constexpr std::string_view toolkit_repo = VSDK_KIT_REPO;
-            static constexpr std::string_view toolkit_base = "cache";
-            static constexpr std::string_view toolkit_name = "Vital.kit";
-            static constexpr zip_uint64_t extract_max_ratio = 200;
-            static constexpr zip_int64_t extract_max_entries = 100000;
+            static constexpr std::string_view toolkit_repo       = VSDK_KIT_REPO;
+            static constexpr std::string_view toolkit_base       = "cache";
+            static constexpr std::string_view toolkit_name       = "Vital.kit";
+            static constexpr zip_uint64_t extract_max_ratio      = 200;
+            static constexpr zip_int64_t extract_max_entries     = 100000;
             static constexpr zip_uint64_t extract_max_entry_size = 2ull * 1024 * 1024 * 1024;
             static constexpr zip_uint64_t extract_max_total_size = 4ull * 1024 * 1024 * 1024;
             
