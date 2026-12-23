@@ -1450,8 +1450,7 @@ namespace Vital::Manager {
                         godot::Array params;
                         if (auto s = godot::Object::cast_to<godot::BoxShape3D>(shape.ptr())) {
                             shape_type = "box";
-                            auto sz = s -> get_size();
-                            params.push_back(sz.x); params.push_back(sz.y); params.push_back(sz.z);
+                            push_vector3(params, s -> get_size());
                         }
                         else if (auto s = godot::Object::cast_to<godot::SphereShape3D>(shape.ptr())) {
                             shape_type = "sphere";
