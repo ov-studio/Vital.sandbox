@@ -452,7 +452,6 @@ namespace Vital::Manager {
         return true;
     }
 
-    // Registers everything queued by enqueue_syncable_registration() and returns it.
     std::vector<Engine::ISyncable*> Network::flush_pending_syncables() {
         std::vector<Engine::ISyncable*> incoming;
         {
@@ -467,7 +466,6 @@ namespace Vital::Manager {
     }
 
     #if defined(VSDK_Client)
-    // Pushes the effective limit (see get_fps_limit) to the engine.
     void Network::apply_fps_limit() {
         godot::Engine::get_singleton() -> set_max_fps(get_fps_limit());
     }
@@ -484,30 +482,18 @@ namespace Vital::Manager {
         singleton -> destroy();
     }
 
-    // Render-tick housekeeping only: reconnect state, draining the
-    // pending-registration queue, and replaying anything buffered for a
-    // net_id that just registered. Deliberately does NOT sample or send any
-    // transform data any more — that moved to sync_tick(), driven by the
-    // fixed physics tick. See sync_tick() for why.
     void Network::poll() {
         const auto incoming = flush_pending_syncables();
         #if defined(VSDK_Client)
-            // Replay everything that arrived before these entities registered
             for (auto entity : incoming) replay_pending_syncs(entity, true);
         #endif
     }
 
-    // Public entry point — acquires sync_models_mutex then delegates.
-    // Safe to call from any thread / Lua callback that does NOT already hold
-    // sync_models_mutex (e.g. on_spawn_entity -> "entity:spawn" -> entity:create).
     void Network::register_syncable(Engine::ISyncable* entity) {
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         register_syncable_locked(entity);
     }
 
-    // Lock-free core — caller MUST already hold sync_models_mutex.
-    // Used by poll() (which locks the mutex itself before calling this) so we
-    // never attempt a recursive lock on a non-recursive mutex.
     void Network::register_syncable_locked(Engine::ISyncable* entity) {
         if (entity -> sync_registered) return;
         sync_models.push_back(entity);
@@ -527,14 +513,6 @@ namespace Vital::Manager {
             sync_id_map.erase(entity -> get_net_id());
         }
 
-        // Also purge it from the pending-registration queue. An entity that
-        // is created and destroyed inside the same tick (or any tick before
-        // poll() next drains sync_pending) leaves a dangling raw pointer in
-        // that queue — poll() would then dereference freed memory
-        // (entity -> sync_registered, entity -> get_net_id()) on the next flush.
-        // Without this, that's a guaranteed use-after-free/crash any time a
-        // resource creates and immediately destroys a body (e.g. a throwaway
-        // physics entity), or destroys one mid-frame right after creation.
         {
             std::lock_guard<std::mutex> lock(sync_pending_mutex);
             sync_pending.erase(
@@ -544,12 +522,6 @@ namespace Vital::Manager {
         }
 
         #if defined(VSDK_Client)
-            // Same reasoning for the buffered pre-registration replay maps: if
-            // the entity never lives long enough to register, these can hold
-            // state keyed to a net_id that will now never be claimed. Harmless
-            // memory-wise (no dangling pointer — these are stored by value/
-            // net_id, not by ISyncable*), but left forever they're a slow leak,
-            // so clear them here too.
             uint32_t nid = entity -> get_net_id();
             {
                 std::lock_guard<std::mutex> lock(pending_mutex);
@@ -571,21 +543,11 @@ namespace Vital::Manager {
         #endif
     }
 
-    // Posts to the pending queue — safe to call from any thread/enqueue context.
     void Network::enqueue_syncable_registration(Engine::ISyncable* entity) {
         std::lock_guard<std::mutex> lock(sync_pending_mutex);
         sync_pending.push_back(entity);
     }
 
-    // Shared between client and server builds (unlike most of this file's
-    // networking code) — a client build needs this to service the "on_wake_sync"
-    // RPC on its own locally-owned bodies, and the server needs it to wake its
-    // own authority==1 bodies directly in on_peer_connected. Must NOT live
-    // inside the #if defined(VSDK_Client)/#else server-only split further down,
-    // or the symbol goes missing from whichever build's object file falls on
-    // the other side of that split — see on_wake_sync's link error otherwise.
-    //
-    // Waking a body makes the next tick send it again.
     void Network::wake_all_syncables() {
         int my_id =
         #if defined(VSDK_Client)
@@ -601,23 +563,6 @@ namespace Vital::Manager {
         }
     }
 
-    // Split out of poll() — see the header comment on sync_tick() for why.
-    // Short version: RigidBody3D/CharacterBody3D transforms only actually
-    // change once per physics step, but poll() used to sample
-    // get_sync_position() once per *rendered* frame. On any machine where
-    // render fps doesn't line up 1:1 with the physics tick (i.e. basically
-    // always), that meant several consecutive samples reading the exact same
-    // stale transform, followed by one sample that jumped a whole physics
-    // step at once — and since the outgoing "velocity" was derived from
-    // (displacement / sync_interval) across THAT uneven sampling, the value
-    // sent over the wire swung between ~0 and a spike instead of tracking
-    // the real, smoothly-changing velocity. The client's jitter buffer and
-    // extrapolation are built to smooth over real network jitter, not a
-    // corrupted source signal — so it faithfully reproduced the corruption
-    // as visible overshoot-then-snap-back stutter on every falling/moving
-    // synced body. Calling this from Core::_physics_process instead makes
-    // every sample line up with exactly one simulation step, so the
-    // position/velocity actually sent is clean.
     void Network::sync_tick(double delta) {
         std::vector<Engine::ISyncable*> snapshot;
         {
@@ -628,7 +573,6 @@ namespace Vital::Manager {
         const float step = static_cast<float>(delta);
         #if !defined(VSDK_Client)
             {
-                // 1. Collect what has to go out this tick
                 struct Update { Engine::ISyncable* model; godot::Vector3 position, rotation, velocity, scale; uint16_t stamp; };
                 const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
                 std::vector<Update> updates;
@@ -637,7 +581,6 @@ namespace Vital::Manager {
                     const bool refresh = Internal::sync_refresh_due(model -> sync_refresh, step);
                     if (refresh && (++model -> sync_far_age >= Internal::SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_position)) model -> sync_far_due = true;
 
-                    // Client-synced: relay what the syncer uploaded
                     if (model -> get_sync_authority() != 1) {
                         model -> sync_idle += step;
                         const bool stale = model -> sync_idle >= Internal::SYNC_STALE_UPLOAD;
@@ -653,7 +596,6 @@ namespace Vital::Manager {
                     godot::Vector3 current_scale = model -> get_sync_scale();
                     bool moved = model -> has_sync_moved(current_position, current_rotation, current_scale);
 
-                    // One send on the sleep transition and one on wake, without waiting for the rate limit
                     bool was_sleeping = model -> sync_sleeping;
                     if (!moved) {
                         if (model -> sync_sleeping) {
@@ -667,7 +609,6 @@ namespace Vital::Manager {
                     model -> sync_accum += step;
                     if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
 
-                    // Velocity over the time actually elapsed since the last send
                     godot::Vector3 current_velocity = (current_position - model -> sync_last_position) / model -> sync_accum;
                     model -> sync_accum      = 0.0f;
                     model -> sync_last_position   = current_position;
@@ -678,7 +619,6 @@ namespace Vital::Manager {
                 }
                 if (updates.empty() || connected_peers.empty()) return;
 
-                // 2. Index where each peer is (the entities it syncs) into a grid, so an update only looks at nearby peers
                 const float radius = server_config ? server_config -> get_sync_interest_radius() : 0.0f;
                 const float cell = std::max(radius, 1.0f);
                 const std::vector<int> peers(connected_peers.begin(), connected_peers.end());
