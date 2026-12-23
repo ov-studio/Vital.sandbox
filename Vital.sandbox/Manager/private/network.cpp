@@ -79,17 +79,6 @@ namespace Vital::Manager {
         catch (...) { return ""; }
     }
 
-    void Network::Internal::reset_window_icon() {
-        if (!Internal::custom_icon) return;
-        Internal::custom_icon = false;
-        godot::Ref<godot::Texture2D> texture = godot::ResourceLoader::get_singleton() -> load(godot::ProjectSettings::get_singleton() -> get_setting("application/config/icon"));
-        if (!texture.is_valid()) return;
-        godot::Ref<godot::Image> image = texture -> get_image();
-        if (!image.is_valid()) return;
-        if (image -> is_compressed()) image -> decompress();
-        godot::DisplayServer::get_singleton() -> set_icon(image);
-    }
-
     void Network::Internal::apply_window_icon(const std::string& data) {
         if (data.size() < 12) return;
         godot::PackedByteArray buffer;
@@ -105,6 +94,17 @@ namespace Vital::Manager {
         if (status != godot::OK) return;
         godot::DisplayServer::get_singleton() -> set_icon(image);
         Internal::custom_icon = true;
+    }
+
+    void Network::Internal::reset_window_icon() {
+        if (!Internal::custom_icon) return;
+        Internal::custom_icon = false;
+        godot::Ref<godot::Texture2D> texture = godot::ResourceLoader::get_singleton() -> load(godot::ProjectSettings::get_singleton() -> get_setting("application/config/icon"));
+        if (!texture.is_valid()) return;
+        godot::Ref<godot::Image> image = texture -> get_image();
+        if (!image.is_valid()) return;
+        if (image -> is_compressed()) image -> decompress();
+        godot::DisplayServer::get_singleton() -> set_icon(image);
     }
     #else
     bool Network::Internal::parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
@@ -124,7 +124,7 @@ namespace Vital::Manager {
     #endif
 
 
-    // Managers //
+    // Misc //
     #if defined(VSDK_Client)
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
@@ -362,26 +362,6 @@ namespace Vital::Manager {
     }
     #endif
 
-
-    // Setters //
-    void Network::Internal::set_fps_limit(int limit) {
-        Tool::assert_main_thread("Network::Internal::set_fps_limit");
-        limit = std::max(limit, 0);
-        #if defined(VSDK_Client)
-            Manager::Network::get_singleton() -> fps_limit_client = limit;
-            Manager::Network::get_singleton() -> apply_fps_limit();
-        #else
-            if (Manager::Network::get_singleton() -> fps_limit == limit) return;
-            Manager::Network::get_singleton() -> fps_limit = limit;
-            // Reliable broadcast to everyone already connected; peers joining later
-            // are sent the current value from on_peer_connected.
-            if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
-            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
-        #endif
-    }
-
-
-    // Misc //
     bool Network::Internal::send(const Tool::Stack& stack, int peer_id) {
         Tool::assert_main_thread("Network::Internal::send");
         if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> peer.is_valid()) return false;
@@ -401,6 +381,22 @@ namespace Vital::Manager {
             if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
             Manager::Network::get_singleton() -> node -> rpc("on_sync_entities", data);
             return true;
+        #endif
+    }
+
+    void Network::Internal::set_fps_limit(int limit) {
+        Tool::assert_main_thread("Network::Internal::set_fps_limit");
+        limit = std::max(limit, 0);
+        #if defined(VSDK_Client)
+            Manager::Network::get_singleton() -> fps_limit_client = limit;
+            Manager::Network::get_singleton() -> apply_fps_limit();
+        #else
+            if (Manager::Network::get_singleton() -> fps_limit == limit) return;
+            Manager::Network::get_singleton() -> fps_limit = limit;
+            // Reliable broadcast to everyone already connected; peers joining later
+            // are sent the current value from on_peer_connected.
+            if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
+            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
     }
 }
@@ -1148,14 +1144,19 @@ namespace Vital::Manager {
         pending_force_transform_syncs[net_id] = { position, rotation, scale };
     }
 
-    void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
+    void Network::defer_world_sync(uint32_t net_id, int value, bool dimension) {
         std::lock_guard<std::mutex> lock(pending_mutex);
-        pending_shape_syncs[net_id] = { shape_type, params };
+        pending_world_syncs[dimension ? 0 : 1][net_id] = value;
     }
 
     void Network::defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
         std::lock_guard<std::mutex> lock(pending_mutex);
         pending_transform_syncs[net_id] = { position, rotation, velocity, scale };
+    }
+
+    void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
+        std::lock_guard<std::mutex> lock(pending_mutex);
+        pending_shape_syncs[net_id] = { shape_type, params };
     }
 
     void Network::defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state) {
@@ -1176,11 +1177,6 @@ namespace Vital::Manager {
     void Network::defer_blendshape_sync(uint32_t net_id, const godot::String& component, const godot::String& blend_shape, float value) {
         std::lock_guard<std::mutex> lock(pending_mutex);
         pending_blendshape_syncs[net_id].push_back({ component, blend_shape, value });
-    }
-
-    void Network::defer_world_sync(uint32_t net_id, int value, bool dimension) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
-        pending_world_syncs[dimension ? 0 : 1][net_id] = value;
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
@@ -1224,12 +1220,12 @@ namespace Vital::Manager {
         Engine::Core::get_singleton() -> execute([ip, port, http_port]() { Internal::connect_to_server(ip, port, http_port); });
     }
 
-    void Network::reconnect() {
-        Engine::Core::get_singleton() -> execute([]() { Internal::reconnect(); });
-    }
-
     void Network::disconnect_from_server() {
         Engine::Core::get_singleton() -> execute([]() { Internal::disconnect_from_server(); });
+    }
+
+    void Network::reconnect() {
+        Engine::Core::get_singleton() -> execute([]() { Internal::reconnect(); });
     }
     #else
     void Network::host(Config::Server& config) {
@@ -1323,16 +1319,15 @@ namespace Vital::Manager {
         return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTING;
     }
 
-    #if defined(VSDK_Client)
+    #if !defined(VSDK_Client)
+    bool Network::is_peer_valid(int peer_id) const {
+        return peer_id > 0 && connected_peers.count(peer_id) > 0;
+    }
+    #else
     bool Network::has_pending_reparent(uint32_t child_net_id) {
         std::lock_guard<std::mutex> lock(pending_mutex);
         return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
     }
-    #else
-    bool Network::is_peer_valid(int peer_id) const {
-        return peer_id > 0 && connected_peers.count(peer_id) > 0;
-    }
-
     #endif
 
 
@@ -1340,6 +1335,45 @@ namespace Vital::Manager {
     Engine::Network* Network::get_node() const {
         return node;
     }
+
+    int Network::get_fps_limit() const {
+        #if defined(VSDK_Client)
+            // 0 means "no limit" on either side, so it only wins when both are 0;
+            // otherwise the stricter (lower) of the two applies.
+            return fps_limit_server <= 0 ? fps_limit_client
+                : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
+        #else
+            return fps_limit;
+        #endif
+    }
+
+    Engine::ISyncable::Config& Network::get_sync_config() {
+        return Engine::ISyncable::sync_config;
+    }
+
+    std::string Network::get_server_ip() const {
+        #if defined(VSDK_Client)
+            return reconnect_ip;
+        #else
+            return server_ip;
+        #endif
+    }
+
+    #if defined(VSDK_Client)
+    int Network::get_server_port() const { return reconnect_port; }
+    int Network::get_server_http_port() const { return reconnect_http_port; }
+    std::string Network::get_server_name() const { return server_name; }
+    std::string Network::get_server_logo_url() const { return server_logo_url; }
+    int Network::get_server_players() const { return server_players; }
+    int Network::get_server_max_peers() const { return server_max_peers; }
+    #else
+    const Config::Server& Network::get_server_config() const {
+        return *server_config;
+    }
+
+    const std::unordered_set<int>& Network::get_connected_peers() const { return connected_peers; }
+    #endif
+
     int Network::get_peer_id() const {
         auto tree = Internal::get_scene_tree();
         if (!tree) return 0;
@@ -1365,48 +1399,14 @@ namespace Vital::Manager {
         return ep -> get_statistic(godot::ENetPacketPeer::PEER_PACKET_LOSS)/Internal::ENET_PEER_PACKET_LOSS_SCALE;
     }
 
-    int Network::get_fps_limit() const {
-        #if defined(VSDK_Client)
-            // 0 means "no limit" on either side, so it only wins when both are 0;
-            // otherwise the stricter (lower) of the two applies.
-            return fps_limit_server <= 0 ? fps_limit_client
-                : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
-        #else
-            return fps_limit;
-        #endif
-    }
-
-    Engine::ISyncable::Config& Network::get_sync_config() {
-        return Engine::ISyncable::sync_config;
-    }
-
-
-
-    #if defined(VSDK_Client)
-    std::string Network::get_server_ip() const { return reconnect_ip; }
-    int Network::get_server_port() const { return reconnect_port; }
-    int Network::get_server_http_port() const { return reconnect_http_port; }
-    std::string Network::get_server_name() const { return server_name; }
-    std::string Network::get_server_logo_url() const { return server_logo_url; }
-    int Network::get_server_players() const { return server_players; }
-    int Network::get_server_max_peers() const { return server_max_peers; }
-    #else
-    std::string Network::get_server_ip() const {
-        return server_ip;
-    }
-
-    const std::unordered_set<int>& Network::get_connected_peers() const { return connected_peers; }
-    int Network::get_peer_count() const { return static_cast<int>(connected_peers.size()); }
-    int Network::get_admitted_count() const { return admitted_count.load(); }
-
+    #if !defined(VSDK_Client)
     std::string Network::get_peer_serial(int peer_id) const {
         auto it = peer_serials.find(peer_id);
         return it != peer_serials.end() ? it -> second : std::string();
     }
 
-    const Config::Server& Network::get_server_config() const {
-        return *server_config;
-    }
+    int Network::get_peer_count() const { return static_cast<int>(connected_peers.size()); }
+    int Network::get_admitted_count() const { return admitted_count.load(); }
     #endif
 
 
@@ -1573,59 +1573,57 @@ namespace Vital::Manager {
 
 
     // Events //
-    #if defined(VSDK_Client)
     // The server never sends authentication data - nothing to process on the client
-    void Network::on_auth(int id, const godot::PackedByteArray& data) {}
-    #else
     void Network::on_auth(int id, const godot::PackedByteArray& data) {
-        auto sm = Internal::get_scene_multiplayer();
-        if (!sm) return;
-        std::string fingerprint;
-        int client_major = -1;
-        // A client on an older/newer build speaks a different auth packet layout: say so instead of "malformed data"
-        if (id > 0 && data.size() > 0 && data[0] != Internal::AUTH_VERSION) {
-            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        if (id <= 0 || !Internal::parse_auth_payload(data, client_major, fingerprint)) {
-            log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        // Server-side backstop for the client's HTTP /info pre-check, which fails open when the HTTP port is unreachable
-        const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major()); // same u8 wrap as the client (dev -> 255)
-        if (client_major != server_major) {
-            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        // Per-IP limit on accepted authentications (network.auth_rate_max per network.auth_rate_window seconds),
-        // so reconnect churn can't force repeated full world dumps. 0 disables it.
-        const int rate_max = get_server_config().get_auth_rate_max();
-        const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
-        auto ep = Internal::enet_peer_for(peer, id);
-        if (rate_max > 0 && ep.is_valid()) {
-            const std::string ip = Tool::to_std_string(ep -> get_remote_address());
-            const auto now = std::chrono::steady_clock::now();
-            if (auth_rate.size() > 1024) {
-                for (auto it = auth_rate.begin(); it != auth_rate.end();) {
-                    if (now - it -> second.start > rate_window) it = auth_rate.erase(it);
-                    else ++it;
-                }
-            }
-            auto& rate = auth_rate[ip];
-            if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
-            if (++rate.count > rate_max) {
-                log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
+        #if !defined(VSDK_Client)
+            auto sm = Internal::get_scene_multiplayer();
+            if (!sm) return;
+            std::string fingerprint;
+            int client_major = -1;
+            // A client on an older/newer build speaks a different auth packet layout: say so instead of "malformed data"
+            if (id > 0 && data.size() > 0 && data[0] != Internal::AUTH_VERSION) {
+                log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
                 sm -> disconnect_peer(id);
                 return;
             }
-        }
-        peer_serials[id] = fingerprint;
-        sm -> complete_auth(id);
+            if (id <= 0 || !Internal::parse_auth_payload(data, client_major, fingerprint)) {
+                log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
+                sm -> disconnect_peer(id);
+                return;
+            }
+            // Server-side backstop for the client's HTTP /info pre-check, which fails open when the HTTP port is unreachable
+            const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major()); // same u8 wrap as the client (dev -> 255)
+            if (client_major != server_major) {
+                log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
+                sm -> disconnect_peer(id);
+                return;
+            }
+            // Per-IP limit on accepted authentications (network.auth_rate_max per network.auth_rate_window seconds),
+            // so reconnect churn can't force repeated full world dumps. 0 disables it.
+            const int rate_max = get_server_config().get_auth_rate_max();
+            const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
+            auto ep = Internal::enet_peer_for(peer, id);
+            if (rate_max > 0 && ep.is_valid()) {
+                const std::string ip = Tool::to_std_string(ep -> get_remote_address());
+                const auto now = std::chrono::steady_clock::now();
+                if (auth_rate.size() > 1024) {
+                    for (auto it = auth_rate.begin(); it != auth_rate.end();) {
+                        if (now - it -> second.start > rate_window) it = auth_rate.erase(it);
+                        else ++it;
+                    }
+                }
+                auto& rate = auth_rate[ip];
+                if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
+                if (++rate.count > rate_max) {
+                    log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
+                    sm -> disconnect_peer(id);
+                    return;
+                }
+            }
+            peer_serials[id] = fingerprint;
+            sm -> complete_auth(id);
+        #endif
     }
-    #endif
 
     void Network::on_receive(godot::Dictionary data) {
         auto tree = Internal::get_scene_tree();
