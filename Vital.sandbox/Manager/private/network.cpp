@@ -1245,6 +1245,7 @@ namespace Vital::Manager {
             rate.pending = 0;
         }
         log("warn", fmt::format("peer {} anticheat: {}:{} (net_id={}, x{})", peer_id, category, reason, net_id, count));
+
         Engine::Core::get_singleton() -> enqueue([peer_id, category, reason, net_id, count]() {
             Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::StackValue((int32_t)peer_id), Tool::StackValue(reason), Tool::StackValue((int32_t)net_id), Tool::StackValue((int32_t)count));
         });
@@ -1257,8 +1258,9 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
             auto sm = Internal::get_scene_multiplayer();
             if (!sm) return;
-            std::string fingerprint;
+
             int client_major = -1;
+            std::string fingerprint;
             if (id > 0 && data.size() > 0 && data[0] != Internal::AUTH_VERSION) {
                 log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
                 sm -> disconnect_peer(id);
@@ -1351,6 +1353,7 @@ namespace Vital::Manager {
     void Network::on_authenticating(int id) {
         auto sm = Internal::get_scene_multiplayer();
         if (!sm) return;
+
         const std::string fingerprint = Tool::Inspect::fingerprint();
         godot::PackedByteArray payload;
         payload.push_back(Internal::AUTH_VERSION);
@@ -1401,7 +1404,6 @@ namespace Vital::Manager {
         flush_pending_syncables();
         {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
-
             if (node) {
                 for (auto e : sync_models) {
                     godot::Vector3 spawn_pos = e -> get_sync_position();
