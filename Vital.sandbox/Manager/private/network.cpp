@@ -49,6 +49,10 @@ namespace Vital::Manager {
         return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
     }
 
+    void Network::Internal::write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value) {
+        for (int i = 0; i < 4; i++) buffer[offset + i] = (value >> (8 * i)) & 0xFF;
+    }
+
     bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
         if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
@@ -119,6 +123,11 @@ namespace Vital::Manager {
     #endif
 
     #if defined(VSDK_Client)
+    void Network::Internal::emit_connect_fail(const std::string& reason, Tool::Stack status) {
+        status.object["reason"] = Tool::StackValue(reason);
+        Tool::Event::emit("network:connect:fail", status);
+    }
+
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
         Internal::pending_logo.clear();
@@ -146,12 +155,11 @@ namespace Vital::Manager {
                     if ((server_major >= 0 || server_is_dev) && server_major != client_major) {
                         Manager::Network::get_singleton() -> log("sbox", fmt::format("server version mismatch — refused {}:{}  (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
                         Tool::Stack status;
-                        status.object["reason"] = Tool::StackValue(std::string("version-mismatch"));
                         status.object["ip"] = Tool::StackValue(ip);
                         status.object["port"] = Tool::StackValue(Tool::to_std_string(port));
                         status.object["server_sdk"] = Tool::StackValue(server_sdk);
                         status.object["client_sdk"] = Tool::StackValue(Tool::Version::SDK.to_string());
-                        Tool::Event::emit("network:connect:fail", status);
+                        Internal::emit_connect_fail("version-mismatch", status);
                         return false;
                     }
                     Manager::Asset::get_singleton() -> set_server_http_ip(ip);
@@ -179,10 +187,9 @@ namespace Vital::Manager {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
             Manager::Network::get_singleton() -> peer.unref();
             Tool::Stack status;
-            status.object["reason"] = Tool::StackValue(std::string("connect-error"));
             status.object["ip"] = Tool::StackValue(ip);
             status.object["port"] = Tool::StackValue(Tool::to_std_string(port));
-            Tool::Event::emit("network:connect:fail", status);
+            Internal::emit_connect_fail("connect-error", status);
             return false;
         }
 
@@ -194,9 +201,7 @@ namespace Vital::Manager {
 
         if (!Manager::Network::get_singleton() -> setup_authentication()) {
             Manager::Network::get_singleton() -> peer.unref();
-            Tool::Stack status;
-            status.object["reason"] = Tool::StackValue(std::string("connect-error"));
-            Tool::Event::emit("network:connect:fail", status);
+            Internal::emit_connect_fail("connect-error");
             return false;
         }
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
@@ -213,9 +218,7 @@ namespace Vital::Manager {
         Tool::assert_main_thread("Network::Internal::reconnect");
         if (Manager::Network::get_singleton() -> reconnect_ip.empty() || Manager::Network::get_singleton() -> reconnect_port <= 0) {
             Manager::Network::get_singleton() -> log("sbox", "reconnect failed — no previous server");
-            Tool::Stack status;
-            status.object["reason"] = Tool::StackValue(std::string("no-previous-server"));
-            Tool::Event::emit("network:connect:fail", status);
+            Internal::emit_connect_fail("no-previous-server");
             return false;
         }
         Manager::Network::get_singleton() -> log("sbox", fmt::format("reconnecting to {}:{}", Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port));
@@ -265,18 +268,22 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> create();
         Manager::Network::get_singleton() -> peer.instantiate();
 
+        auto abort_host = []() {
+            Manager::Network::get_singleton() -> peer.unref();
+            Manager::Network::get_singleton() -> server_config = nullptr;
+            return false;
+        };
+
         // ENet with default channel count (RPC via MultiplayerAPI)
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
         if (err != godot::OK) {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
-            Manager::Network::get_singleton() -> peer.unref();
-            Manager::Network::get_singleton() -> server_config = nullptr;
-            return false;
+            return abort_host();
         }
         auto tree = Internal::get_scene_tree();
-        if (!tree) { Manager::Network::get_singleton() -> peer.unref(); Manager::Network::get_singleton() -> server_config = nullptr; return false; }
+        if (!tree) return abort_host();
         // Fail closed: never accept peers without the authentication step in place
-        if (!Manager::Network::get_singleton() -> setup_authentication()) { Manager::Network::get_singleton() -> peer.unref(); Manager::Network::get_singleton() -> server_config = nullptr; return false; }
+        if (!Manager::Network::get_singleton() -> setup_authentication()) return abort_host();
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
         try {
@@ -393,17 +400,6 @@ namespace Vital::Manager {
         #endif
     }
 
-    bool Network::Internal::send_sync_to_server(const godot::PackedByteArray& data) {
-        Tool::assert_main_thread("Network::Internal::send_sync_to_server");
-        #if !defined(VSDK_Client)
-            return false;
-        #else
-            if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
-            Manager::Network::get_singleton() -> node -> rpc_id(1, "on_sync_client", data);
-            return true;
-        #endif
-    }
-
 
     // Helpers //
     void Network::create() {
@@ -498,10 +494,6 @@ namespace Vital::Manager {
         #endif
         singleton -> unwire_signals();
         singleton -> destroy();
-        if (singleton -> peer.is_valid()) {
-            singleton -> peer -> close();
-            singleton -> peer.unref();
-        }
     }
 
     // Render-tick housekeeping only: reconnect state, draining the
@@ -509,93 +501,26 @@ namespace Vital::Manager {
     // net_id that just registered. Deliberately does NOT sample or send any
     // transform data any more — that moved to sync_tick(), driven by the
     // fixed physics tick. See sync_tick() for why.
-    void Network::poll(double delta) {
+    void Network::poll() {
+        const auto incoming = flush_pending_syncables();
+        #if defined(VSDK_Client)
+        // Replay everything that arrived before these entities registered
+        for (auto entity : incoming) replay_pending_syncs(entity, true);
+        #endif
+    }
 
-        // Flush the pending registration queue — models posted via
-        // enqueue_syncable_registration() from deferred add_child callbacks.
-        // O(pending) not O(all children), so it scales cleanly.
+    // Registers everything queued by enqueue_syncable_registration() and returns it.
+    std::vector<Engine::ISyncable*> Network::flush_pending_syncables() {
+        std::vector<Engine::ISyncable*> incoming;
         {
-            std::vector<Engine::ISyncable*> incoming;
-            {
-                std::lock_guard<std::mutex> lock(sync_pending_mutex);
-                incoming.swap(sync_pending);
-            }
-            if (!incoming.empty()) {
-                std::lock_guard<std::mutex> lock(sync_models_mutex);
-                for (auto entity : incoming) register_syncable_locked(entity);
-            }
-
-            #if defined(VSDK_Client)
-            // Replay any transform syncs that arrived before these bodies registered.
-            if (!incoming.empty()) {
-                int my_id = get_peer_id();
-                std::vector<std::pair<Engine::ISyncable*, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>>> to_apply;
-                {
-                    std::lock_guard<std::mutex> lock(pending_mutex);
-                    for (auto entity : incoming) {
-                        uint32_t nid = entity -> get_net_id();
-                        auto it = pending_transform_syncs.find(nid);
-                        if (it != pending_transform_syncs.end()) {
-                            to_apply.emplace_back(entity, it -> second);
-                            pending_transform_syncs.erase(it);
-                        }
-                    }
-                }
-                for (size_t i = 0; i < to_apply.size(); ++i) {
-                    auto entity = to_apply[i].first;
-                    if (entity -> get_sync_authority() == my_id) continue;
-                    godot::Vector3 position = std::get<0>(to_apply[i].second);
-                    godot::Vector3 rotation = std::get<1>(to_apply[i].second);
-                    godot::Vector3 velocity = std::get<2>(to_apply[i].second);
-                    godot::Vector3 scale = std::get<3>(to_apply[i].second);
-                    entity -> apply_sync(position, rotation, velocity, scale);
-                }
-            }
-
-            // Replay any shape syncs that arrived before these bodies registered.
-            if (!incoming.empty()) {
-                std::vector<std::pair<uint32_t, std::pair<godot::String, godot::Array>>> to_apply;
-                {
-                    std::lock_guard<std::mutex> lock(pending_mutex);
-                    for (auto entity : incoming) {
-                        uint32_t nid = entity -> get_net_id();
-                        auto it = pending_shape_syncs.find(nid);
-                        if (it != pending_shape_syncs.end()) {
-                            to_apply.emplace_back(nid, it -> second);
-                            pending_shape_syncs.erase(it);
-                        }
-                    }
-                }
-                for (size_t i = 0; i < to_apply.size(); ++i) Engine::Network::apply_shape(to_apply[i].first, to_apply[i].second.first, to_apply[i].second.second);
-            }
-
-            // Replay any reparents that arrived before child or parent registered.
-            if (!incoming.empty()) {
-                std::vector<std::pair<uint32_t, uint32_t>> reparents_to_apply;
-                {
-                    std::lock_guard<std::mutex> lock(pending_mutex);
-                    for (auto entity : incoming) {
-                        uint32_t nid = entity -> get_net_id();
-                        // Child just registered.
-                        auto it = pending_reparent_syncs.find(nid);
-                        if (it != pending_reparent_syncs.end()) {
-                            reparents_to_apply.emplace_back(nid, it -> second);
-                            pending_reparent_syncs.erase(it);
-                        }
-                        // Parent just registered — child was already registered.
-                        for (auto it2 = pending_reparent_syncs.begin(); it2 != pending_reparent_syncs.end(); ) {
-                            if (it2 -> second == nid) {
-                                reparents_to_apply.emplace_back(it2 -> first, it2 -> second);
-                                it2 = pending_reparent_syncs.erase(it2);
-                            }
-                            else ++it2;
-                        }
-                    }
-                }
-                for (size_t i = 0; i < reparents_to_apply.size(); ++i) Engine::Network::apply_reparent_entity(reparents_to_apply[i].first, reparents_to_apply[i].second);
-            }
-            #endif
+            std::lock_guard<std::mutex> lock(sync_pending_mutex);
+            incoming.swap(sync_pending);
         }
+        if (!incoming.empty()) {
+            std::lock_guard<std::mutex> lock(sync_models_mutex);
+            for (auto entity : incoming) register_syncable_locked(entity);
+        }
+        return incoming;
     }
 
     // Split out of poll() — see the header comment on sync_tick() for why.
@@ -758,12 +683,9 @@ namespace Vital::Manager {
                     const int size = (int)payload.size();
                     godot::PackedByteArray packet;
                     packet.resize(8 + size);
-                    uint8_t* out = packet.ptrw();
-                    for (int b = 0; b < 4; b++) {
-                        out[b]     = (Internal::STATE_DUMP_MAGIC >> (8 * b)) & 0xFF;
-                        out[4 + b] = (static_cast<uint32_t>(size) >> (8 * b)) & 0xFF;
-                    }
-                    memcpy(out + 8, payload.data(), size);
+                    Internal::write_u32(packet, 0, Internal::STATE_DUMP_MAGIC);
+                    Internal::write_u32(packet, 4, static_cast<uint32_t>(size));
+                    memcpy(packet.ptrw() + 8, payload.data(), size);
                     node -> rpc_id(peers[i], "on_sync_entities", packet);
                 }
             }
@@ -772,19 +694,13 @@ namespace Vital::Manager {
         {
             int my_id = get_peer_id();
             // Client batch: [sender u32][VSST magic u32][payload_bytes u32][entries]
-            auto wu32 = [&](int off, uint32_t v) {
-                sync_batch_buf[off]   =  v        & 0xFF;
-                sync_batch_buf[off+1] = (v >>  8) & 0xFF;
-                sync_batch_buf[off+2] = (v >> 16) & 0xFF;
-                sync_batch_buf[off+3] = (v >> 24) & 0xFF;
-            };
             int cursor = 12;
             auto flush = [&]() {
                 if (cursor == 12) return;
                 sync_batch_buf.resize(cursor);
-                wu32(0, (uint32_t)my_id);
-                wu32(4, Internal::STATE_DUMP_MAGIC);
-                wu32(8, (uint32_t)(cursor - 12));
+                Internal::write_u32(sync_batch_buf, 0, (uint32_t)my_id);
+                Internal::write_u32(sync_batch_buf, 4, Internal::STATE_DUMP_MAGIC);
+                Internal::write_u32(sync_batch_buf, 8, (uint32_t)(cursor - 12));
                 node -> rpc_id(1, "on_sync_client", sync_batch_buf);
                 cursor = 12;
             };
@@ -949,7 +865,7 @@ namespace Vital::Manager {
     // but on_spawn_entity now bypasses sync_pending so "incoming" is empty for
     // these entities and the replay blocks never fired — causing the floor
     // and ball to have no collision shape on the client.
-    void Network::replay_pending_syncs(Engine::ISyncable* entity) {
+    void Network::replay_pending_syncs(Engine::ISyncable* entity, bool smooth) {
         uint32_t nid = entity -> get_net_id();
 
         // 1. Transform
@@ -971,7 +887,9 @@ namespace Vital::Manager {
                 godot::Vector3 velocity = std::get<2>(state);
                 godot::Vector3 scale = std::get<3>(state);
                 auto node = entity -> get_sync_node();
-                if (node && node -> is_inside_tree()) {
+                // smooth = go through the interpolation path, otherwise snap the node
+                if (smooth) entity -> apply_sync(position, rotation, velocity, scale);
+                else if (node && node -> is_inside_tree()) {
                     if (entity -> get_sync_parent_net_id() != 0) node -> set_position(position);
                     else node -> set_global_position(position);
                     node -> set_rotation_degrees(rotation);
@@ -1333,7 +1251,7 @@ namespace Vital::Manager {
     //
     // We batch all models into a single reliable send via a small framing header:
     //   [0..3]   uint32  magic  0x56535354 ("VSST" — Vital Sync State Table)
-    //   [4..7]   uint32  count  number of model entries that follow
+    //   [4..7]   uint32  payload_bytes  size of the entries that follow
     //   [8..]    variable-length delta entries (6 + N*4 bytes each)
     //
     // The client's dispatch_sync_batch() recognises the magic and unpacks all entries
@@ -1354,14 +1272,7 @@ namespace Vital::Manager {
         godot::PackedByteArray buf;
         buf.resize(8 + count * Engine::ISyncable::SYNC_PACKET_MAX);
 
-        auto wu32 = [&](int off, uint32_t v) {
-            buf[off]   =  v        & 0xFF;
-            buf[off+1] = (v >>  8) & 0xFF;
-            buf[off+2] = (v >> 16) & 0xFF;
-            buf[off+3] = (v >> 24) & 0xFF;
-        };
-
-        wu32(0, Internal::STATE_DUMP_MAGIC);
+        Internal::write_u32(buf, 0, Internal::STATE_DUMP_MAGIC);
         // [4..7] will be filled with payload_bytes after encoding.
 
         // Every model goes into the dump.
@@ -1372,7 +1283,7 @@ namespace Vital::Manager {
         // breaks the moment the body is already asleep (sync_sleeping == true)
         // when the new peer connects: a sleeping body never sends another
         // on_sync_client update (see the "!moved && sync_sleeping -> continue"
-        // gate in poll()), so the relay that was supposed to fix the position
+        // gate in sync_tick()), so the relay that was supposed to fix the position
         // never arrives, and the late-joiner is left with whatever on_spawn_entity
         // defaulted the node to (typically world origin) forever — this is the
         // "entities half-sunk at 0,0,0 until they move" bug. The server always
@@ -1392,7 +1303,7 @@ namespace Vital::Manager {
             cursor += written;
         }
         buf.resize(cursor);
-        wu32(4, (uint32_t)(cursor - 8)); // payload_bytes
+        Internal::write_u32(buf, 4, (uint32_t)(cursor - 8)); // payload_bytes
 
         // Send reliable unicast to the joining peer via RPC.
         if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
@@ -1525,10 +1436,6 @@ namespace Vital::Manager {
         Engine::Core::get_singleton() -> execute([data]() { Internal::broadcast_sync(data); });
     }
 
-    void Network::send_sync_to_server(const godot::PackedByteArray& data) {
-        Engine::Core::get_singleton() -> execute([data]() { Internal::send_sync_to_server(data); });
-    }
-
     // Called by Engine::Network::on_sync_entities (unreliable) and on_sync_state (reliable).
     // All sync packets use VSST batch format — no single-model packets.
     void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
@@ -1555,7 +1462,7 @@ namespace Vital::Manager {
             Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model -> second : nullptr;
             const bool own = model && model -> get_sync_authority() == my_id;
             #if defined(VSDK_Client)
-            // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
+            // Most likely still mid-registration (see flush_pending_syncables()), so buffer it instead of dropping it
             if (!model) defer_transform_sync(net_id, position, rotation, velocity, scale);
             #endif
             if (!model || own) continue;
@@ -1565,7 +1472,7 @@ namespace Vital::Manager {
     }
 
     // Called by Engine::Network::on_sync_client — batched client-auth upload on server.
-    // Client packet layout: [sender u32][VSST magic u32][count u32][N*28 bytes]
+    // Client packet layout: [sender u32][VSST magic u32][payload_bytes u32][entries]
     void Network::dispatch_client_sync(const godot::PackedByteArray& data, int sender) {
         #if !defined(VSDK_Client)
         if (data.size() < 12) return;
@@ -1781,9 +1688,7 @@ namespace Vital::Manager {
         Internal::pending_logo.clear();
         unwire_signals();
         if (peer.is_valid()) peer.unref();
-        Tool::Stack status;
-        status.object["reason"] = Tool::StackValue(std::string("timed-out"));
-        Tool::Event::emit("network:connect:fail", status);
+        Internal::emit_connect_fail("timed-out");
     }
 
     void Network::on_server_disconnected() {
@@ -1824,307 +1729,295 @@ namespace Vital::Manager {
         if (node) node -> rpc_id(id, "on_sync_fps_limit", fps_limit);
 
         // 1. Flush pending so newly created models are in sync_models before we iterate.
-        //    (send_full_state_to_peer does this too, but we need the list for spawns first.)
+        flush_pending_syncables();
+
+        // One lock for every replay pass. It must be released before step 3, which locks again.
         {
-            std::vector<Engine::ISyncable*> incoming;
-            {
-                std::lock_guard<std::mutex> lock(sync_pending_mutex);
-                incoming.swap(sync_pending);
-            }
-            if (!incoming.empty()) {
-                std::lock_guard<std::mutex> lock(sync_models_mutex);
-                for (auto m : incoming) register_syncable_locked(m);
-            }
-        }
-
-        // 2. Send on_spawn_entity for every existing model so the late-joiner
-        //    creates the nodes before the transform state dump arrives.
-        if (node) {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
-            for (auto e : sync_models) {
-                // get_sync_position()/get_sync_rotation() (ISyncable's shared
-                // defaults, see syncable.cpp) already dispatch to LOCAL when
-                // parented and GLOBAL otherwise — this used to re-implement
-                // that dispatch here (and, before that, tried computing a
-                // global placement from the parent's live transform, which
-                // raced against the body's own unreliable position broadcasts
-                // and baked in bogus offsets for anything still moving —
-                // confirmed via logging, (11.5, 3.58, -4.44) on a kicked
-                // ball). None of that branching was needed: the entity's own
-                // get_sync_position() already returns the right value for
-                // both cases with zero risk of racing anything, since it
-                // reads nothing but this entity's own current state.
-                // apply_reparent_entity uses keep_global_transform=false, so
-                // a parented entity's local value survives the reparent
-                // untouched — already correct the moment parenting actually
-                // happens.
-                godot::Vector3 spawn_pos = e -> get_sync_position();
-                godot::Vector3 spawn_rot = e -> get_sync_rotation();
-                node -> rpc_id(id, "on_spawn_entity",
-                    (int)e -> get_net_id(),
-                    (int)e -> get_sync_type(),
-                    Tool::to_godot_string(e -> get_sync_name()),
-                    e -> get_sync_authority(),
-                    spawn_pos,
-                    spawn_rot);
-            }
-        }
 
-        // 2.5. Send on_sync_shape for every synced body that already has a collision shape,
-        //      so the late-joiner's physics matches the server's simulation immediately.
-        //      VehicleWheel3D children are driven by Godot locally — no shape sync needed.
-        if (node) {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            for (auto e : sync_models) {
-                auto godot_obj = dynamic_cast<godot::Object*>(e);
-                if (!godot_obj) continue;
-                auto parent_node = godot::Object::cast_to<godot::Node3D>(godot_obj);
-                if (!parent_node) continue;
-
-                // FIXED: set_shape_mesh's include_children mode parents every
-                // per-mesh Collision_Shape DIRECTLY under the body (siblings of
-                // the anchor), not nested under one another. The old code below
-                // treated each of those siblings as its own independent "col" and
-                // fired one "on_sync_shape" RPC per mesh — all targeting the SAME
-                // body net_id. On the client, on_sync_shape/apply_shape has no way
-                // to tell those calls apart (Collision_Shape isn't itself
-                // net-synced), so each new call wiped out whatever the previous
-                // call had just built: only the last submesh ever survived a late
-                // join, and even that one went out with an identity transform
-                // instead of its real per-mesh offset (see pack_mesh_entry below).
-                // Fix: accumulate every mesh-derived Collision_Shape sibling on
-                // this body into ONE combined "mesh_children" payload — mirroring
-                // how the live "mesh_ref" broadcast already batches them — and
-                // send it as a single RPC after the loop.
-                // Shapes built from a model asset (set_shape_mesh) are described by a tiny reference instead of geometry
-                godot::Array mesh_ref_params;
-                for (int i = 0; i < parent_node -> get_child_count(); i++) {
-                    auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
-                    if (ref_col && ref_col -> mesh_ref.size() > 0) { mesh_ref_params = ref_col -> mesh_ref; break; }
+            // 2. Send on_spawn_entity for every existing model so the late-joiner
+            //    creates the nodes before the transform state dump arrives.
+            if (node) {
+                for (auto e : sync_models) {
+                    // get_sync_position()/get_sync_rotation() (ISyncable's shared
+                    // defaults, see syncable.cpp) already dispatch to LOCAL when
+                    // parented and GLOBAL otherwise — this used to re-implement
+                    // that dispatch here (and, before that, tried computing a
+                    // global placement from the parent's live transform, which
+                    // raced against the body's own unreliable position broadcasts
+                    // and baked in bogus offsets for anything still moving —
+                    // confirmed via logging, (11.5, 3.58, -4.44) on a kicked
+                    // ball). None of that branching was needed: the entity's own
+                    // get_sync_position() already returns the right value for
+                    // both cases with zero risk of racing anything, since it
+                    // reads nothing but this entity's own current state.
+                    // apply_reparent_entity uses keep_global_transform=false, so
+                    // a parented entity's local value survives the reparent
+                    // untouched — already correct the moment parenting actually
+                    // happens.
+                    godot::Vector3 spawn_pos = e -> get_sync_position();
+                    godot::Vector3 spawn_rot = e -> get_sync_rotation();
+                    node -> rpc_id(id, "on_spawn_entity",
+                        (int)e -> get_net_id(),
+                        (int)e -> get_sync_type(),
+                        Tool::to_godot_string(e -> get_sync_name()),
+                        e -> get_sync_authority(),
+                        spawn_pos,
+                        spawn_rot);
                 }
-                godot::Array mesh_children_params;
-                auto pack_mesh_entry = [&](godot::Ref<godot::Shape3D> s2, godot::Transform3D t) {
-                    bool is_concave = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr()) != nullptr;
-                    mesh_children_params.push_back(is_concave ? godot::String("concave") : godot::String("convex"));
-                    auto euler = t.basis.get_euler() * (180.f / 3.14159265358979323846f);
-                    mesh_children_params.push_back(t.origin.x); mesh_children_params.push_back(t.origin.y); mesh_children_params.push_back(t.origin.z);
-                    mesh_children_params.push_back(euler.x); mesh_children_params.push_back(euler.y); mesh_children_params.push_back(euler.z);
-                    if (is_concave) {
-                        auto cs = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr());
-                        auto faces = cs -> get_faces();
-                        mesh_children_params.push_back((int)faces.size());
-                        for (int fi = 0; fi < faces.size(); fi++) {
-                            mesh_children_params.push_back(faces[fi].x); mesh_children_params.push_back(faces[fi].y); mesh_children_params.push_back(faces[fi].z);
-                        }
-                    }
-                    else {
-                        auto cs = godot::Object::cast_to<godot::ConvexPolygonShape3D>(s2.ptr());
-                        auto pts = cs -> get_points();
-                        mesh_children_params.push_back((int)pts.size());
-                        for (int pi = 0; pi < pts.size(); pi++) {
-                            mesh_children_params.push_back(pts[pi].x); mesh_children_params.push_back(pts[pi].y); mesh_children_params.push_back(pts[pi].z);
-                        }
-                    }
-                };
+            }
 
-                for (int i = 0; i < parent_node -> get_child_count(); i++) {
-                    auto col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
-                    if (!col) continue;
-                    auto shape = col -> get_shape();
-                    if (!shape.is_valid()) continue;
+            // 2.5. Send on_sync_shape for every synced body that already has a collision shape,
+            //      so the late-joiner's physics matches the server's simulation immediately.
+            //      VehicleWheel3D children are driven by Godot locally — no shape sync needed.
+            if (node) {
+                for (auto e : sync_models) {
+                    auto godot_obj = dynamic_cast<godot::Object*>(e);
+                    if (!godot_obj) continue;
+                    auto parent_node = godot::Object::cast_to<godot::Node3D>(godot_obj);
+                    if (!parent_node) continue;
 
-                    godot::String shape_type;
-                    godot::Array params;
-
-                    if (auto s = godot::Object::cast_to<godot::BoxShape3D>(shape.ptr())) {
-                        shape_type = "box";
-                        auto sz = s -> get_size();
-                        params.push_back(sz.x); params.push_back(sz.y); params.push_back(sz.z);
+                    // FIXED: set_shape_mesh's include_children mode parents every
+                    // per-mesh Collision_Shape DIRECTLY under the body (siblings of
+                    // the anchor), not nested under one another. The old code below
+                    // treated each of those siblings as its own independent "col" and
+                    // fired one "on_sync_shape" RPC per mesh — all targeting the SAME
+                    // body net_id. On the client, on_sync_shape/apply_shape has no way
+                    // to tell those calls apart (Collision_Shape isn't itself
+                    // net-synced), so each new call wiped out whatever the previous
+                    // call had just built: only the last submesh ever survived a late
+                    // join, and even that one went out with an identity transform
+                    // instead of its real per-mesh offset (see pack_mesh_entry below).
+                    // Fix: accumulate every mesh-derived Collision_Shape sibling on
+                    // this body into ONE combined "mesh_children" payload — mirroring
+                    // how the live "mesh_ref" broadcast already batches them — and
+                    // send it as a single RPC after the loop.
+                    // Shapes built from a model asset (set_shape_mesh) are described by a tiny reference instead of geometry
+                    godot::Array mesh_ref_params;
+                    for (int i = 0; i < parent_node -> get_child_count(); i++) {
+                        auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
+                        if (ref_col && ref_col -> mesh_ref.size() > 0) { mesh_ref_params = ref_col -> mesh_ref; break; }
                     }
-                    else if (auto s = godot::Object::cast_to<godot::SphereShape3D>(shape.ptr())) {
-                        shape_type = "sphere";
-                        params.push_back(s -> get_radius());
-                    }
-                    else if (auto s = godot::Object::cast_to<godot::CapsuleShape3D>(shape.ptr())) {
-                        shape_type = "capsule";
-                        params.push_back(s -> get_radius()); params.push_back(s -> get_height());
-                    }
-                    else if (auto s = godot::Object::cast_to<godot::CylinderShape3D>(shape.ptr())) {
-                        shape_type = "cylinder";
-                        params.push_back(s -> get_radius()); params.push_back(s -> get_height());
-                    }
-                    else if (auto s = godot::Object::cast_to<godot::WorldBoundaryShape3D>(shape.ptr())) {
-                        shape_type = "world_boundary";
-                        auto pl = s -> get_plane();
-                        params.push_back(pl.normal.x); params.push_back(pl.normal.y);
-                        params.push_back(pl.normal.z); params.push_back(pl.d);
-                    }
-                    else if (auto s = godot::Object::cast_to<godot::SeparationRayShape3D>(shape.ptr())) {
-                        shape_type = "separation_ray";
-                        params.push_back(s -> get_length());
-                    }
-                    else if (godot::Object::cast_to<godot::ConvexPolygonShape3D>(shape.ptr()) ||
-                             godot::Object::cast_to<godot::ConcavePolygonShape3D>(shape.ptr())) {
-                        // Mesh shape. Three possible layouts for `col`:
-                        //   (a) single-mesh root (no include_children) — col carries
-                        //       the shape directly, identity transform is correct
-                        //       since there's no per-mesh body-relative offset.
-                        //   (b) legacy nested include_children — per-mesh shapes are
-                        //       grandchildren of col.
-                        //   (c) current include_children — col is itself just ONE of
-                        //       several per-mesh shapes living as a direct SIBLING
-                        //       under the body, each with its own real transform
-                        //       (set via set_transform(rel) when it was built) that
-                        //       MUST be preserved — using identity here (the old bug)
-                        //       silently discards that offset for every submesh.
-                        // All three funnel into the same accumulator and go out
-                        // together as one "mesh_children" RPC after this loop —
-                        // never sent per-col (see the stomping bug explained above).
-                        if (mesh_ref_params.size() > 0) continue; // covered by the mesh_ref sent after this loop
-                        bool has_mesh_children = false;
-                        for (int ci = 0; ci < col -> get_child_count(); ci++) {
-                            if (godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci))) { has_mesh_children = true; break; }
-                        }
-                        if (has_mesh_children) {
-                            for (int ci = 0; ci < col -> get_child_count(); ci++) {
-                                auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci));
-                                if (!child_col) continue;
-                                auto cs = child_col -> get_shape();
-                                if (cs.is_valid()) pack_mesh_entry(cs, child_col -> get_transform());
+                    godot::Array mesh_children_params;
+                    auto pack_mesh_entry = [&](godot::Ref<godot::Shape3D> s2, godot::Transform3D t) {
+                        bool is_concave = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr()) != nullptr;
+                        mesh_children_params.push_back(is_concave ? godot::String("concave") : godot::String("convex"));
+                        auto euler = t.basis.get_euler() * (180.f / 3.14159265358979323846f);
+                        mesh_children_params.push_back(t.origin.x); mesh_children_params.push_back(t.origin.y); mesh_children_params.push_back(t.origin.z);
+                        mesh_children_params.push_back(euler.x); mesh_children_params.push_back(euler.y); mesh_children_params.push_back(euler.z);
+                        if (is_concave) {
+                            auto cs = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr());
+                            auto faces = cs -> get_faces();
+                            mesh_children_params.push_back((int)faces.size());
+                            for (int fi = 0; fi < faces.size(); fi++) {
+                                mesh_children_params.push_back(faces[fi].x); mesh_children_params.push_back(faces[fi].y); mesh_children_params.push_back(faces[fi].z);
                             }
                         }
                         else {
-                            pack_mesh_entry(shape, col -> get_transform());
+                            auto cs = godot::Object::cast_to<godot::ConvexPolygonShape3D>(s2.ptr());
+                            auto pts = cs -> get_points();
+                            mesh_children_params.push_back((int)pts.size());
+                            for (int pi = 0; pi < pts.size(); pi++) {
+                                mesh_children_params.push_back(pts[pi].x); mesh_children_params.push_back(pts[pi].y); mesh_children_params.push_back(pts[pi].z);
+                            }
                         }
-                        continue; // accumulated, not sent individually
-                    }
-                    else continue; // unknown shape type — skip
-
-                    node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), shape_type, params);
-                }
-
-                if (mesh_ref_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
-                else if (mesh_children_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
-
-                // 2.5b. Send wheel spawn + config for any Vehicle_Wheel children.
-                // Per-tick inputs (engine_force/brake/steering) are NOT sent —
-                // they only matter on the authority peer.
-                for (int wi = 0; wi < parent_node -> get_child_count(); wi++) {
-                    auto wheel = godot::Object::cast_to<Engine::Vehicle_Wheel>(parent_node -> get_child(wi));
-                    if (!wheel) continue;
-
-                    node -> rpc_id(id, "on_spawn_wheel", (int)e -> get_net_id(), wheel -> get_wheel_id(), wheel -> get_position(), wheel -> get_rotation());
-
-                    auto send_cfg = [&](const char* key, godot::Variant val) {
-                        node -> rpc_id(id, "on_sync_wheel_config", (int)e -> get_net_id(), wheel -> get_wheel_id(), Tool::to_godot_string(key), val);
                     };
-                    send_cfg("radius",                 wheel -> get_radius());
-                    send_cfg("suspension_rest_length", wheel -> get_suspension_rest_length());
-                    send_cfg("suspension_travel",      wheel -> get_suspension_travel());
-                    send_cfg("suspension_stiffness",   wheel -> get_suspension_stiffness());
-                    send_cfg("suspension_max_force",   wheel -> get_suspension_max_force());
-                    send_cfg("damping_compression",    wheel -> get_damping_compression());
-                    send_cfg("damping_relaxation",     wheel -> get_damping_relaxation());
-                    send_cfg("use_as_traction",        wheel -> is_used_as_traction());
-                    send_cfg("use_as_steering",        wheel -> is_used_as_steering());
-                    send_cfg("friction_slip",          wheel -> get_friction_slip());
-                    send_cfg("roll_influence",         wheel -> get_roll_influence());
+
+                    for (int i = 0; i < parent_node -> get_child_count(); i++) {
+                        auto col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
+                        if (!col) continue;
+                        auto shape = col -> get_shape();
+                        if (!shape.is_valid()) continue;
+
+                        godot::String shape_type;
+                        godot::Array params;
+
+                        if (auto s = godot::Object::cast_to<godot::BoxShape3D>(shape.ptr())) {
+                            shape_type = "box";
+                            auto sz = s -> get_size();
+                            params.push_back(sz.x); params.push_back(sz.y); params.push_back(sz.z);
+                        }
+                        else if (auto s = godot::Object::cast_to<godot::SphereShape3D>(shape.ptr())) {
+                            shape_type = "sphere";
+                            params.push_back(s -> get_radius());
+                        }
+                        else if (auto s = godot::Object::cast_to<godot::CapsuleShape3D>(shape.ptr())) {
+                            shape_type = "capsule";
+                            params.push_back(s -> get_radius()); params.push_back(s -> get_height());
+                        }
+                        else if (auto s = godot::Object::cast_to<godot::CylinderShape3D>(shape.ptr())) {
+                            shape_type = "cylinder";
+                            params.push_back(s -> get_radius()); params.push_back(s -> get_height());
+                        }
+                        else if (auto s = godot::Object::cast_to<godot::WorldBoundaryShape3D>(shape.ptr())) {
+                            shape_type = "world_boundary";
+                            auto pl = s -> get_plane();
+                            params.push_back(pl.normal.x); params.push_back(pl.normal.y);
+                            params.push_back(pl.normal.z); params.push_back(pl.d);
+                        }
+                        else if (auto s = godot::Object::cast_to<godot::SeparationRayShape3D>(shape.ptr())) {
+                            shape_type = "separation_ray";
+                            params.push_back(s -> get_length());
+                        }
+                        else if (godot::Object::cast_to<godot::ConvexPolygonShape3D>(shape.ptr()) ||
+                                 godot::Object::cast_to<godot::ConcavePolygonShape3D>(shape.ptr())) {
+                            // Mesh shape. Three possible layouts for `col`:
+                            //   (a) single-mesh root (no include_children) — col carries
+                            //       the shape directly, identity transform is correct
+                            //       since there's no per-mesh body-relative offset.
+                            //   (b) legacy nested include_children — per-mesh shapes are
+                            //       grandchildren of col.
+                            //   (c) current include_children — col is itself just ONE of
+                            //       several per-mesh shapes living as a direct SIBLING
+                            //       under the body, each with its own real transform
+                            //       (set via set_transform(rel) when it was built) that
+                            //       MUST be preserved — using identity here (the old bug)
+                            //       silently discards that offset for every submesh.
+                            // All three funnel into the same accumulator and go out
+                            // together as one "mesh_children" RPC after this loop —
+                            // never sent per-col (see the stomping bug explained above).
+                            if (mesh_ref_params.size() > 0) continue; // covered by the mesh_ref sent after this loop
+                            bool has_mesh_children = false;
+                            for (int ci = 0; ci < col -> get_child_count(); ci++) {
+                                if (godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci))) { has_mesh_children = true; break; }
+                            }
+                            if (has_mesh_children) {
+                                for (int ci = 0; ci < col -> get_child_count(); ci++) {
+                                    auto child_col = godot::Object::cast_to<Engine::Collision_Shape>(col -> get_child(ci));
+                                    if (!child_col) continue;
+                                    auto cs = child_col -> get_shape();
+                                    if (cs.is_valid()) pack_mesh_entry(cs, child_col -> get_transform());
+                                }
+                            }
+                            else {
+                                pack_mesh_entry(shape, col -> get_transform());
+                            }
+                            continue; // accumulated, not sent individually
+                        }
+                        else continue; // unknown shape type — skip
+
+                        node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), shape_type, params);
+                    }
+
+                    if (mesh_ref_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
+                    else if (mesh_children_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
+
+                    // 2.5b. Send wheel spawn + config for any Vehicle_Wheel children.
+                    // Per-tick inputs (engine_force/brake/steering) are NOT sent —
+                    // they only matter on the authority peer.
+                    for (int wi = 0; wi < parent_node -> get_child_count(); wi++) {
+                        auto wheel = godot::Object::cast_to<Engine::Vehicle_Wheel>(parent_node -> get_child(wi));
+                        if (!wheel) continue;
+
+                        node -> rpc_id(id, "on_spawn_wheel", (int)e -> get_net_id(), wheel -> get_wheel_id(), wheel -> get_position(), wheel -> get_rotation());
+
+                        auto send_cfg = [&](const char* key, godot::Variant val) {
+                            node -> rpc_id(id, "on_sync_wheel_config", (int)e -> get_net_id(), wheel -> get_wheel_id(), Tool::to_godot_string(key), val);
+                        };
+                        send_cfg("radius",                 wheel -> get_radius());
+                        send_cfg("suspension_rest_length", wheel -> get_suspension_rest_length());
+                        send_cfg("suspension_travel",      wheel -> get_suspension_travel());
+                        send_cfg("suspension_stiffness",   wheel -> get_suspension_stiffness());
+                        send_cfg("suspension_max_force",   wheel -> get_suspension_max_force());
+                        send_cfg("damping_compression",    wheel -> get_damping_compression());
+                        send_cfg("damping_relaxation",     wheel -> get_damping_relaxation());
+                        send_cfg("use_as_traction",        wheel -> is_used_as_traction());
+                        send_cfg("use_as_steering",        wheel -> is_used_as_steering());
+                        send_cfg("friction_slip",          wheel -> get_friction_slip());
+                        send_cfg("roll_influence",         wheel -> get_roll_influence());
+                    }
                 }
             }
-        }
 
-        // 2.6. Replay parent relationships so late-joiners reconstruct the correct
-        //      scene tree.  Only models can be server-reparented via set_parent();
-        //      physics bodies are always Core children.  We check every synced model:
-        //      if its Godot parent is itself an ISyncable (non-zero net_id) we send a
-        //      on_reparent_entity so the client mirrors that relationship before the
-        //      first transform dump arrives (which uses global positions — the client
-        //      must already have the right scene hierarchy for reparent to be a no-op).
-        if (node) {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            for (auto e : sync_models) {
-                auto model = dynamic_cast<Engine::Model*>(e);
-                if (!model) continue;
-                uint32_t parent_net_id = model -> get_parent_net_id();
-                if (parent_net_id == 0) continue;  // parented to Core, no replay needed
-                node -> rpc_id(id, "on_reparent_entity", (int)e -> get_net_id(), (int)parent_net_id);
-            }
-        }
-
-        // 2.6b. Replay explicit dimensions and interiors so late-joiners see the same world
-        //       state. Parents first: the client's set clears descendants' overrides.
-        //       Entities without their own override on an axis inherit it, so nothing to send.
-        if (node) {
-            std::vector<std::pair<int, Engine::ISyncable*>> entries;
-            {
-                std::lock_guard<std::mutex> lock(sync_models_mutex);
+            // 2.6. Replay parent relationships so late-joiners reconstruct the correct
+            //      scene tree.  Only models can be server-reparented via set_parent();
+            //      physics bodies are always Core children.  We check every synced model:
+            //      if its Godot parent is itself an ISyncable (non-zero net_id) we send a
+            //      on_reparent_entity so the client mirrors that relationship before the
+            //      first transform dump arrives (which uses global positions — the client
+            //      must already have the right scene hierarchy for reparent to be a no-op).
+            if (node) {
                 for (auto e : sync_models) {
+                    auto model = dynamic_cast<Engine::Model*>(e);
+                    if (!model) continue;
+                    uint32_t parent_net_id = model -> get_parent_net_id();
+                    if (parent_net_id == 0) continue;  // parented to Core, no replay needed
+                    node -> rpc_id(id, "on_reparent_entity", (int)e -> get_net_id(), (int)parent_net_id);
+                }
+            }
+
+            // 2.6b. Replay explicit dimensions and interiors so late-joiners see the same world
+            //       state. Parents first: the client's set clears descendants' overrides.
+            //       Entities without their own override on an axis inherit it, so nothing to send.
+            if (node) {
+                std::vector<std::pair<int, Engine::ISyncable*>> entries;
+                {
+                    for (auto e : sync_models) {
+                        auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
+                        if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
+                        int depth = 0;
+                        for (auto it = dim_node -> get_parent(); it; it = it -> get_parent()) depth++;
+                        entries.emplace_back(depth, e);
+                    }
+                }
+                std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                for (const auto& [depth, e] : entries) {
                     auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                    if (!Engine::World::has_dimension(dim_node) && !Engine::World::has_interior(dim_node)) continue;
-                    int depth = 0;
-                    for (auto it = dim_node -> get_parent(); it; it = it -> get_parent()) depth++;
-                    entries.emplace_back(depth, e);
+                    if (Engine::World::has_dimension(dim_node)) node -> rpc_id(id, "on_sync_dimension", (int)e -> get_net_id(), Engine::World::get_dimension(dim_node));
+                    if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "on_sync_interior", (int)e -> get_net_id(), Engine::World::get_interior(dim_node));
                 }
             }
-            std::stable_sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-            for (const auto& [depth, e] : entries) {
-                auto dim_node = godot::Object::cast_to<godot::Node>(dynamic_cast<godot::Object*>(e));
-                if (Engine::World::has_dimension(dim_node)) node -> rpc_id(id, "on_sync_dimension", (int)e -> get_net_id(), Engine::World::get_dimension(dim_node));
-                if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "on_sync_interior", (int)e -> get_net_id(), Engine::World::get_interior(dim_node));
-            }
-        }
 
-        // 2.7. Replay current animation-layer state so late-joiners see
-        //      everyone's current walk/run/aim pose immediately instead of
-        //      idle/T-pose until the owning peer's next animation change.
-        //      Sent as an instant snap (blend_time = 0) using each layer's
-        //      own current weight — including layers that have since faded
-        //      back to 0 — so the late-joiner lands in exactly the same
-        //      blended state as everyone else, not just "whatever was last
-        //      played". Mirrors how 2.5b replays wheel config on spawn.
-        if (node) {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            for (auto e : sync_models) {
-                auto model = dynamic_cast<Engine::Model*>(e);
-                if (!model) continue;
-                for (int layer = 0; layer < model -> get_animation_layer_count(); layer++) {
-                    auto& state = model -> anim_layers[layer];
-                    if (state.current_anim.empty()) continue;
-                    node -> rpc_id(id, "on_sync_anim_layer", (int)e -> get_net_id(), layer, 0, Tool::to_godot_string(state.current_anim), state.loop, state.speed, state.weight_target, 0.0f);
-                }
-                // Bone filters (not part of play packet).
-                for (int layer = 1; layer < model -> get_animation_layer_count(); layer++) {
-                    auto& state = model -> anim_layers[layer];
-                    if (!state.filter_enabled) continue;
-                    godot::PackedStringArray bones;
-                    for (const auto& b : state.filter_bones) bones.push_back(Tool::to_godot_string(b));
-                    node -> rpc_id(id, "on_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, bones);
+            // 2.7. Replay current animation-layer state so late-joiners see
+            //      everyone's current walk/run/aim pose immediately instead of
+            //      idle/T-pose until the owning peer's next animation change.
+            //      Sent as an instant snap (blend_time = 0) using each layer's
+            //      own current weight — including layers that have since faded
+            //      back to 0 — so the late-joiner lands in exactly the same
+            //      blended state as everyone else, not just "whatever was last
+            //      played". Mirrors how 2.5b replays wheel config on spawn.
+            if (node) {
+                for (auto e : sync_models) {
+                    auto model = dynamic_cast<Engine::Model*>(e);
+                    if (!model) continue;
+                    for (int layer = 0; layer < model -> get_animation_layer_count(); layer++) {
+                        auto& state = model -> anim_layers[layer];
+                        if (state.current_anim.empty()) continue;
+                        node -> rpc_id(id, "on_sync_anim_layer", (int)e -> get_net_id(), layer, 0, Tool::to_godot_string(state.current_anim), state.loop, state.speed, state.weight_target, 0.0f);
+                    }
+                    // Bone filters (not part of play packet).
+                    for (int layer = 1; layer < model -> get_animation_layer_count(); layer++) {
+                        auto& state = model -> anim_layers[layer];
+                        if (!state.filter_enabled) continue;
+                        godot::PackedStringArray bones;
+                        for (const auto& b : state.filter_bones) bones.push_back(Tool::to_godot_string(b));
+                        node -> rpc_id(id, "on_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, bones);
+                    }
                 }
             }
-        }
 
-        // 2.8. Replay non-default component visibility/render state so late-joiners
-        //      see the same hidden/detached components (e.g. a hat hiding hair,
-        //      a removed clothing piece) that everyone else already sees, instead
-        //      of the model's default fully-visible/fully-attached appearance.
-        //      component_hidden/component_detached are both flat sets that only
-        //      ever hold NON-default entries (presence = hidden/detached — see
-        //      Model::set_component_visible/set_component_rendered), so this only
-        //      sends the overrides that actually differ from spawn defaults.
-        //      Uses the same on_sync_component_visible/on_sync_component_render RPCs the
-        //      live broadcast path uses, so the client applies them identically
-        //      (including the pending-registration defer/replay if this races the
-        //      model's own on_spawn_entity).
-        if (node) {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            for (auto e : sync_models) {
-                auto model = dynamic_cast<Engine::Model*>(e);
-                if (!model) continue;
-                for (const auto& name : model -> get_components_hidden()) node -> rpc_id(id, "on_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "on_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
-                for (const auto& [name, transform] : model -> get_component_transforms()) node -> rpc_id(id, "on_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
-                for (const auto& [component, shapes] : model -> get_blendshape_values())
-                    for (const auto& [name, value] : shapes) node -> rpc_id(id, "on_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
+            // 2.8. Replay non-default component visibility/render state so late-joiners
+            //      see the same hidden/detached components (e.g. a hat hiding hair,
+            //      a removed clothing piece) that everyone else already sees, instead
+            //      of the model's default fully-visible/fully-attached appearance.
+            //      component_hidden/component_detached are both flat sets that only
+            //      ever hold NON-default entries (presence = hidden/detached — see
+            //      Model::set_component_visible/set_component_rendered), so this only
+            //      sends the overrides that actually differ from spawn defaults.
+            //      Uses the same on_sync_component_visible/on_sync_component_render RPCs the
+            //      live broadcast path uses, so the client applies them identically
+            //      (including the pending-registration defer/replay if this races the
+            //      model's own on_spawn_entity).
+            if (node) {
+                for (auto e : sync_models) {
+                    auto model = dynamic_cast<Engine::Model*>(e);
+                    if (!model) continue;
+                    for (const auto& name : model -> get_components_hidden()) node -> rpc_id(id, "on_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                    for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "on_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
+                    for (const auto& [name, transform] : model -> get_component_transforms()) node -> rpc_id(id, "on_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
+                    for (const auto& [component, shapes] : model -> get_blendshape_values())
+                        for (const auto& [name, value] : shapes) node -> rpc_id(id, "on_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
+                }
             }
         }
 
