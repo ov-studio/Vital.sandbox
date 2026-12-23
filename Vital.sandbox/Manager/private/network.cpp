@@ -411,7 +411,6 @@ namespace Vital::Manager {
         node -> set_name("VitalNetwork");
         Engine::Core::get_scene_root() -> add_child(node);
         node -> setup_rpc();
-        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth_data(payload.id, payload.data); });
         node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth(payload.id, payload.data); });
         node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
         #if defined(VSDK_Client)
