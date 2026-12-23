@@ -68,8 +68,7 @@ namespace Vital::Sandbox::API {
         static bool is_candidate(const Registration& reg, uint64_t model_id, const std::string& component, const std::string& material) {
             if (!reg.owner || !reg.owner -> shader) return false;
             if (reg.target != 0 && reg.target != model_id) return false;
-            return Tool::match_wildcard(reg.component_pattern, component)
-                && Tool::match_wildcard(reg.material_pattern, material);
+            return Tool::match_wildcard(reg.component_pattern, component) && Tool::match_wildcard(reg.material_pattern, material);
         }
 
         static bool outranks(const Registration& a, const Registration& b) {
