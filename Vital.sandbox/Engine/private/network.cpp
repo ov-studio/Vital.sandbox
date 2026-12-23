@@ -84,6 +84,18 @@ namespace Vital::Engine {
     }
 
     #if defined(VSDK_Client)
+    void Network::Internal::register_spawned(Engine::ISyncable* entity, int authority, godot::Vector3 position, godot::Vector3 rotation) {
+        Manager::Network::get_singleton() -> register_syncable(entity);
+        if (authority != Manager::Network::get_singleton() -> get_peer_id()) {
+            auto node = entity -> get_sync_node();
+            if (node) {
+                node -> set_global_position(position);
+                node -> set_rotation_degrees(rotation);
+            }
+        }
+        Manager::Network::get_singleton() -> replay_pending_syncs(entity);
+    }
+    
     void Network::Internal::apply_mesh_ref(uint32_t net_id, const std::string& model_name, Engine::Collision_Shape::MeshRefMode mode, std::vector<Engine::Collision_Shape::MeshEntry> entries, int attempt) {
         Engine::ISyncable* body_entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!body_entity) {
