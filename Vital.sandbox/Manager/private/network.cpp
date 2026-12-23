@@ -173,6 +173,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> server_logo_url.clear();
         Manager::Network::get_singleton() -> server_players = -1;
         Manager::Network::get_singleton() -> server_max_peers = -1;
+
         Tool::Stack status;
         status.object["ip"] = Tool::StackValue(ip);
         status.object["port"] = Tool::StackValue(Tool::to_std_string(port));
@@ -465,7 +466,7 @@ namespace Vital::Manager {
             log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
             return false;
         }
-        
+
         sm -> set_auth_callback(godot::Callable(node, "on_auth"));
         sm -> set_auth_timeout(Internal::AUTH_TIMEOUT);
         return true;
