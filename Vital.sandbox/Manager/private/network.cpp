@@ -283,6 +283,7 @@ namespace Vital::Manager {
         auto tree = Internal::get_scene_tree();
         if (!tree) return abort_host();
         if (!Manager::Network::get_singleton() -> setup_authentication()) return abort_host();
+
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
         try {
@@ -295,12 +296,12 @@ namespace Vital::Manager {
         int physics_rate = config.get_physics_tick_rate();
         godot::Engine::get_singleton() -> set_physics_ticks_per_second(physics_rate);
         int effective_sync_rate = std::min(config.get_sync_rate(), physics_rate);
-        Manager::Network::get_singleton() -> sync_interval                               = 1.0f / static_cast<float>(effective_sync_rate);
+        Manager::Network::get_singleton() -> sync_interval = 1.0f / static_cast<float>(effective_sync_rate);
         auto& sync_config = Manager::Network::get_singleton() -> get_sync_config();
-        sync_config.rate             = effective_sync_rate;
+        sync_config.rate = effective_sync_rate;
         sync_config.buffer_delay_max = config.get_sync_buffer_delay_max();
-        sync_config.jitter_margin    = config.get_sync_jitter_margin();
-        sync_config.snap_threshold   = config.get_sync_snap_threshold();
+        sync_config.jitter_margin = config.get_sync_jitter_margin();
+        sync_config.snap_threshold = config.get_sync_snap_threshold();
         if (effective_sync_rate < config.get_sync_rate()) {
             Manager::Network::get_singleton() -> log("warn", fmt::format(
                 "network.sync_rate ({} Hz) exceeds network.physics_tick_rate ({} Hz) in config.yaml — "
@@ -308,7 +309,7 @@ namespace Vital::Manager {
                 config.get_sync_rate(), physics_rate, effective_sync_rate
             ));
         }
-
+        
         Manager::Network::get_singleton() -> log("sbox", fmt::format(
             "Server is live!\n"
             "> IP — `{}`\n"
