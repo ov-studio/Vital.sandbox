@@ -22,7 +22,6 @@
 // Vital: Engine: Shader //
 ////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     std::string Shader::Internal::inject_sentinel(const std::string& src, Mode mode) {
