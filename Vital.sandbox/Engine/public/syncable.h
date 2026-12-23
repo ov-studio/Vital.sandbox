@@ -219,6 +219,11 @@ namespace Vital::Engine {
             // Misc //
             static uint16_t clock_stamp();
             static uint32_t read_u32(const godot::PackedByteArray& buffer, int offset) { return Internal::read_u32(buffer, offset); }
+            static void write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value) { Internal::write_u32(buffer, offset, value); }
+            static void write_frame_header(godot::PackedByteArray& buffer, int offset, uint32_t payload_bytes) {
+                write_u32(buffer, offset, Internal::SYNC_FRAME_MAGIC);
+                write_u32(buffer, offset + 4, payload_bytes);
+            }
             static int encode_entry(godot::PackedByteArray& buffer, int offset, uint32_t id, uint16_t stamp, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale);
             static int decode_entry(const godot::PackedByteArray& buffer, int offset, int buf_size, uint32_t& out_id, uint16_t& out_stamp, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_velocity, godot::Vector3& out_scale);
     };
