@@ -413,6 +413,7 @@ namespace Vital::Manager {
         if (!node) return;
         auto mp = Internal::get_scene_tree() -> get_multiplayer();
         if (!mp.is_valid()) return;
+
         mp -> connect("peer_authentication_failed", godot::Callable(node, "on_peer_authentication_failed"));
         #if defined(VSDK_Client)
             mp -> connect("peer_authenticating",   godot::Callable(node, "on_authenticating"));
@@ -454,6 +455,7 @@ namespace Vital::Manager {
             log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
             return false;
         }
+        
         sm -> set_auth_callback(godot::Callable(node, "on_auth"));
         sm -> set_auth_timeout(Internal::AUTH_TIMEOUT);
         return true;
@@ -1066,17 +1068,14 @@ namespace Vital::Manager {
         if (rate < 1) rate = 1;
         if (rate > 128) rate = 128;
         auto& sync_config = get_sync_config();
-        sync_config.rate             = rate;
-        sync_interval                = 1.0f / static_cast<float>(rate);
+        sync_config.rate = rate;
+        sync_interval = 1.0f / static_cast<float>(rate);
         sync_config.buffer_delay_max = buffer_delay_max;
-        sync_config.jitter_margin    = jitter_margin;
-        sync_config.snap_threshold   = snap_threshold;
-
+        sync_config.jitter_margin = jitter_margin;
+        sync_config.snap_threshold = snap_threshold;
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         for (auto m : sync_models) m -> interp_step = sync_interval;
-
-        log("sbox", fmt::format("sync config confirmed by server -> {} Hz, delay_max={:.0f}ms, jitter={:.2f}x, snap={:.1f}u",
-            rate, buffer_delay_max * 1000.0f, jitter_margin, snap_threshold));
+        log("sbox", fmt::format("sync config confirmed by server -> {} Hz, delay_max={:.0f}ms, jitter={:.2f}x, snap={:.1f}u", rate, buffer_delay_max * 1000.0f, jitter_margin, snap_threshold));
     }
 
     void Network::apply_server_fps_limit(int limit) {
@@ -1086,32 +1085,43 @@ namespace Vital::Manager {
     }
 
     void Network::connect_to_server(const std::string& ip, int port, int http_port) {
-        Engine::Core::get_singleton() -> execute([ip, port, http_port]() { Internal::connect_to_server(ip, port, http_port); });
+        Engine::Core::get_singleton() -> execute([ip, port, http_port]() { 
+            Internal::connect_to_server(ip, port, http_port); 
+        });
     }
 
     void Network::disconnect_from_server() {
-        Engine::Core::get_singleton() -> execute([]() { Internal::disconnect_from_server(); });
+        Engine::Core::get_singleton() -> execute([]() { 
+            Internal::disconnect_from_server(); 
+        });
     }
 
     void Network::reconnect() {
-        Engine::Core::get_singleton() -> execute([]() { Internal::reconnect(); });
+        Engine::Core::get_singleton() -> execute([]() { 
+            Internal::reconnect(); 
+        });
     }
     #else
     void Network::host(Config::Server& config) {
-        Engine::Core::get_singleton() -> execute([config = &config]() { Internal::host(*config); });
+        Engine::Core::get_singleton() -> execute([config = &config]() { 
+            Internal::host(*config); 
+        });
     }
 
     void Network::close() {
-        Engine::Core::get_singleton() -> execute([]() { Internal::close(); });
+        Engine::Core::get_singleton() -> execute([]() { 
+            Internal::close(); 
+        });
     }
 
     void Network::disconnect_peer(int peer_id, const std::string& reason) {
-        Engine::Core::get_singleton() -> execute([peer_id, reason]() { Internal::disconnect_peer(peer_id, reason); });
+        Engine::Core::get_singleton() -> execute([peer_id, reason]() { 
+            Internal::disconnect_peer(peer_id, reason); 
+        });
     }
 
     void Network::send_full_state_to_peer(int peer_id) {
         if (!peer.is_valid() || !is_connected()) return;
-
         std::vector<Engine::ISyncable*> snapshot;
         {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
@@ -1119,11 +1129,10 @@ namespace Vital::Manager {
         }
         if (snapshot.empty()) return;
 
+        int cursor = 8;
         const uint32_t count = static_cast<uint32_t>(snapshot.size());
         godot::PackedByteArray buf;
         buf.resize(8 + count * Engine::ISyncable::SYNC_PACKET_MAX);
-
-        int cursor = 8;
         for (auto model : snapshot) {
             godot::Vector3 position = model -> get_sync_position();
             godot::Vector3 rotation = model -> get_sync_rotation();
@@ -1134,13 +1143,11 @@ namespace Vital::Manager {
         }
         buf.resize(cursor);
         Engine::ISyncable::write_frame_header(buf, 0, (uint32_t)(cursor - 8));
-
         if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
-
-        log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)",
-            peer_id, count, buf.size()));
+        log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)", peer_id, count, buf.size()));
     }
     #endif
+
 
     // Checkers //
     bool Network::is_connected() const {
@@ -1155,12 +1162,14 @@ namespace Vital::Manager {
     bool Network::is_peer_valid(int peer_id) const {
         return peer_id > 0 && connected_peers.count(peer_id) > 0;
     }
+
     #else
     bool Network::has_pending_reparent(uint32_t child_net_id) {
         std::lock_guard<std::mutex> lock(pending_mutex);
         return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
     }
     #endif
+
 
     // Getters //
     Engine::Network* Network::get_node() const {
@@ -1169,8 +1178,7 @@ namespace Vital::Manager {
 
     int Network::get_fps_limit() const {
         #if defined(VSDK_Client)
-            return fps_limit_server <= 0 ? fps_limit_client
-                : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
+            return fps_limit_server <= 0 ? fps_limit_client : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
         #else
             return fps_limit;
         #endif
@@ -1189,18 +1197,38 @@ namespace Vital::Manager {
     }
 
     #if defined(VSDK_Client)
-    int Network::get_server_port() const { return reconnect_port; }
-    int Network::get_server_http_port() const { return reconnect_http_port; }
-    std::string Network::get_server_name() const { return server_name; }
-    std::string Network::get_server_logo_url() const { return server_logo_url; }
-    int Network::get_server_players() const { return server_players; }
-    int Network::get_server_max_peers() const { return server_max_peers; }
+    int Network::get_server_port() const { 
+        return reconnect_port; 
+    }
+
+    int Network::get_server_http_port() const { 
+        return reconnect_http_port; 
+    }
+    
+    std::string Network::get_server_name() const { 
+        return server_name; 
+    }
+
+    std::string Network::get_server_logo_url() const { 
+        return server_logo_url;
+    }
+
+    int Network::get_server_players() const { 
+        return server_players;
+    }
+
+    int Network::get_server_max_peers() const { 
+        return server_max_peers; 
+    }
+
     #else
     const Config::Server& Network::get_server_config() const {
         return *server_config;
     }
 
-    const std::unordered_set<int>& Network::get_connected_peers() const { return connected_peers; }
+    const std::unordered_set<int>& Network::get_connected_peers() const { 
+        return connected_peers; 
+    }
     #endif
 
     int Network::get_peer_id() const {
@@ -1234,13 +1262,20 @@ namespace Vital::Manager {
         return it != peer_serials.end() ? it -> second : std::string();
     }
 
-    int Network::get_peer_count() const { return static_cast<int>(connected_peers.size()); }
-    int Network::get_admitted_count() const { return admitted_count.load(); }
+    int Network::get_peer_count() const { 
+        return static_cast<int>(connected_peers.size()); 
+    }
+
+    int Network::get_admitted_count() const { 
+        return admitted_count.load(); 
+    }
     #endif
 
     // Setters //
     void Network::set_fps_limit(int limit) {
-        Engine::Core::get_singleton() -> execute([limit]() { Internal::set_fps_limit(limit); });
+        Engine::Core::get_singleton() -> execute([limit]() { 
+            Internal::set_fps_limit(limit); 
+        });
     }
 
     #if defined(VSDK_Client)
@@ -1252,14 +1287,23 @@ namespace Vital::Manager {
 
     // Misc //
     void Network::send(const Tool::Stack& stack, int peer_id) {
-        Engine::Core::get_singleton() -> execute([stack, peer_id]() { Internal::send(stack, peer_id); });
+        Engine::Core::get_singleton() -> execute([stack, peer_id]() { 
+            Internal::send(stack, peer_id); 
+        });
     }
 
-    void Network::send_to_server(const Tool::Stack& stack) { send(stack, 1); }
-    void Network::broadcast(const Tool::Stack& stack)      { send(stack, 0); }
+    void Network::send_to_server(const Tool::Stack& stack) { 
+        send(stack, 1); 
+    }
+
+    void Network::broadcast(const Tool::Stack& stack) { 
+        send(stack, 0);
+    }
 
     void Network::broadcast_sync(const godot::PackedByteArray& data) {
-        Engine::Core::get_singleton() -> execute([data]() { Internal::broadcast_sync(data); });
+        Engine::Core::get_singleton() -> execute([data]() { 
+            Internal::broadcast_sync(data);
+        });
     }
 
     void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
@@ -1270,18 +1314,15 @@ namespace Vital::Manager {
 
         int my_id = get_peer_id();
         std::lock_guard<std::mutex> lock(sync_models_mutex);
-
         int offset = 8;
         int end    = 8 + (int)payload_bytes;
         while (offset < end) {
             uint32_t net_id = 0;
             uint16_t stamp = 0;
             godot::Vector3 position, rotation, velocity, scale;
-
             const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, position, rotation, velocity, scale);
             if (consumed < 0) break;
             offset += consumed;
-
             auto it_model = sync_id_map.find(net_id);
             Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model -> second : nullptr;
             const bool own = model && model -> get_sync_authority() == my_id;
@@ -1300,12 +1341,10 @@ namespace Vital::Manager {
             if (connected_peers.find(sender) == connected_peers.end()) return;
             if ((int)Engine::ISyncable::read_u32(data, 0) != sender) { report_violation(sender, "sync", "spoofed"); return; }
             if (Engine::ISyncable::read_u32(data, 4) != Engine::ISyncable::Internal::SYNC_FRAME_MAGIC) return;
-
             uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 8);
             if ((uint64_t)data.size() < 12ull + payload_bytes) return;
 
             const godot::PackedByteArray frame = data.slice(0, 12 + (int)payload_bytes);
-
             std::lock_guard<std::mutex> lock(sync_models_mutex);
             int offset = 12;
             int end    = 12 + (int)payload_bytes;
@@ -1315,13 +1354,10 @@ namespace Vital::Manager {
                 godot::Vector3 position, rotation, velocity, scale;
                 const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, position, rotation, velocity, scale);
                 if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
-
                 auto it = sync_id_map.find(net_id);
                 Engine::ISyncable* model = (it != sync_id_map.end()) ? it -> second : nullptr;
-
                 const bool authorized = model && model -> get_sync_authority() == sender;
                 if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
-
                 if (authorized) {
                     model -> sync_rx_stamp = stamp;
                     model -> apply_sync(position, rotation, velocity, scale);
@@ -1355,6 +1391,7 @@ namespace Vital::Manager {
         pending_force_transform_syncs.erase(it);
         return true;
     }
+
     #else
     void Network::assert_peer(int peer_id) const {
         if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
@@ -1406,6 +1443,7 @@ namespace Vital::Manager {
                 sm -> disconnect_peer(id);
                 return;
             }
+
             const int rate_max = get_server_config().get_auth_rate_max();
             const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
             auto ep = Internal::enet_peer_for(peer, id);
@@ -1440,11 +1478,9 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
             if (sender <= 0 || !connected_peers.count(sender)) return;
         #endif
-
         godot::Dictionary obj = (data.has("object") && data["object"].get_type() == godot::Variant::DICTIONARY) ? (godot::Dictionary)data["object"] : godot::Dictionary();
         obj["sender"] = (int64_t)sender;
         data["object"] = obj;
-
         Tool::Stack stack = Tool::Stack::from_dict(data);
 
         #if !defined(VSDK_Client)
@@ -1457,7 +1493,6 @@ namespace Vital::Manager {
         #else
             if (stack.is_packet(Network::Name)) return;
         #endif
-
         #if defined(VSDK_Client)
             if (stack.has("__event")) {
                 Engine::Core::get_singleton() -> enqueue([stack]() {
@@ -1539,7 +1574,6 @@ namespace Vital::Manager {
         if (node) node -> rpc_id(id, "on_sync_fps_limit", fps_limit);
 
         flush_pending_syncables();
-
         {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
 
@@ -1602,7 +1636,6 @@ namespace Vital::Manager {
 
                         godot::String shape_type;
                         godot::Array params;
-
                         if (auto s = godot::Object::cast_to<godot::BoxShape3D>(shape.ptr())) {
                             shape_type = "box";
                             auto sz = s -> get_size();
@@ -1630,8 +1663,7 @@ namespace Vital::Manager {
                             shape_type = "separation_ray";
                             params.push_back(s -> get_length());
                         }
-                        else if (godot::Object::cast_to<godot::ConvexPolygonShape3D>(shape.ptr()) ||
-                                 godot::Object::cast_to<godot::ConcavePolygonShape3D>(shape.ptr())) {
+                        else if (godot::Object::cast_to<godot::ConvexPolygonShape3D>(shape.ptr()) || godot::Object::cast_to<godot::ConcavePolygonShape3D>(shape.ptr())) {
                             if (mesh_ref_params.size() > 0) continue;
                             bool has_mesh_children = false;
                             for (int ci = 0; ci < col -> get_child_count(); ci++) {
@@ -1651,22 +1683,20 @@ namespace Vital::Manager {
                             continue;
                         }
                         else continue;
-
                         node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), shape_type, params);
                     }
 
                     if (mesh_ref_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_ref"), mesh_ref_params);
                     else if (mesh_children_params.size() > 0) node -> rpc_id(id, "on_sync_shape", (int)e -> get_net_id(), godot::String("mesh_children"), mesh_children_params);
-
                     for (int wi = 0; wi < parent_node -> get_child_count(); wi++) {
                         auto wheel = godot::Object::cast_to<Engine::Vehicle_Wheel>(parent_node -> get_child(wi));
                         if (!wheel) continue;
 
-                        node -> rpc_id(id, "on_spawn_wheel", (int)e -> get_net_id(), wheel -> get_wheel_id(), wheel -> get_position(), wheel -> get_rotation());
-
                         auto send_cfg = [&](const char* key, godot::Variant val) {
                             node -> rpc_id(id, "on_sync_wheel_config", (int)e -> get_net_id(), wheel -> get_wheel_id(), Tool::to_godot_string(key), val);
                         };
+                        
+                        node -> rpc_id(id, "on_spawn_wheel", (int)e -> get_net_id(), wheel -> get_wheel_id(), wheel -> get_position(), wheel -> get_rotation());
                         send_cfg("radius",                 wheel -> get_radius());
                         send_cfg("suspension_rest_length", wheel -> get_suspension_rest_length());
                         send_cfg("suspension_travel",      wheel -> get_suspension_travel());
@@ -1738,16 +1768,14 @@ namespace Vital::Manager {
                     for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "on_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
                     for (const auto& [name, transform] : model -> get_component_transforms()) node -> rpc_id(id, "on_sync_component_transform", (int)e -> get_net_id(), Tool::to_godot_string(name), transform);
                     for (const auto& [component, shapes] : model -> get_blendshape_values())
-                        for (const auto& [name, value] : shapes) node -> rpc_id(id, "on_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
+                    for (const auto& [name, value] : shapes) node -> rpc_id(id, "on_sync_blendshape", (int)e -> get_net_id(), Tool::to_godot_string(component), Tool::to_godot_string(name), value);
                 }
             }
         }
 
         send_full_state_to_peer(id);
-
         wake_all_syncables();
         if (node) node -> rpc("on_wake_sync");
-
         connected_peers.insert(id);
         admitted_count = static_cast<int>(connected_peers.size());
         log("sbox", fmt::format("peer admitted <- peer {}", id));
