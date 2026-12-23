@@ -234,9 +234,6 @@ namespace Vital::Manager {
 
             // Getters //
             Engine::Network* get_node() const;
-            int get_peer_id() const;
-            double get_peer_rtt(int peer_id) const;
-            double get_peer_packet_loss(int peer_id) const;
             int get_fps_limit() const;
             Engine::ISyncable::Config& get_sync_config();
             std::string get_server_ip() const;
@@ -248,11 +245,17 @@ namespace Vital::Manager {
             int get_server_players() const;
             int get_server_max_peers() const;
             #else
+            const Config::Server& get_server_config() const;
             const std::unordered_set<int>& get_connected_peers() const;
+            #endif
+            
+            int get_peer_id() const;
+            double get_peer_rtt(int peer_id) const;
+            double get_peer_packet_loss(int peer_id) const;
+            #if !defined(VSDK_Client)
+            std::string get_peer_serial(int peer_id) const;
             int get_peer_count() const;
             int get_admitted_count() const;
-            std::string get_peer_serial(int peer_id) const;
-            const Config::Server& get_server_config() const;
             #endif
 
 
