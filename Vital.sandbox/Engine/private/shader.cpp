@@ -124,8 +124,6 @@ namespace Vital::Engine {
             godot::Variant value = source -> get_shader_parameter(name);
             if (value.get_type() != godot::Variant::NIL) target -> set_shader_parameter(name, value);
         }
-        if (!sentinel_found) return false;
-        return true;
     }
 
     std::vector<std::string> Shader::Internal::scan_outputs(const std::string& raw) {
