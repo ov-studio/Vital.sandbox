@@ -39,7 +39,7 @@ namespace Vital::Engine {
     class Physics_Body : public Base, public Engine::ISyncable {
         friend class Manager::Network;
         
-        protected:
+        private:
             struct Pending_Shape {
                 std::string type;
                 godot::Array params;
@@ -47,10 +47,20 @@ namespace Vital::Engine {
 
 
             // Members //
-            int pending_authority = 1;
             #if !defined(VSDK_Client)
             std::optional<Pending_Shape> pending_shape_broadcast;
             #endif
+
+
+            // Helpers //
+            void _notify_predelete_sync() {
+                Tool::Event::emit("entity:unspawn", Tool::Stack({static_cast<Engine::ISyncable*>(this), (int32_t)get_physics_type()}));
+                Manager::Network::get_singleton() -> unregister_syncable(this);
+                sync_registered = false;
+            }
+        protected:
+            // Members //
+            int pending_authority = 1;
 
 
             // Instantiators //
@@ -66,12 +76,6 @@ namespace Vital::Engine {
                 sync_sleeping = false;
                 sync_accum = 0.0f;
                 reset_sync_state();
-            }
-
-            void _notify_predelete_sync() {
-                Tool::Event::emit("entity:unspawn", Tool::Stack({static_cast<Engine::ISyncable*>(this), (int32_t)get_physics_type()}));
-                Manager::Network::get_singleton() -> unregister_syncable(this);
-                sync_registered = false;
             }
 
 
