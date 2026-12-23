@@ -346,7 +346,7 @@ namespace Vital::Sandbox::API {
                 const auto mode = include_children ? base_class::Mesh_Ref_Mode::Children : base_class::Mesh_Ref_Mode::Single;
                 const auto params = base_class::Internal::pack_mesh_ref(model_node -> get_model_name(), mode, entries);
                 self -> broadcast("mesh_ref", params);
-                body -> mesh_ref = params;
+                body -> set_mesh_ref(params);
                 #endif
                 vm -> push_value(true);
                 return 1;
