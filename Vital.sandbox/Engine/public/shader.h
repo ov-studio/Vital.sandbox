@@ -77,6 +77,7 @@ namespace Vital::Engine {
                 static std::string resolve_includes(const std::string& base, const std::string& path, const std::string& raw);
                 static std::string build_source(const std::string& raw, Mode mode, const std::string& active_output = "");
                 static bool validate_compiled(godot::Ref<godot::Shader>& shader);
+                static void copy_params(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source, godot::Ref<godot::ShaderMaterial> target);
                 static std::vector<std::string> scan_outputs(const std::string& raw);
                 static std::string rewrite_outputs(const std::string& src, Mode mode, const std::string& active_output);
                 static std::string apply_output_render_modes(const std::string& src);
@@ -85,6 +86,7 @@ namespace Vital::Engine {
                 static std::string trim_copy(const std::string& value);
                 static std::string to_lower(std::string value);
                 static int texture_slot_for_uniform(const std::string& raw);
+                static godot::Variant color_to_variant(const godot::Color& color, int type);
                 static godot::MeshInstance3D* get_postprocess_quad(const Shader* instance);
                 static void postprocess_init(Shader* instance);
                 static void postprocess_free(Shader* instance);
@@ -100,7 +102,6 @@ namespace Vital::Engine {
                 size_t used = 0;
                 uint64_t last_frame = UINT64_MAX;
                 godot::Ref<godot::ShaderMaterial> next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source);
-                void clear() { clones.clear(); used = 0; last_frame = UINT64_MAX; }
             };
 
             struct Output {
@@ -140,7 +141,6 @@ namespace Vital::Engine {
             // Getters //
             Mode get_mode() const;
             std::string get_code() const;
-            godot::Ref<godot::ShaderMaterial> get_material() const;
             size_t get_output_count() const;
             std::vector<std::string> get_output_names() const;
             Rendertarget* get_output_target(size_t index) const;
@@ -150,7 +150,6 @@ namespace Vital::Engine {
             bool set_param(const std::string& name, const godot::Variant& value);
             bool set_param_rid(const std::string& name, godot::RID texture);
             bool set_param_texture(const std::string& name, godot::Ref<godot::Texture2D> texture);
-            bool set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture);
             bool set_output(const std::string& name, Rendertarget* rendertarget);
 
 
