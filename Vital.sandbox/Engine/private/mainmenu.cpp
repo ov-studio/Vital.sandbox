@@ -4,7 +4,7 @@
      Author: ov-studio
      Developer(s): Aviril, Tron, Mario, Аниса, A-Variakojiene
      DOC: 14/09/2022
-     Desc: MainMenu Utilities
+     Desc: Main_Menu Utilities
 ----------------------------------------------------------------*/
 
 
@@ -29,9 +29,9 @@
 #include <Vital.sandbox/Tool/version.h>
 
 
-//////////////////////////////
-// Vital: Engine: MainMenu //
-//////////////////////////////
+///////////////////////////////
+// Vital: Engine: Main_Menu //
+///////////////////////////////
 
 namespace Vital::Engine {
     namespace {
@@ -191,11 +191,11 @@ namespace Vital::Engine {
             }
 
             if (settings.HasMember("draw_distance") && settings["draw_distance"].IsNumber()) {
-                MainMenu::set_draw_distance(static_cast<float>(settings["draw_distance"].GetDouble()));
+                Main_Menu::set_draw_distance(static_cast<float>(settings["draw_distance"].GetDouble()));
             }
 
             if (settings.HasMember("particle_distance") && settings["particle_distance"].IsNumber()) {
-                MainMenu::set_particle_distance(static_cast<float>(settings["particle_distance"].GetDouble()));
+                Main_Menu::set_particle_distance(static_cast<float>(settings["particle_distance"].GetDouble()));
             }
 
             if (settings.HasMember("volume") && settings["volume"].IsNumber()) {
@@ -209,13 +209,13 @@ namespace Vital::Engine {
             }
 
             if (settings.HasMember("nickname") && settings["nickname"].IsString()) {
-                MainMenu::set_nickname(settings["nickname"].GetString());
+                Main_Menu::set_nickname(settings["nickname"].GetString());
             }
             if (settings.HasMember("mouse_horizontal_senstivity") && settings["mouse_horizontal_senstivity"].IsNumber()) {
-                MainMenu::set_mouse_horizontal_senstivity(static_cast<float>(settings["mouse_horizontal_senstivity"].GetDouble()));
+                Main_Menu::set_mouse_horizontal_senstivity(static_cast<float>(settings["mouse_horizontal_senstivity"].GetDouble()));
             }
             if (settings.HasMember("mouse_vertical_senstivity") && settings["mouse_vertical_senstivity"].IsNumber()) {
-                MainMenu::set_mouse_vertical_senstivity(static_cast<float>(settings["mouse_vertical_senstivity"].GetDouble()));
+                Main_Menu::set_mouse_vertical_senstivity(static_cast<float>(settings["mouse_vertical_senstivity"].GetDouble()));
             }
         }
 
@@ -224,7 +224,7 @@ namespace Vital::Engine {
         constexpr int64_t update_retry_ms = 60 * 1000;         // shorter delay after a failed (offline) check
 
         // One outdated component. state: idle | downloading | ready | installing | error
-        struct UpdateEntry {
+        struct Update_Entry {
             std::string name, current, latest, url;
             std::string state = "idle";
             std::string message;
@@ -235,7 +235,7 @@ namespace Vital::Engine {
 
         std::mutex update_mutex;
         std::string update_json;                               // last result, re-sent when the UI reloads
-        std::vector<UpdateEntry> update_entries;               // guarded by update_mutex
+        std::vector<Update_Entry> update_entries;               // guarded by update_mutex
         std::atomic<bool> update_running { false };
         std::atomic<int64_t> update_next { 0 };                // earliest time (steady clock, ms) of the next check
         bool staged_loaded = false;
@@ -254,12 +254,12 @@ namespace Vital::Engine {
             staged_file = pending.file;
         }
 
-        UpdateEntry* find_entry(const std::string& name) {
+        Update_Entry* find_entry(const std::string& name) {
             for (auto& e : update_entries) if (e.name == name) return &e;
             return nullptr;
         }
 
-        std::string update_to_json(const std::vector<UpdateEntry>& updates) {
+        std::string update_to_json(const std::vector<Update_Entry>& updates) {
             rapidjson::Document envelope;
             envelope.SetObject();
             auto& a = envelope.GetAllocator();
@@ -304,7 +304,7 @@ namespace Vital::Engine {
 
 
     // Instantiators //
-    MainMenu::MainMenu() {
+    Main_Menu::Main_Menu() {
         Engine::Webview::Options options;
         options.z_index = Engine::Webview::system_z_floor + 1;
         webview = Engine::Webview::create(options);
@@ -363,7 +363,7 @@ namespace Vital::Engine {
         });
     }
 
-    MainMenu::~MainMenu() {
+    Main_Menu::~Main_Menu() {
         if (webview) {
             webview -> destroy();
             webview = nullptr;
@@ -372,7 +372,7 @@ namespace Vital::Engine {
 
 
     // Managers //
-    void MainMenu::ready() {
+    void Main_Menu::ready() {
         webview_ready.store(true);
         if (webview) webview -> emit(settings_to_json(load_settings()));
         {
@@ -402,7 +402,7 @@ namespace Vital::Engine {
         check_updates();
     }
 
-    void MainMenu::show() {
+    void Main_Menu::show() {
         if (is_visible()) return;
         webview -> set_visible(true);
         webview -> set_focussed(true);
@@ -410,7 +410,7 @@ namespace Vital::Engine {
         check_updates();
     }
 
-    void MainMenu::hide() {
+    void Main_Menu::hide() {
         if (!is_visible()) return;
         webview -> set_visible(false);
         Sandbox::API::Input::pop_sandbox_ui_visible();
@@ -418,7 +418,7 @@ namespace Vital::Engine {
 
     // Esc in-game: shows the menu (it fades in on its own), or asks the UI to fade out and hide itself.
     // Only meaningful while connected: otherwise there is no game behind the menu to reveal.
-    void MainMenu::toggle() {
+    void Main_Menu::toggle() {
         if (!is_ready() || !Manager::Network::get_singleton() -> is_connected()) return;
         const bool state = !is_visible();
         if (Engine::Splash::has_singleton() && Engine::Splash::get_singleton() -> is_visible() && state) return;
@@ -427,7 +427,7 @@ namespace Vital::Engine {
     }
 
         // Throttled: runs at most once per cooldown, never concurrently, and never blocks the main thread.
-    void MainMenu::check_updates() {
+    void Main_Menu::check_updates() {
         if (Manager::Update::is_dev_build()) return; // dev builds: no update info (sandbox or kit)
         const int64_t now = now_ms();
         if (now < update_next.load()) return;
@@ -435,7 +435,7 @@ namespace Vital::Engine {
         update_next.store(now + update_cooldown_ms);
         Tool::Thread::create([this](Tool::Thread*) {
             load_staged();
-            std::vector<UpdateEntry> found;
+            std::vector<Update_Entry> found;
             bool reached = false;
 
             // Vital.sandbox: running version (to_string, e.g. v1.2.3) vs latest release tag.
@@ -444,7 +444,7 @@ namespace Vital::Engine {
             const auto& release = status.release;
             if (!release.tag.empty() || !status.kit_tag.empty()) reached = true;
             if (status.sandbox_old) {
-                UpdateEntry e;
+                Update_Entry e;
                 e.name = "Vital.sandbox";
                 e.current = status.current;
                 e.latest = release.tag;
@@ -463,7 +463,7 @@ namespace Vital::Engine {
 
             // Kit::ensure() already re-downloads and verifies it on every launch, so a restart is all it needs.
             if (status.kit_old) {
-                UpdateEntry e;
+                Update_Entry e;
                 e.name = "Vital.kit";
                 e.current = status.kit_local;
                 e.latest = status.kit_tag;
@@ -494,7 +494,7 @@ namespace Vital::Engine {
     }
 
     // Serializes the current update list, remembers it for UI reloads and pushes it to the menu.
-    void MainMenu::push_updates() {
+    void Main_Menu::push_updates() {
         std::string json;
         {
             std::lock_guard<std::mutex> lock(update_mutex);
@@ -505,8 +505,8 @@ namespace Vital::Engine {
     }
 
     // Downloads the release zip into <install>/updates with live progress. Nothing is installed yet.
-    void MainMenu::download_update(const std::string& name) {
-        UpdateEntry job;
+    void Main_Menu::download_update(const std::string& name) {
+        Update_Entry job;
         bool start = false;
         {
             std::lock_guard<std::mutex> lock(update_mutex);
@@ -576,7 +576,7 @@ namespace Vital::Engine {
     }
 
     // Extracts the downloaded zip (same hardened extractor Vital.kit uses), then restarts into the updater script.
-    void MainMenu::apply_update() {
+    void Main_Menu::apply_update() {
         std::string tag, file;
         {
             std::lock_guard<std::mutex> lock(update_mutex);
@@ -617,7 +617,7 @@ namespace Vital::Engine {
 
     // Lists servers running on this machine: every registry entry is verified against its own /info,
     // so any port works and servers that crashed (stale entries) never show up. Runs off the main thread.
-    void MainMenu::scan_local_servers() {
+    void Main_Menu::scan_local_servers() {
         if (!webview || scan_running.exchange(true)) return;
         Tool::Thread::create([this](Tool::Thread*) {
             rapidjson::Document out;
@@ -644,7 +644,7 @@ namespace Vital::Engine {
         });
     }
 
-    void MainMenu::fetch_masterlist() {
+    void Main_Menu::fetch_masterlist() {
         if (!webview || masterlist_running.exchange(true)) return;
         Tool::Thread::create([this](Tool::Thread*) {
             rapidjson::Document body;
@@ -668,7 +668,7 @@ namespace Vital::Engine {
     }
 
     // Pushes { action: "connection", state, ip, port }: state is "idle" | "connecting" | "connected".
-    void MainMenu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
+    void Main_Menu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
         if (!webview || !webview_ready.load()) return;
         const char* state = Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() ? "connecting" : "idle");
         rapidjson::Document doc;
@@ -686,58 +686,58 @@ namespace Vital::Engine {
 
 
     // Checkers //
-    bool MainMenu::is_ready() {
+    bool Main_Menu::is_ready() {
         return webview_ready.load();
     }
 
-    bool MainMenu::is_visible() {
+    bool Main_Menu::is_visible() {
         return webview -> is_visible();
     }
 
 
     // Getters //
-    float MainMenu::get_draw_distance() {
+    float Main_Menu::get_draw_distance() {
         return settings.draw_distance.load();
     }
 
-    float MainMenu::get_particle_distance() {
+    float Main_Menu::get_particle_distance() {
         return settings.particle_distance.load();
     }
 
-    float MainMenu::get_mouse_horizontal_senstivity() {
+    float Main_Menu::get_mouse_horizontal_senstivity() {
         return settings.mouse_horizontal_senstivity.load();
     }
 
-    float MainMenu::get_mouse_vertical_senstivity() {
+    float Main_Menu::get_mouse_vertical_senstivity() {
         return settings.mouse_vertical_senstivity.load();
     }
 
-    std::string MainMenu::get_nickname() {
+    std::string Main_Menu::get_nickname() {
         std::lock_guard lock(mutex);
         return (settings.nickname && !settings.nickname -> empty()) ? *settings.nickname : Tool::get_username();
     }
 
 
     // Setters //
-    void MainMenu::set_draw_distance(float mult) {
+    void Main_Menu::set_draw_distance(float mult) {
         mult = std::clamp(mult, Settings::distance_min, Settings::distance_max);
         settings.draw_distance.store(mult);
         if (auto cam = Engine::Camera::get_active()) cam -> apply_draw_distance();
     }
 
-    void MainMenu::set_particle_distance(float mult) {
+    void Main_Menu::set_particle_distance(float mult) {
         settings.particle_distance.store(std::clamp(mult, Settings::distance_min, Settings::distance_max));
     }
 
-    void MainMenu::set_mouse_horizontal_senstivity(float mult) {
+    void Main_Menu::set_mouse_horizontal_senstivity(float mult) {
         settings.mouse_horizontal_senstivity.store(std::clamp(mult, Settings::sensitivity_min, Settings::sensitivity_max));
     }
 
-    void MainMenu::set_mouse_vertical_senstivity(float mult) {
+    void Main_Menu::set_mouse_vertical_senstivity(float mult) {
         settings.mouse_vertical_senstivity.store(std::clamp(mult, Settings::sensitivity_min, Settings::sensitivity_max));
     }
 
-    void MainMenu::set_nickname(const std::string& value) {
+    void Main_Menu::set_nickname(const std::string& value) {
         const auto first = value.find_first_not_of(" \t\r\n");
         const auto trimmed = first == std::string::npos ? std::string() : value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
         std::string previous_nick, current_nick;
@@ -750,12 +750,12 @@ namespace Vital::Engine {
             if (!loaded) return;
         }
         if (previous_nick == current_nick) return;
-        Manager::Sandbox::get_singleton() -> signal("peer:nickname_change", Tool::StackValue(previous_nick), Tool::StackValue(current_nick));
+        Manager::Sandbox::get_singleton() -> signal("peer:nickname_change", Tool::Stack_Value(previous_nick), Tool::Stack_Value(current_nick));
     }
 
 
     // Events //
-    void MainMenu::on_message(godot::String message) {
+    void Main_Menu::on_message(godot::String message) {
         rapidjson::Document document;
         auto action = webview -> parse_action(message, document);
         if (action.empty()) return;

@@ -4,7 +4,7 @@
      Author: ov-studio
      Developer(s): Aviril, Tron, Mario, Аниса, A-Variakojiene
      DOC: 14/09/2022
-     Desc: MainMenu Utilities
+     Desc: Main_Menu Utilities
 ----------------------------------------------------------------*/
 
 
@@ -18,16 +18,16 @@
 #include <Vital.sandbox/Engine/public/webview.h>
 
 
-//////////////////////////////
-// Vital: Engine: MainMenu //
-//////////////////////////////
+///////////////////////////////
+// Vital: Engine: Main_Menu //
+///////////////////////////////
 
 namespace Vital::Engine {
-    class MainMenu : public godot::Control, public Tool::Base<MainMenu> {
-        friend class Tool::Base<MainMenu>;
+    class Main_Menu : public godot::Control, public Tool::Base<Main_Menu> {
+        friend class Tool::Base<Main_Menu>;
         
         public:
-            static constexpr const char* Name = "MainMenu.engine";
+            static constexpr const char* Name = "Main_Menu.engine";
             
             struct Settings {
                 Settings() {}
@@ -53,8 +53,8 @@ namespace Vital::Engine {
 
 
             // Instantiators //
-            MainMenu();
-            ~MainMenu();
+            Main_Menu();
+            ~Main_Menu();
         public:
             // Managers //
             void ready();
