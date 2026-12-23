@@ -108,6 +108,12 @@ namespace Vital::Manager {
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
 
             #if defined(VSDK_Client)
+            struct Pending_Blendshape { 
+                godot::String component; 
+                godot::String blend_shape; 
+                float value; 
+            };
+
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
@@ -117,7 +123,6 @@ namespace Vital::Manager {
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_visible_syncs;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_render_syncs;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, godot::Transform3D>>> pending_component_transform_syncs;
-            struct Pending_Blendshape { godot::String component; godot::String blend_shape; float value; };
             std::unordered_map<uint32_t, std::vector<Pending_Blendshape>> pending_blendshape_syncs;
             std::array<std::unordered_map<uint32_t, int>, 2> pending_world_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
@@ -125,7 +130,6 @@ namespace Vital::Manager {
 
             int fps_limit_server = 0;
             int fps_limit_client = 0;
-
             std::string reconnect_ip;
             int reconnect_port = 0;
             int reconnect_http_port = -1;
@@ -138,21 +142,21 @@ namespace Vital::Manager {
             #else
             int fps_limit = 0;
 
-            std::unordered_set<int> connected_peers;
-            std::atomic<int> admitted_count{0};
-            std::unordered_map<int, std::string> peer_serials;
-
             struct AuthRate {
                 std::chrono::steady_clock::time_point start;
                 int count = 0;
             };
-            std::unordered_map<std::string, AuthRate> auth_rate;
 
             struct ViolationRate {
                 std::chrono::steady_clock::time_point last_emit;
                 int pending = 0;
                 bool emitted = false;
             };
+
+            std::unordered_set<int> connected_peers;
+            std::atomic<int> admitted_count{0};
+            std::unordered_map<int, std::string> peer_serials;
+            std::unordered_map<std::string, AuthRate> auth_rate;
             std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
             std::mutex violation_mutex;
 
