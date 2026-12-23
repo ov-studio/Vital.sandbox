@@ -428,24 +428,14 @@ namespace Vital::Engine {
 
             const std::string n = to_lower(std_name);
             godot::Variant v;
-            if (n == "albedo") {
-                godot::Color c = base -> get_albedo();
-                if (type == godot::Variant::COLOR) v = c;
-                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
-                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
-            }
+            if      (n == "albedo")                     v = color_to_variant(base -> get_albedo(), type);
             else if (n == "roughness")                  v = base -> get_roughness();
             else if (n == "metallic")                   v = base -> get_metallic();
             else if (n == "specular")                   v = base -> get_specular();
             else if (n == "normal_scale")               v = base -> get_normal_scale();
             else if (n == "alpha_scissor_threshold")    v = base -> get_alpha_scissor_threshold();
             else if (n == "emission_energy")            v = base -> get_emission_energy_multiplier();
-            else if (n == "emission") {
-                godot::Color c = base -> get_emission();
-                if (type == godot::Variant::COLOR) v = c;
-                else if (type == godot::Variant::VECTOR4) v = godot::Vector4(c.r, c.g, c.b, c.a);
-                else if (type == godot::Variant::VECTOR3) v = godot::Vector3(c.r, c.g, c.b);
-            }
+            else if (n == "emission")                   v = color_to_variant(base -> get_emission(), type);
             else if (n == "roughness_texture_channel" || n == "metallic_texture_channel" || n == "ao_texture_channel") {
                 int ch = (n == "roughness_texture_channel") ? (int)base -> get_roughness_texture_channel()
                        : (n == "metallic_texture_channel")  ? (int)base -> get_metallic_texture_channel()
