@@ -585,9 +585,8 @@ namespace Vital::Manager {
         const float step = static_cast<float>(delta);
         #if !defined(VSDK_Client)
             {
-                struct Update { Engine::ISyncable* model; godot::Vector3 position, rotation, velocity, scale; uint16_t stamp; };
                 const uint16_t now_stamp = Engine::ISyncable::clock_stamp();
-                std::vector<Update> updates;
+                std::vector<SyncUpdate> updates;
                 for (auto model : snapshot) {
                     if (!model -> is_sync_active()) continue;
                     const bool refresh = Internal::sync_refresh_due(model -> sync_refresh, step);
@@ -632,8 +631,7 @@ namespace Vital::Manager {
                 std::unordered_map<int, int> peer_index;
                 for (int i = 0; i < (int)peers.size(); i++) peer_index[peers[i]] = i;
 
-                struct Observer { int peer; godot::Vector3 position; int dimension, interior; };
-                std::unordered_map<uint64_t, std::vector<Observer>> grid;
+                std::unordered_map<uint64_t, std::vector<SyncObserver>> grid;
                 std::vector<bool> located(peers.size(), false);
                 auto cell_of = [&](float value) { return static_cast<int>(std::floor(value / cell)); };
                 auto cell_key = [](int dimension, int interior, int x, int z) {
@@ -661,7 +659,7 @@ namespace Vital::Manager {
                 godot::PackedByteArray entry;
                 entry.resize(Engine::ISyncable::SYNC_PACKET_MAX);
                 for (size_t u = 0; u < updates.size(); u++) {
-                    const Update& update = updates[u];
+                    const SyncUpdate& update = updates[u];
                     const int entry_size = Engine::ISyncable::encode_entry(entry, 0, update.model -> get_net_id(), update.stamp, update.position, update.rotation, update.velocity, update.scale);
                     if (entry_size == 0) continue;
                     const uint8_t* bytes = entry.ptr();
@@ -692,7 +690,7 @@ namespace Vital::Manager {
                         for (int z = cz - 1; z <= cz + 1; z++) {
                             auto found = grid.find(cell_key(dimension, interior, x, z));
                             if (found == grid.end()) continue;
-                            for (const Observer& observer : found -> second) {
+                            for (const SyncObserver& observer : found -> second) {
                                 if (observer.dimension == dimension && observer.interior == interior && observer.position.distance_squared_to(position) <= radius * radius) append(observer.peer);
                             }
                         }
