@@ -35,10 +35,6 @@
 
 namespace Vital::Manager {
     // Helpers //
-    godot::SceneTree* Network::Internal::get_scene_tree() {
-        return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
-    }
-
     godot::SceneMultiplayer* Network::Internal::get_scene_multiplayer() {
         auto tree = Internal::get_scene_tree();
         if (!tree) return nullptr;
