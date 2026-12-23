@@ -130,9 +130,9 @@ namespace Vital::Manager {
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_visible_syncs;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_render_syncs;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, godot::Transform3D>>> pending_component_transform_syncs;
+            std::unordered_map<uint32_t, std::vector<Pending_Blendshape>> pending_blendshape_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, bool, std::vector<std::string>>>> pending_anim_layer_filter_syncs;
-            std::unordered_map<uint32_t, std::vector<Pending_Blendshape>> pending_blendshape_syncs;
 
             int fps_limit_server = 0;
             int fps_limit_client = 0;
