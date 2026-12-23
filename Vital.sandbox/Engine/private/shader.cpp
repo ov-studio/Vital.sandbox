@@ -287,13 +287,12 @@ namespace Vital::Engine {
 
     int Shader::Internal::texture_slot_for_uniform(const std::string& raw) {
         const std::string n = to_lower(raw);
-        auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
-        if (has("albedo") || has("diffuse") || has("basecolor") || has("base_color")) return godot::BaseMaterial3D::TEXTURE_ALBEDO;
-        if (has("normal"))    return godot::BaseMaterial3D::TEXTURE_NORMAL;
-        if (has("rough"))     return godot::BaseMaterial3D::TEXTURE_ROUGHNESS;
-        if (has("metal"))     return godot::BaseMaterial3D::TEXTURE_METALLIC;
-        if (has("emission"))  return godot::BaseMaterial3D::TEXTURE_EMISSION;
-        if (has("occlusion") || n == "ao_texture" || has("ambient")) return godot::BaseMaterial3D::TEXTURE_AMBIENT_OCCLUSION;
+        if (n == "albedo_texture")    return godot::BaseMaterial3D::TEXTURE_ALBEDO;
+        if (n == "normal_texture")    return godot::BaseMaterial3D::TEXTURE_NORMAL;
+        if (n == "roughness_texture") return godot::BaseMaterial3D::TEXTURE_ROUGHNESS;
+        if (n == "metallic_texture")  return godot::BaseMaterial3D::TEXTURE_METALLIC;
+        if (n == "emission_texture")  return godot::BaseMaterial3D::TEXTURE_EMISSION;
+        if (n == "ao_texture")        return godot::BaseMaterial3D::TEXTURE_AMBIENT_OCCLUSION;
         return -1;
     }
 
@@ -488,6 +487,7 @@ namespace Vital::Engine {
             clone -> set_shader(shader);
             clones.push_back(clone);
         }
+
         auto& clone = clones[used++];
         auto list = shader -> get_shader_uniform_list();
         for (int i = 0; i < list.size(); i++) {
@@ -500,8 +500,9 @@ namespace Vital::Engine {
         }
         return clone;
     }
+}
 
-
+namespace Vital::Engine {
     // Managers //
     Shader* Shader::create(const std::string& base, const std::string& path, Mode mode) {
         return create_from_raw(Internal::resolve_includes(base, path, Tool::File::read_text(base, path)), mode);
