@@ -36,7 +36,7 @@
 namespace Vital::Manager {
     // Helpers //
     godot::SceneMultiplayer* Network::Internal::get_scene_multiplayer() {
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) return nullptr;
         auto mp = tree -> get_multiplayer();
         if (!mp.is_valid()) return nullptr;
@@ -79,7 +79,7 @@ namespace Vital::Manager {
 
     void Network::Internal::release_peer() {
         Manager::Network::get_singleton() -> peer.unref();
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
     }
 
@@ -223,7 +223,7 @@ namespace Vital::Manager {
             Internal::emit_connect_fail("connect-error", status);
             return false;
         }
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) {
             Manager::Network::get_singleton() -> peer.unref();
             return false;
@@ -436,13 +436,13 @@ namespace Vital::Manager {
 
     void Network::wire_signals() {
         if (!node) return;
-        auto mp = Internal::get_scene_tree() -> get_multiplayer();
+        auto mp = Engine::Core::get_scene_tree() -> get_multiplayer();
         if (!mp.is_valid()) return;
         for (const auto& [signal, method] : Internal::get_signal_bindings()) mp -> connect(signal, godot::Callable(node, method));
     }
 
     void Network::unwire_signals() {
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree || !node) return;
         auto mp = tree -> get_multiplayer();
         if (!mp.is_valid()) return;
@@ -1073,7 +1073,7 @@ namespace Vital::Manager {
     #endif
 
     int Network::get_peer_id() const {
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) return 0;
         auto mp = tree -> get_multiplayer();
         return mp.is_valid() ? mp -> get_unique_id() : 0;
@@ -1300,7 +1300,7 @@ namespace Vital::Manager {
     }
 
     void Network::on_receive(godot::Dictionary data) {
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) return;
         auto mp = tree -> get_multiplayer();
         int32_t sender = mp.is_valid() ? mp -> get_remote_sender_id() : 0;
@@ -1402,22 +1402,18 @@ namespace Vital::Manager {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
             if (node) {
                 for (auto e : sync_models) {
-                    godot::Vector3 spawn_pos = e -> get_sync_position();
-                    godot::Vector3 spawn_rot = e -> get_sync_rotation();
                     node -> rpc_id(id, "on_spawn_entity",
                         (int)e -> get_net_id(),
                         (int)e -> get_sync_type(),
                         Tool::to_godot_string(e -> get_sync_name()),
                         e -> get_sync_authority(),
-                        spawn_pos,
-                        spawn_rot);
+                        e -> get_sync_position(),
+                        e -> get_sync_rotation());
                 }
             }
             if (node) {
                 for (auto e : sync_models) {
-                    auto godot_obj = dynamic_cast<godot::Object*>(e);
-                    if (!godot_obj) continue;
-                    auto parent_node = godot::Object::cast_to<godot::Node3D>(godot_obj);
+                    auto parent_node = godot::Object::cast_to<godot::Node3D>(dynamic_cast<godot::Object*>(e));
                     if (!parent_node) continue;
 
                     godot::Array mesh_ref_params;
@@ -1478,8 +1474,8 @@ namespace Vital::Manager {
                         else if (auto s = godot::Object::cast_to<godot::WorldBoundaryShape3D>(shape.ptr())) {
                             shape_type = "world_boundary";
                             auto pl = s -> get_plane();
-                            params.push_back(pl.normal.x); params.push_back(pl.normal.y);
-                            params.push_back(pl.normal.z); params.push_back(pl.d);
+                            push_vector3(params, pl.normal);
+                            params.push_back(pl.d);
                         }
                         else if (auto s = godot::Object::cast_to<godot::SeparationRayShape3D>(shape.ptr())) {
                             shape_type = "separation_ray";
