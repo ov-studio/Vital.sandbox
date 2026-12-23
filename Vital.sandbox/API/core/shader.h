@@ -185,7 +185,6 @@ namespace Vital::Sandbox::API {
             return root;
         }
 
-        // Rebuilds the output proxies of a surface for every shader (winner + layered) with outputs bound to a 3D rendertarget
         static void build_proxies(Vital::Engine::Model* model, const std::string& component, const std::string& material,
                                   const Registration* winner, const std::vector<const Registration*>& layers,
                                   godot::Ref<godot::Material> original) {
