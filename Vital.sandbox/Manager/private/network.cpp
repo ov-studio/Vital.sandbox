@@ -83,6 +83,19 @@ namespace Vital::Manager {
         ep -> set_timeout(32, 30000, 60000);
     }
 
+    void Network::Internal::release_peer() {
+        Manager::Network::get_singleton() -> peer.unref();
+        auto tree = Internal::get_scene_tree();
+        if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
+    }
+
+    void Network::Internal::set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
+        entity -> sync_last_position = position;
+        entity -> sync_last_rotation = rotation;
+        entity -> sync_last_velocity = velocity;
+        entity -> sync_last_scale = scale;
+    }
+
     #if defined(VSDK_Client)
     void Network::Internal::emit_connect_fail(const std::string& reason, Tool::Stack status) {
         status.object["reason"] = Tool::StackValue(reason);
