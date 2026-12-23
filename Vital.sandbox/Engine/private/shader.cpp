@@ -601,10 +601,6 @@ namespace Vital::Engine {
         return Internal::apply_param(this, name, texture);
     }
 
-    bool Shader::set_param_viewport_texture(const std::string& name, godot::Ref<godot::ViewportTexture> texture) {
-        return Internal::apply_param(this, name, texture);
-    }
-
     bool Shader::set_output(const std::string& name, Rendertarget* rendertarget) {
         for (auto& output : outputs) {
             if (output.name != name) continue;
