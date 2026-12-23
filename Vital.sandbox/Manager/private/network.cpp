@@ -148,7 +148,6 @@ namespace Vital::Manager {
                     if (end == std::string::npos) end = server_sdk.size();
                     try { server_major = std::stoi(server_sdk.substr(start, end - start)); }
                     catch (...) {}
-                    // Dev and stable builds must never talk (dev reports v0.0.0-dev, i.e. major 0, which would match any stable v0.x)
                     const bool server_is_dev = server_sdk == Tool::Version::Info{ 0, 0, 0, "dev" }.to_string();
                     if (server_is_dev) server_major = -1;
                     const int client_major = Tool::Version::SDK.get_network_major();
