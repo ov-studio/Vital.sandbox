@@ -161,11 +161,13 @@ namespace Vital::Manager {
                         return false;
                     }
                     Manager::Asset::get_singleton() -> set_server_http_ip(ip);
-                    if (doc.HasMember("logo") && doc["logo"].IsString()) Manager::Network::get_singleton() -> server_logo_url = doc["logo"].GetString();
                     if (doc.HasMember("name") && doc["name"].IsString()) Manager::Network::get_singleton() -> server_name = doc["name"].GetString();
                     if (doc.HasMember("players") && doc["players"].IsInt()) Manager::Network::get_singleton() -> server_players = doc["players"].GetInt();
                     if (doc.HasMember("max_peers") && doc["max_peers"].IsInt()) Manager::Network::get_singleton() -> server_max_peers = doc["max_peers"].GetInt();
-                    if (doc.HasMember("logo") && doc["logo"].IsString()) Internal::pending_logo = Internal::fetch_logo(doc["logo"].GetString());
+                    if (doc.HasMember("logo") && doc["logo"].IsString()) {
+                        Manager::Network::get_singleton() -> server_logo_url = doc["logo"].GetString();
+                        Internal::pending_logo = Internal::fetch_logo(doc["logo"].GetString());
+                    }
                     Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check ok (sdk={})", server_sdk));
                 }
             }
