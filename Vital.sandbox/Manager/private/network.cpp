@@ -382,8 +382,6 @@ namespace Vital::Manager {
         #else
             if (Manager::Network::get_singleton() -> fps_limit == limit) return;
             Manager::Network::get_singleton() -> fps_limit = limit;
-            // Reliable broadcast to everyone already connected; peers joining later
-            // are sent the current value from on_peer_connected.
             if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
             Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
@@ -443,8 +441,6 @@ namespace Vital::Manager {
         #endif
     }
 
-    // Must run on every host/connect, right before the peer is assigned: the callback targets the live network node,
-    // and SceneMultiplayer admits peers without any authentication if the callback is not valid.
     bool Network::setup_authentication() {
         auto sm = Internal::get_scene_multiplayer();
         if (!sm || !node) {
