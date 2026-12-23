@@ -570,10 +570,6 @@ namespace Vital::Engine {
         return Tool::to_std_string(shader -> get_code());
     }
 
-    godot::Ref<godot::ShaderMaterial> Shader::get_material() const {
-        return material;
-    }
-
     size_t Shader::get_output_count() const {
         return outputs.size();
     }
