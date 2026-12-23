@@ -33,50 +33,48 @@
 // Vital: Manager: Network //
 //////////////////////////////
 
-// TODO: Improve
 namespace Vital::Manager {
-    // Helpers //
-    static constexpr int SYNC_PAYLOAD_LIMIT = 1188;        // entry bytes per packet, small enough to avoid fragmentation
-    static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;   // idle entities are resent this often, in case the last update was lost
-    static constexpr float SYNC_STALE_UPLOAD = 0.25f;      // a syncer silent for this long is treated as stopped
-    static constexpr int SYNC_FAR_IDLE_PERIODS = 5;        // unmoved entities are resent to out of range peers every this many refreshes
+    // Internals //
+    godot::SceneTree* Network::Internal::get_scene_tree() {
+        return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+    }
 
-    // Advances an entity's keepalive timer, true when it is due. The leftover is kept so entities stay spread across ticks
-    static bool _sync_refresh_due(float& timer, float delta) {
+    godot::SceneMultiplayer* Network::Internal::get_scene_multiplayer() {
+        auto tree = Internal::get_scene_tree();
+        if (!tree) return nullptr;
+        auto mp = tree -> get_multiplayer();
+        if (!mp.is_valid()) return nullptr;
+        return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
+    }
+
+    bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
-        if (timer < SYNC_REFRESH_INTERVAL) return false;
-        timer = std::fmod(timer, SYNC_REFRESH_INTERVAL);
+        if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
+        timer = std::fmod(timer, Internal::SYNC_REFRESH_INTERVAL);
         return true;
     }
 
-    static godot::Ref<godot::ENetPacketPeer> _enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id) {
+    godot::Ref<godot::ENetPacketPeer> Network::Internal::enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id) {
         if (!peer.is_valid()) return {};
         if (peer -> get_connection_status() != godot::MultiplayerPeer::CONNECTION_CONNECTED) return {};
         return peer -> get_peer(peer_id);
     }
 
-    // ENet is only serviced from the main thread, so a script that hogs it (e.g. creating thousands of
-    // textures in one loop) stops acks/pings from going out, and the other side would drop us after ENet's
-    // default ~5s minimum timeout. Keep the tolerance wide enough that a long freeze isn't read as a dead link.
-    static void _apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep) {
+    void Network::Internal::apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep) {
         if (!ep.is_valid()) return;
         ep -> set_timeout(32, 30000, 60000);   // limit (ENet default), min ms, max ms
     }
 
     #if defined(VSDK_Client)
-    // Server logo shown as the window/taskbar icon while connected; the default (project) icon is restored otherwise
-    static std::string _pending_logo;
-    static bool _icon_custom = false;
-
-    static std::string _fetch_logo(const std::string& url) {
+    std::string Network::Internal::fetch_logo(const std::string& url) {
         if (url.rfind("https://", 0) != 0) return "";
         try { return Tool::HTTP::get(url, {}, 3, true, nullptr, 2ull * 1024 * 1024); }
         catch (...) { return ""; }
     }
 
-    static void _reset_window_icon() {
-        if (!_icon_custom) return;
-        _icon_custom = false;
+    void Network::Internal::reset_window_icon() {
+        if (!Internal::icon_custom) return;
+        Internal::icon_custom = false;
         godot::Ref<godot::Texture2D> texture = godot::ResourceLoader::get_singleton() -> load(godot::ProjectSettings::get_singleton() -> get_setting("application/config/icon"));
         if (!texture.is_valid()) return;
         godot::Ref<godot::Image> image = texture -> get_image();
@@ -85,7 +83,7 @@ namespace Vital::Manager {
         godot::DisplayServer::get_singleton() -> set_icon(image);
     }
 
-    static void _apply_window_icon(const std::string& data) {
+    void Network::Internal::apply_window_icon(const std::string& data) {
         if (data.size() < 12) return;
         godot::PackedByteArray buffer;
         buffer.resize(data.size());
@@ -99,15 +97,14 @@ namespace Vital::Manager {
         else if (memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WEBP", 4) == 0) status = image -> load_webp_from_buffer(buffer);
         if (status != godot::OK) return;
         godot::DisplayServer::get_singleton() -> set_icon(image);
-        _icon_custom = true;
+        Internal::icon_custom = true;
     }
     #else
-    // Server: strict, bounded format - [version:u8][sdk major:u8][fingerprint: printable ASCII, 1..AUTH_MAX_FINGERPRINT bytes]
-    static bool parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
+    bool Network::Internal::parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
         const int size = data.size();
-        if (size < 3 || size > Network::AUTH_MAX_PAYLOAD || size - 2 > Network::AUTH_MAX_FINGERPRINT) return false;
+        if (size < 3 || size > Internal::AUTH_MAX_PAYLOAD || size - 2 > Internal::AUTH_MAX_FINGERPRINT) return false;
         const uint8_t* bytes = data.ptr();
-        if (bytes[0] != Network::AUTH_VERSION) return false;
+        if (bytes[0] != Internal::AUTH_VERSION) return false;
         client_major = bytes[1];
         fingerprint.clear();
         fingerprint.reserve(static_cast<size_t>(size - 2));
@@ -119,155 +116,10 @@ namespace Vital::Manager {
     }
     #endif
 
-    godot::SceneTree* Network::get_scene_tree() {
-        return godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
-    }
-
-    void Network::create() {
-        if (node) return;
-        node = memnew(Engine::Network);
-        node -> set_name("VitalNetwork");
-        Engine::Core::get_scene_root() -> add_child(node);
-        node -> setup_rpc();
-        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth_data(payload.id, payload.data); });
-        node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
-        #if defined(VSDK_Client)
-            node -> set_handler("authenticating", [this](const Engine::Network::Payload& payload) { on_authenticating(payload.id); });
-            node -> set_handler("connected_to_server", [this](const Engine::Network::Payload&) { on_connected_to_server(); });
-            node -> set_handler("connection_failed", [this](const Engine::Network::Payload&) { on_connection_failed(); });
-            node -> set_handler("server_disconnected", [this](const Engine::Network::Payload&) { on_server_disconnected(); });
-        #else
-            node -> set_handler("peer_connected", [this](const Engine::Network::Payload& payload) { on_peer_connected(payload.id); });
-            node -> set_handler("peer_disconnected", [this](const Engine::Network::Payload& payload) { on_peer_disconnected(payload.id); });
-        #endif
-    }
-
-    void Network::destroy() {
-        if (!node) return;
-        node -> queue_free();
-        node = nullptr;
-    }
-
-    void Network::wire_signals() {
-        if (!node) return;
-        auto mp = get_scene_tree() -> get_multiplayer();
-        if (!mp.is_valid()) return;
-        mp -> connect("peer_authentication_failed", godot::Callable(node, "on_peer_authentication_failed"));
-        #if defined(VSDK_Client)
-            mp -> connect("peer_authenticating",   godot::Callable(node, "on_authenticating"));
-            mp -> connect("connected_to_server", godot::Callable(node, "on_connected_to_server"));
-            mp -> connect("connection_failed",   godot::Callable(node, "on_connection_failed"));
-            mp -> connect("server_disconnected", godot::Callable(node, "on_server_disconnected"));
-        #else
-            mp -> connect("peer_connected",    godot::Callable(node, "on_peer_connected"));
-            mp -> connect("peer_disconnected", godot::Callable(node, "on_peer_disconnected"));
-        #endif
-    }
-
-    void Network::unwire_signals() {
-        auto tree = get_scene_tree();
-        if (!tree || !node) return;
-        auto mp = tree -> get_multiplayer();
-        if (!mp.is_valid()) return;
-        auto try_disconnect = [&](const char* signal, const char* method) {
-            godot::Callable cb(node, method);
-            if (mp -> is_connected(signal, cb)) mp -> disconnect(signal, cb);
-        };
-        try_disconnect("peer_authentication_failed", "on_peer_authentication_failed");
-        #if defined(VSDK_Client)
-            try_disconnect("peer_authenticating", "on_authenticating");
-            try_disconnect("connected_to_server", "on_connected_to_server");
-            try_disconnect("connection_failed",   "on_connection_failed");
-            try_disconnect("server_disconnected", "on_server_disconnected");
-        #else
-            try_disconnect("peer_connected",    "on_peer_connected");
-            try_disconnect("peer_disconnected", "on_peer_disconnected");
-        #endif
-    }
-
-    godot::SceneMultiplayer* Network::get_scene_multiplayer() {
-        auto tree = get_scene_tree();
-        if (!tree) return nullptr;
-        auto mp = tree -> get_multiplayer();
-        if (!mp.is_valid()) return nullptr;
-        return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
-    }
-
-    // Must run on every host/connect, right before the peer is assigned: the callback targets the live network node,
-    // and SceneMultiplayer admits peers without any authentication if the callback is not valid.
-    bool Network::setup_authentication() {
-        auto sm = get_scene_multiplayer();
-        if (!sm || !node) {
-            log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
-            return false;
-        }
-        sm -> set_auth_callback(godot::Callable(node, "on_auth"));
-        sm -> set_auth_timeout(AUTH_TIMEOUT);
-        return true;
-    }
-
-    #if defined(VSDK_Client)
-    // Pushes the effective limit (see get_fps_limit) to the engine.
-    void Network::apply_fps_limit() {
-        godot::Engine::get_singleton() -> set_max_fps(get_fps_limit());
-    }
-    #endif
-
-
-    // Internals //
-    bool Network::Internal::send(const Tool::Stack& stack, int peer_id) {
-        Tool::assert_main_thread("Network::Internal::send");
-        if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> peer.is_valid()) return false;
-        #if defined(VSDK_Client)
-        if (!Manager::Network::get_singleton() -> is_connected()) return false;
-        #endif
-        if (peer_id == 0) Manager::Network::get_singleton() -> node -> rpc("on_receive", stack.to_dict());
-        else Manager::Network::get_singleton() -> node -> rpc_id(peer_id, "on_receive", stack.to_dict());
-        return true;
-    }
-
-    bool Network::Internal::broadcast_sync(const godot::PackedByteArray& data) {
-        Tool::assert_main_thread("Network::Internal::broadcast_sync");
-        #if defined(VSDK_Client)
-            return false;
-        #else
-            if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
-            Manager::Network::get_singleton() -> node -> rpc("on_sync_entities", data);
-            return true;
-        #endif
-    }
-
-    bool Network::Internal::send_sync_to_server(const godot::PackedByteArray& data) {
-        Tool::assert_main_thread("Network::Internal::send_sync_to_server");
-        #if !defined(VSDK_Client)
-            return false;
-        #else
-            if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
-            Manager::Network::get_singleton() -> node -> rpc_id(1, "on_sync_client", data);
-            return true;
-        #endif
-    }
-
-    void Network::Internal::set_fps_limit(int limit) {
-        Tool::assert_main_thread("Network::Internal::set_fps_limit");
-        limit = std::max(limit, 0);
-        #if defined(VSDK_Client)
-        Manager::Network::get_singleton() -> fps_limit_client = limit;
-        Manager::Network::get_singleton() -> apply_fps_limit();
-        #else
-        if (Manager::Network::get_singleton() -> fps_limit == limit) return;
-        Manager::Network::get_singleton() -> fps_limit = limit;
-        // Reliable broadcast to everyone already connected; peers joining later
-        // are sent the current value from on_peer_connected.
-        if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
-        Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
-        #endif
-    }
-
     #if defined(VSDK_Client)
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
-        _pending_logo.clear();
+        Internal::pending_logo.clear();
         Manager::Network::get_singleton() -> server_name.clear();
         Manager::Network::get_singleton() -> server_logo_url.clear();
         Manager::Network::get_singleton() -> server_players = -1;
@@ -305,7 +157,7 @@ namespace Vital::Manager {
                     if (doc.HasMember("name") && doc["name"].IsString()) Manager::Network::get_singleton() -> server_name = doc["name"].GetString();
                     if (doc.HasMember("players") && doc["players"].IsInt()) Manager::Network::get_singleton() -> server_players = doc["players"].GetInt();
                     if (doc.HasMember("max_peers") && doc["max_peers"].IsInt()) Manager::Network::get_singleton() -> server_max_peers = doc["max_peers"].GetInt();
-                    if (doc.HasMember("logo") && doc["logo"].IsString()) _pending_logo = _fetch_logo(doc["logo"].GetString());
+                    if (doc.HasMember("logo") && doc["logo"].IsString()) Internal::pending_logo = Internal::fetch_logo(doc["logo"].GetString());
                     Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check ok (sdk={})", server_sdk));
                 }
             }
@@ -332,7 +184,7 @@ namespace Vital::Manager {
             return false;
         }
 
-        auto tree = get_scene_tree();
+        auto tree = Internal::get_scene_tree();
         if (!tree) {
             Manager::Network::get_singleton() -> peer.unref();
             return false;
@@ -377,9 +229,9 @@ namespace Vital::Manager {
         }), 1);
         Manager::Network::get_singleton() -> peer -> close();
         Manager::Network::get_singleton() -> peer.unref();
-        auto tree = get_scene_tree();
+        auto tree = Internal::get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
-        _reset_window_icon();
+        Internal::reset_window_icon();
         Manager::Network::get_singleton() -> log("sbox", "disconnected");
         Tool::Event::emit("network:disconnect", {});
         Engine::Core::get_singleton() -> reset();
@@ -419,7 +271,7 @@ namespace Vital::Manager {
             Manager::Network::get_singleton() -> server_config = nullptr;
             return false;
         }
-        auto tree = get_scene_tree();
+        auto tree = Internal::get_scene_tree();
         if (!tree) { Manager::Network::get_singleton() -> peer.unref(); Manager::Network::get_singleton() -> server_config = nullptr; return false; }
         // Fail closed: never accept peers without the authentication step in place
         if (!Manager::Network::get_singleton() -> setup_authentication()) { Manager::Network::get_singleton() -> peer.unref(); Manager::Network::get_singleton() -> server_config = nullptr; return false; }
@@ -480,7 +332,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> peer_serials.clear();
         Manager::Network::get_singleton() -> peer -> close();
         Manager::Network::get_singleton() -> peer.unref();
-        auto tree = get_scene_tree();
+        auto tree = Internal::get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         Manager::Network::get_singleton() -> log("sbox", "server closed");
         Tool::LocalServer::retract_published(Manager::Network::get_singleton() -> get_server_config().get_network_port());
@@ -493,11 +345,144 @@ namespace Vital::Manager {
         // Unknown/stale ids must not reach ENetMultiplayerPeer::get_peer() — it
         // prints an engine error for ids missing from its peer map.
         if (!Manager::Network::get_singleton() -> is_peer_valid(peer_id)) { Tool::print("warn", fmt::format("Peer `{}` is not connected", peer_id)); return; }
-        auto ep = _enet_peer_for(Manager::Network::get_singleton() -> peer, peer_id);
+        auto ep = Internal::enet_peer_for(Manager::Network::get_singleton() -> peer, peer_id);
         if (!ep.is_valid()) return;
         // disconnect_peer() drops packets still queued for the peer, so the on_kick RPC would never leave. Disconnect later, once the queue is sent
         Network::rpc_id(false, peer_id, "on_kick", Tool::to_godot_string(reason).substr(0, 200));
         ep -> peer_disconnect_later();
+    }
+    #endif
+
+    void Network::Internal::set_fps_limit(int limit) {
+        Tool::assert_main_thread("Network::Internal::set_fps_limit");
+        limit = std::max(limit, 0);
+        #if defined(VSDK_Client)
+        Manager::Network::get_singleton() -> fps_limit_client = limit;
+        Manager::Network::get_singleton() -> apply_fps_limit();
+        #else
+        if (Manager::Network::get_singleton() -> fps_limit == limit) return;
+        Manager::Network::get_singleton() -> fps_limit = limit;
+        // Reliable broadcast to everyone already connected; peers joining later
+        // are sent the current value from on_peer_connected.
+        if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
+        Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
+        #endif
+    }
+
+    bool Network::Internal::send(const Tool::Stack& stack, int peer_id) {
+        Tool::assert_main_thread("Network::Internal::send");
+        if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> peer.is_valid()) return false;
+        #if defined(VSDK_Client)
+        if (!Manager::Network::get_singleton() -> is_connected()) return false;
+        #endif
+        if (peer_id == 0) Manager::Network::get_singleton() -> node -> rpc("on_receive", stack.to_dict());
+        else Manager::Network::get_singleton() -> node -> rpc_id(peer_id, "on_receive", stack.to_dict());
+        return true;
+    }
+
+    bool Network::Internal::broadcast_sync(const godot::PackedByteArray& data) {
+        Tool::assert_main_thread("Network::Internal::broadcast_sync");
+        #if defined(VSDK_Client)
+            return false;
+        #else
+            if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
+            Manager::Network::get_singleton() -> node -> rpc("on_sync_entities", data);
+            return true;
+        #endif
+    }
+
+    bool Network::Internal::send_sync_to_server(const godot::PackedByteArray& data) {
+        Tool::assert_main_thread("Network::Internal::send_sync_to_server");
+        #if !defined(VSDK_Client)
+            return false;
+        #else
+            if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
+            Manager::Network::get_singleton() -> node -> rpc_id(1, "on_sync_client", data);
+            return true;
+        #endif
+    }
+
+
+    // Helpers //
+    void Network::create() {
+        if (node) return;
+        node = memnew(Engine::Network);
+        node -> set_name("VitalNetwork");
+        Engine::Core::get_scene_root() -> add_child(node);
+        node -> setup_rpc();
+        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth_data(payload.id, payload.data); });
+        node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
+        #if defined(VSDK_Client)
+            node -> set_handler("authenticating", [this](const Engine::Network::Payload& payload) { on_authenticating(payload.id); });
+            node -> set_handler("connected_to_server", [this](const Engine::Network::Payload&) { on_connected_to_server(); });
+            node -> set_handler("connection_failed", [this](const Engine::Network::Payload&) { on_connection_failed(); });
+            node -> set_handler("server_disconnected", [this](const Engine::Network::Payload&) { on_server_disconnected(); });
+        #else
+            node -> set_handler("peer_connected", [this](const Engine::Network::Payload& payload) { on_peer_connected(payload.id); });
+            node -> set_handler("peer_disconnected", [this](const Engine::Network::Payload& payload) { on_peer_disconnected(payload.id); });
+        #endif
+    }
+
+    void Network::destroy() {
+        if (!node) return;
+        node -> queue_free();
+        node = nullptr;
+    }
+
+    void Network::wire_signals() {
+        if (!node) return;
+        auto mp = Internal::get_scene_tree() -> get_multiplayer();
+        if (!mp.is_valid()) return;
+        mp -> connect("peer_authentication_failed", godot::Callable(node, "on_peer_authentication_failed"));
+        #if defined(VSDK_Client)
+            mp -> connect("peer_authenticating",   godot::Callable(node, "on_authenticating"));
+            mp -> connect("connected_to_server", godot::Callable(node, "on_connected_to_server"));
+            mp -> connect("connection_failed",   godot::Callable(node, "on_connection_failed"));
+            mp -> connect("server_disconnected", godot::Callable(node, "on_server_disconnected"));
+        #else
+            mp -> connect("peer_connected",    godot::Callable(node, "on_peer_connected"));
+            mp -> connect("peer_disconnected", godot::Callable(node, "on_peer_disconnected"));
+        #endif
+    }
+
+    void Network::unwire_signals() {
+        auto tree = Internal::get_scene_tree();
+        if (!tree || !node) return;
+        auto mp = tree -> get_multiplayer();
+        if (!mp.is_valid()) return;
+        auto try_disconnect = [&](const char* signal, const char* method) {
+            godot::Callable cb(node, method);
+            if (mp -> is_connected(signal, cb)) mp -> disconnect(signal, cb);
+        };
+        try_disconnect("peer_authentication_failed", "on_peer_authentication_failed");
+        #if defined(VSDK_Client)
+            try_disconnect("peer_authenticating", "on_authenticating");
+            try_disconnect("connected_to_server", "on_connected_to_server");
+            try_disconnect("connection_failed",   "on_connection_failed");
+            try_disconnect("server_disconnected", "on_server_disconnected");
+        #else
+            try_disconnect("peer_connected",    "on_peer_connected");
+            try_disconnect("peer_disconnected", "on_peer_disconnected");
+        #endif
+    }
+
+    // Must run on every host/connect, right before the peer is assigned: the callback targets the live network node,
+    // and SceneMultiplayer admits peers without any authentication if the callback is not valid.
+    bool Network::setup_authentication() {
+        auto sm = Internal::get_scene_multiplayer();
+        if (!sm || !node) {
+            log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
+            return false;
+        }
+        sm -> set_auth_callback(godot::Callable(node, "on_auth"));
+        sm -> set_auth_timeout(Internal::AUTH_TIMEOUT);
+        return true;
+    }
+
+    #if defined(VSDK_Client)
+    // Pushes the effective limit (see get_fps_limit) to the engine.
+    void Network::apply_fps_limit() {
+        godot::Engine::get_singleton() -> set_max_fps(get_fps_limit());
     }
     #endif
 
@@ -515,56 +500,6 @@ namespace Vital::Manager {
             singleton -> peer -> close();
             singleton -> peer.unref();
         }
-    }
-
-    void Network::on_packet_received(godot::Dictionary data) {
-        auto tree = get_scene_tree();
-        if (!tree) return;
-        auto mp = tree -> get_multiplayer();
-        int32_t sender = mp.is_valid() ? mp -> get_remote_sender_id() : 0;
-
-        // Only authenticated and admitted peers get this far (see setup_authentication / on_peer_connected)
-        #if !defined(VSDK_Client)
-        if (sender <= 0 || !connected_peers.count(sender)) return;
-        #endif
-
-        godot::Dictionary obj = (data.has("object") && data["object"].get_type() == godot::Variant::DICTIONARY) ? (godot::Dictionary)data["object"] : godot::Dictionary();
-        obj["sender"] = (int64_t)sender;
-        data["object"] = obj;
-
-        Tool::Stack stack = Tool::Stack::from_dict(data);
-
-        #if !defined(VSDK_Client)
-        if (stack.is_packet(Network::Name)) {
-            // The only internal command left is "quit" - strictly ["quit"], nothing else
-            if (stack.array.size() == 1 && stack.array[0].is<std::string>() && stack.array[0].as<std::string>() == "quit") {
-                if (peer.is_valid()) peer -> disconnect_peer(sender);
-            }
-            return;
-        }
-        #else
-        // Internal protocol packets are never forwarded to scripts.
-        if (stack.is_packet(Network::Name)) return;
-        #endif
-
-        #if defined(VSDK_Client)
-        if (stack.has("__event")) {
-            // Run after the entity spawn work already queued this frame, so a script handling a remote event
-            // sees the entities spawned just before it (their Lua instances are created via Core::enqueue)
-            Engine::Core::get_singleton() -> enqueue([stack]() {
-                auto vm = Manager::Sandbox::get_singleton() -> get_vm();
-                if (vm) Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
-            });
-            return;
-        }
-        #endif
-        if (stack.has("__event") || stack.has("__reply_serial")) {
-            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
-            Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
-            return;
-        }
-
-        Tool::Event::emit("network:packet", stack);
     }
 
     // Render-tick housekeeping only: reconnect state, draining the
@@ -694,13 +629,13 @@ namespace Vital::Manager {
             std::vector<Update> updates;
             for (auto model : snapshot) {
                 if (!model -> is_sync_active()) continue;
-                const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
-                if (refresh && (++model -> sync_far_age >= SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_position)) model -> sync_far_due = true;
+                const bool refresh = Internal::sync_refresh_due(model -> sync_refresh, step);
+                if (refresh && (++model -> sync_far_age >= Internal::SYNC_FAR_IDLE_PERIODS || model -> get_sync_position() != model -> sync_far_position)) model -> sync_far_due = true;
 
                 // Client-synced: relay what the syncer uploaded
                 if (model -> get_sync_authority() != 1) {
                     model -> sync_idle += step;
-                    const bool stale = model -> sync_idle >= SYNC_STALE_UPLOAD;
+                    const bool stale = model -> sync_idle >= Internal::SYNC_STALE_UPLOAD;
                     if (!model -> sync_dirty && !(refresh && stale)) continue;
                     model -> sync_dirty = false;
                     if (model -> sync_received) updates.push_back({model, model -> sync_last_position, model -> sync_last_rotation, stale ? godot::Vector3() : model -> sync_last_velocity, model -> sync_last_scale, static_cast<uint16_t>(model -> sync_rx_stamp + (stale ? static_cast<int>(model -> sync_idle * 1000.0f) : 0))});
@@ -786,7 +721,7 @@ namespace Vital::Manager {
                     if (added[i] == u + 1 || peers[i] == owner) return; // a syncer is never sent its own entity
                     added[i] = u + 1;
                     auto& packets = batches[i];
-                    if (packets.empty() || (int)packets.back().size() + entry_size > SYNC_PAYLOAD_LIMIT) packets.emplace_back();
+                    if (packets.empty() || (int)packets.back().size() + entry_size > Internal::SYNC_PAYLOAD_LIMIT) packets.emplace_back();
                     packets.back().insert(packets.back().end(), bytes, bytes + entry_size);
                 };
                 for (int i : everywhere) append(i);
@@ -823,7 +758,7 @@ namespace Vital::Manager {
                     packet.resize(8 + size);
                     uint8_t* out = packet.ptrw();
                     for (int b = 0; b < 4; b++) {
-                        out[b]     = (STATE_DUMP_MAGIC >> (8 * b)) & 0xFF;
+                        out[b]     = (Internal::STATE_DUMP_MAGIC >> (8 * b)) & 0xFF;
                         out[4 + b] = (static_cast<uint32_t>(size) >> (8 * b)) & 0xFF;
                     }
                     memcpy(out + 8, payload.data(), size);
@@ -846,7 +781,7 @@ namespace Vital::Manager {
                 if (cursor == 12) return;
                 sync_batch_buf.resize(cursor);
                 wu32(0, (uint32_t)my_id);
-                wu32(4, STATE_DUMP_MAGIC);
+                wu32(4, Internal::STATE_DUMP_MAGIC);
                 wu32(8, (uint32_t)(cursor - 12));
                 node -> rpc_id(1, "on_sync_client", sync_batch_buf);
                 cursor = 12;
@@ -855,7 +790,7 @@ namespace Vital::Manager {
             for (auto model : snapshot) {
                 if (!model -> is_sync_active()) continue;
                 if (model -> get_sync_authority() != my_id) continue;
-                const bool refresh = _sync_refresh_due(model -> sync_refresh, step);
+                const bool refresh = Internal::sync_refresh_due(model -> sync_refresh, step);
                 godot::Vector3 current_position = model -> get_sync_position();
                 godot::Vector3 current_rotation = model -> get_sync_rotation();
                 godot::Vector3 current_scale = model -> get_sync_scale();
@@ -884,7 +819,7 @@ namespace Vital::Manager {
                 model -> sync_last_velocity   = current_velocity;
                 sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
                 cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), current_position, current_rotation, current_velocity, current_scale);
-                if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + SYNC_PAYLOAD_LIMIT) flush();
+                if (cursor + Engine::ISyncable::SYNC_PACKET_MAX > 12 + Internal::SYNC_PAYLOAD_LIMIT) flush();
             }
             flush();
         }
@@ -908,7 +843,7 @@ namespace Vital::Manager {
         sync_id_map[entity -> get_net_id()] = entity;
         entity -> sync_registered = true;
         entity -> interp_step = sync_interval;
-        entity -> sync_refresh = static_cast<float>(entity -> get_net_id() % 61) / 61.0f * SYNC_REFRESH_INTERVAL;
+        entity -> sync_refresh = static_cast<float>(entity -> get_net_id() % 61) / 61.0f * Internal::SYNC_REFRESH_INTERVAL;
     }
 
     void Network::unregister_syncable(Engine::ISyncable* entity) {
@@ -998,24 +933,6 @@ namespace Vital::Manager {
         sync_pending.push_back(entity);
     }
 
-    // Frees all remote (non-authority) synced bodies on the client — called on
-    // disconnect. Bodies spawned by on_spawn_entity live as direct Core children and
-    // are not owned by any resource, so stop_all() does not reach them.
-    void Network::cleanup_remote_bodies() {
-        #if defined(VSDK_Client)
-        std::vector<Engine::ISyncable*> snapshot;
-        {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            snapshot = sync_models;
-        }
-        int my_id = get_peer_id();
-        for (auto entity : snapshot) {
-            if (entity -> get_sync_authority() == my_id) continue; // locally owned, resource handles it
-            entity -> destroy_sync();
-        }
-        #endif
-    }
-
     // Shared between client and server builds (unlike most of this file's
     // networking code) — a client build needs this to service the "on_wake_sync"
     // RPC on its own locally-owned bodies, and the server needs it to wake its
@@ -1038,64 +955,6 @@ namespace Vital::Manager {
             if (model -> get_sync_authority() != my_id) continue;
             model -> sync_sleeping = false;
         }
-    }
-
-    #if defined(VSDK_Client)
-    // The server never sends authentication data - nothing to process on the client
-    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {}
-    #else
-    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {
-        auto sm = get_scene_multiplayer();
-        if (!sm) return;
-        std::string fingerprint;
-        int client_major = -1;
-        // A client on an older/newer build speaks a different auth packet layout: say so instead of "malformed data"
-        if (id > 0 && data.size() > 0 && data[0] != AUTH_VERSION) {
-            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(AUTH_VERSION), Tool::Version::SDK.to_string()));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        if (id <= 0 || !parse_auth_payload(data, client_major, fingerprint)) {
-            log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        // Server-side backstop for the client's HTTP /info pre-check, which fails open when the HTTP port is unreachable
-        const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major()); // same u8 wrap as the client (dev -> 255)
-        if (client_major != server_major) {
-            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
-            sm -> disconnect_peer(id);
-            return;
-        }
-        // Per-IP limit on accepted authentications (network.auth_rate_max per network.auth_rate_window seconds),
-        // so reconnect churn can't force repeated full world dumps. 0 disables it.
-        const int rate_max = get_server_config().get_auth_rate_max();
-        const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
-        auto ep = _enet_peer_for(peer, id);
-        if (rate_max > 0 && ep.is_valid()) {
-            const std::string ip = Tool::to_std_string(ep -> get_remote_address());
-            const auto now = std::chrono::steady_clock::now();
-            if (auth_rate.size() > 1024) {
-                for (auto it = auth_rate.begin(); it != auth_rate.end();) {
-                    if (now - it -> second.start > rate_window) it = auth_rate.erase(it);
-                    else ++it;
-                }
-            }
-            auto& rate = auth_rate[ip];
-            if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
-            if (++rate.count > rate_max) {
-                log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
-                sm -> disconnect_peer(id);
-                return;
-            }
-        }
-        peer_serials[id] = fingerprint;
-        sm -> complete_auth(id);
-    }
-    #endif
-
-    void Network::on_peer_authentication_failed(int id) {
-        log("warn", fmt::format("authentication failed / timed out <- peer {}", id));
     }
 
     #if defined(VSDK_Client)
@@ -1373,7 +1232,7 @@ namespace Vital::Manager {
             snapshot.insert(snapshot.end(), sync_pending.begin(), sync_pending.end());
             sync_pending.clear();
         }
-        // No authority check, unlike cleanup_remote_bodies() — see the header
+        // No authority check — see the header
         // comment for why. destroy_sync() -> queue_free(); each entity's own
         // NOTIFICATION_PREDELETE handler calls unregister_syncable() when Godot
         // actually frees it, so sync_models/sync_id_map are already correctly
@@ -1505,17 +1364,473 @@ namespace Vital::Manager {
     void Network::disconnect_from_server() {
         Engine::Core::get_singleton() -> execute([]() { Internal::disconnect_from_server(); });
     }
+    #else
+    void Network::host(Config::Server& config) {
+        Engine::Core::get_singleton() -> execute([config = &config]() { Internal::host(*config); });
+    }
+
+    void Network::close() {
+        Engine::Core::get_singleton() -> execute([]() { Internal::close(); });
+    }
+
+    void Network::disconnect_peer(int peer_id, const std::string& reason) {
+        Engine::Core::get_singleton() -> execute([peer_id, reason]() { Internal::disconnect_peer(peer_id, reason); });
+    }
+
+    // Full state dump for late-joiners.
+    //
+    // Packet layout for each model — identical to the normal sync packet (28 bytes)
+    // but sent reliably so it's guaranteed to arrive after the
+    // spawn RPCs that Godot emits for the same peer.
+    //
+    // We batch all models into a single reliable send via a small framing header:
+    //   [0..3]   uint32  magic  0x56535354 ("VSST" — Vital Sync State Table)
+    //   [4..7]   uint32  count  number of model entries that follow
+    //   [8..]    variable-length delta entries (6 + N*4 bytes each)
+    //
+    // The client's dispatch_sync_batch() recognises the magic and unpacks all entries
+    // in one pass, so there is no per-model packet overhead on the receiving side.
+    void Network::send_full_state_to_peer(int peer_id) {
+        if (!peer.is_valid() || !is_connected()) return;
+
+        // sync_pending was already flushed by on_peer_connected before this call.
+        std::vector<Engine::ISyncable*> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(sync_models_mutex);
+            snapshot = sync_models;
+        }
+        if (snapshot.empty()) return;
+
+        // Build the batch buffer.
+        const uint32_t count = static_cast<uint32_t>(snapshot.size());
+        godot::PackedByteArray buf;
+        buf.resize(8 + count * Engine::ISyncable::SYNC_PACKET_MAX);
+
+        auto wu32 = [&](int off, uint32_t v) {
+            buf[off]   =  v        & 0xFF;
+            buf[off+1] = (v >>  8) & 0xFF;
+            buf[off+2] = (v >> 16) & 0xFF;
+            buf[off+3] = (v >> 24) & 0xFF;
+        };
+
+        wu32(0, Internal::STATE_DUMP_MAGIC);
+        // [4..7] will be filled with payload_bytes after encoding.
+
+        // Every model goes into the dump.
+        //
+        // NOTE: peer-authority bodies used to be skipped here on the assumption
+        // that the first on_sync_client relay from the owning peer would arrive
+        // "within one physics tick" and correct the position. That assumption
+        // breaks the moment the body is already asleep (sync_sleeping == true)
+        // when the new peer connects: a sleeping body never sends another
+        // on_sync_client update (see the "!moved && sync_sleeping -> continue"
+        // gate in poll()), so the relay that was supposed to fix the position
+        // never arrives, and the late-joiner is left with whatever on_spawn_entity
+        // defaulted the node to (typically world origin) forever — this is the
+        // "entities half-sunk at 0,0,0 until they move" bug. The server always
+        // has an up-to-date get_sync_position()/get_sync_rotation() for every
+        // model (kept current via apply_sync on every relayed packet, or the
+        // real spawn transform if none has arrived yet), so it's always safe to
+        // include every model in this dump using its real current transform.
+        int cursor = 8;
+        for (auto model : snapshot) {
+            godot::Vector3 position = model -> get_sync_position();
+            godot::Vector3 rotation = model -> get_sync_rotation();
+            godot::Vector3 scale = model -> get_sync_scale();
+            // Always zero velocity in state dump — continuous on_sync_entities corrects
+            // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
+            godot::Vector3 velocity;
+            int written = Engine::ISyncable::encode_entry(buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), position, rotation, velocity, scale);
+            cursor += written;
+        }
+        buf.resize(cursor);
+        wu32(4, (uint32_t)(cursor - 8)); // payload_bytes
+
+        // Send reliable unicast to the joining peer via RPC.
+        if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
+
+        log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)",
+            peer_id, count, buf.size()));
+    }
+    #endif
+
+
+    // Checkers //
+    bool Network::is_connected() const {
+        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTED;
+    }
+
+    bool Network::is_connecting() const {
+        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTING;
+    }
+
+    #if !defined(VSDK_Client)
+    bool Network::is_peer_valid(int peer_id) const {
+        return peer_id > 0 && connected_peers.count(peer_id) > 0;
+    }
+
+    void Network::assert_peer(int peer_id) const {
+        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
+    }
+    #endif
+
+
+    // Getters //
+    int Network::get_peer_id() const {
+        auto tree = Internal::get_scene_tree();
+        if (!tree) return 0;
+        auto mp = tree -> get_multiplayer();
+        return mp.is_valid() ? mp -> get_unique_id() : 0;
+    }
+
+    double Network::get_peer_rtt(int peer_id) const {
+        #if !defined(VSDK_Client)
+        if (!is_peer_valid(peer_id)) return -1.0;
+        #endif
+        auto ep = Internal::enet_peer_for(peer, peer_id);
+        if (!ep.is_valid()) return -1.0;
+        return ep -> get_statistic(godot::ENetPacketPeer::PEER_ROUND_TRIP_TIME);
+    }
+
+    double Network::get_peer_packet_loss(int peer_id) const {
+        #if !defined(VSDK_Client)
+        if (!is_peer_valid(peer_id)) return -1.0;
+        #endif
+        auto ep = Internal::enet_peer_for(peer, peer_id);
+        if (!ep.is_valid()) return -1.0;
+        return ep -> get_statistic(godot::ENetPacketPeer::PEER_PACKET_LOSS)/Internal::ENET_PEER_PACKET_LOSS_SCALE;
+    }
+
+    int Network::get_fps_limit() const {
+        #if defined(VSDK_Client)
+        // 0 means "no limit" on either side, so it only wins when both are 0;
+        // otherwise the stricter (lower) of the two applies.
+        return fps_limit_server <= 0 ? fps_limit_client
+            : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
+        #else
+        return fps_limit;
+        #endif
+    }
+
+    Engine::ISyncable::Config& Network::get_sync_config() {
+        return Engine::ISyncable::sync_config;
+    }
+
+    Engine::ISyncable* Network::find_syncable(uint32_t net_id) {
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        auto it = sync_id_map.find(net_id);
+        return (it != sync_id_map.end()) ? it -> second : nullptr;
+    }
+
+    #if defined(VSDK_Client)
+    std::string Network::get_server_ip() const { return reconnect_ip; }
+    int Network::get_server_port() const { return reconnect_port; }
+    int Network::get_server_http_port() const { return reconnect_http_port; }
+    std::string Network::get_server_name() const { return server_name; }
+    std::string Network::get_server_logo_url() const { return server_logo_url; }
+    int Network::get_server_players() const { return server_players; }
+    int Network::get_server_max_peers() const { return server_max_peers; }
+    #else
+    std::string Network::get_server_ip() const {
+        return server_ip;
+    }
+
+    const std::unordered_set<int>& Network::get_connected_peers() const { return connected_peers; }
+    int  Network::get_peer_count() const { return static_cast<int>(connected_peers.size()); }
+
+    std::string Network::get_peer_serial(int peer_id) const {
+        auto it = peer_serials.find(peer_id);
+        return it != peer_serials.end() ? it -> second : std::string();
+    }
+
+    const Config::Server& Network::get_server_config() const {
+        return *server_config;
+    }
+    #endif
+
+
+    // Setters //
+    void Network::set_fps_limit(int limit) {
+        Engine::Core::get_singleton() -> execute([limit]() { Internal::set_fps_limit(limit); });
+    }
+
+    #if defined(VSDK_Client)
+    void Network::set_kicked(const std::string& reason) {
+        kicked = true;
+        kick_reason = reason;
+    }
+    #endif
+
+
+    // Misc //
+    void Network::send(const Tool::Stack& stack, int peer_id) {
+        Engine::Core::get_singleton() -> execute([stack, peer_id]() { Internal::send(stack, peer_id); });
+    }
+
+    void Network::broadcast(const Tool::Stack& stack)      { send(stack, 0); }
+    void Network::send_to_server(const Tool::Stack& stack) { send(stack, 1); }
+
+    // Sync is routed through Godot's RPC layer (on_sync_entities / on_sync_client /
+    // on_sync_state) to avoid scene_cache_interface conflicts with the normal
+    // MultiplayerAPI path.
+    void Network::broadcast_sync(const godot::PackedByteArray& data) {
+        Engine::Core::get_singleton() -> execute([data]() { Internal::broadcast_sync(data); });
+    }
+
+    void Network::send_sync_to_server(const godot::PackedByteArray& data) {
+        Engine::Core::get_singleton() -> execute([data]() { Internal::send_sync_to_server(data); });
+    }
+
+    // Called by Engine::Network::on_sync_entities (unreliable) and on_sync_state (reliable).
+    // All sync packets use VSST batch format — no single-model packets.
+    void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
+        if (data.size() < 8) return;
+        if (Engine::ISyncable::read_u32(data, 0) != Internal::STATE_DUMP_MAGIC) return;
+        uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 4);
+        if ((uint64_t)data.size() < 8ull + payload_bytes) return;
+
+        int my_id = get_peer_id();
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+
+        int offset = 8;
+        int end    = 8 + (int)payload_bytes;
+        while (offset < end) {
+            uint32_t net_id = 0;
+            uint16_t stamp = 0;
+            godot::Vector3 position, rotation, velocity, scale;
+
+            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, position, rotation, velocity, scale);
+            if (consumed < 0) break;
+            offset += consumed;
+
+            auto it_model = sync_id_map.find(net_id);
+            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model -> second : nullptr;
+            const bool own = model && model -> get_sync_authority() == my_id;
+            #if defined(VSDK_Client)
+            // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
+            if (!model) defer_transform_sync(net_id, position, rotation, velocity, scale);
+            #endif
+            if (!model || own) continue;
+            model -> sync_rx_stamp = stamp;
+            model -> apply_sync(position, rotation, velocity, scale);
+        }
+    }
+
+    // Called by Engine::Network::on_sync_client — batched client-auth upload on server.
+    // Client packet layout: [sender u32][VSST magic u32][count u32][N*28 bytes]
+    void Network::dispatch_client_sync(const godot::PackedByteArray& data, int sender) {
+        #if !defined(VSDK_Client)
+        if (data.size() < 12) return;
+        if (connected_peers.find(sender) == connected_peers.end()) return;
+        if ((int)Engine::ISyncable::read_u32(data, 0) != sender) { report_violation(sender, "sync", "spoofed"); return; } // anti-spoof
+        if (Engine::ISyncable::read_u32(data, 4) != Internal::STATE_DUMP_MAGIC) return;
+
+        uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 8);
+        if ((uint64_t)data.size() < 12ull + payload_bytes) return;
+
+        // Decode only the declared frame: entries must not read or relay bytes past the logical end.
+        const godot::PackedByteArray frame = data.slice(0, 12 + (int)payload_bytes);
+
+        // Only the server's state is updated here. sync_tick() relays it, batched per peer
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        int offset = 12;
+        int end    = 12 + (int)payload_bytes;
+        while (offset < end) {
+            uint32_t net_id = 0;
+            uint16_t stamp = 0;
+            godot::Vector3 position, rotation, velocity, scale;
+            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, position, rotation, velocity, scale);
+            if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
+
+            auto it = sync_id_map.find(net_id);
+            Engine::ISyncable* model = (it != sync_id_map.end()) ? it -> second : nullptr;
+
+            // Only the entity's syncer may update it
+            const bool authorized = model && model -> get_sync_authority() == sender;
+            // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
+            if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
+
+            if (authorized) {
+                model -> sync_rx_stamp = stamp;
+                model -> apply_sync(position, rotation, velocity, scale);
+                model -> sync_last_position   = position;
+                model -> sync_last_rotation   = rotation;
+                model -> sync_last_velocity   = velocity;
+                model -> sync_last_scale = scale;
+                model -> sync_idle       = 0.0f;
+                model -> sync_dirty      = true;
+                model -> sync_received   = true;
+            }
+            offset += consumed;
+        }
+        #endif
+    }
+
+    void Network::defer(std::function<void()> exec) {
+        Engine::Core::get_singleton() -> enqueue(std::move(exec));
+    }
+
+    #if !defined(VSDK_Client)
+    void Network::report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id) {
+        if (peer_id <= 0) return;
+        constexpr auto window = std::chrono::seconds(1);
+        int count = 0;
+        {
+            std::lock_guard<std::mutex> lock(violation_mutex);
+            if (violation_rate.size() > 1024) violation_rate.clear(); // peers that left are erased on disconnect, this only bounds a pathological case
+            auto& rate = violation_rate[{ peer_id, category, reason }];
+            const auto now = std::chrono::steady_clock::now();
+            ++rate.pending;
+            // First one goes out immediately, the rest are counted and sent at most once per window
+            if (rate.emitted && now - rate.last_emit < window) return;
+            rate.emitted = true;
+            rate.last_emit = now;
+            count = rate.pending;
+            rate.pending = 0;
+        }
+        log("warn", fmt::format("peer {} anticheat: {}:{} (net_id={}, x{})", peer_id, category, reason, net_id, count));
+        // Always deferred to the core queue: callers sit inside RPC handlers and inside the sync loop (which holds sync_models_mutex),
+        // and a script handler must not run there (it could destroy the entity being processed or take the same lock)
+        Engine::Core::get_singleton() -> enqueue([peer_id, category, reason, net_id, count]() {
+            Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::StackValue((int32_t)peer_id), Tool::StackValue(reason), Tool::StackValue((int32_t)net_id), Tool::StackValue((int32_t)count));
+        });
+    }
+    #endif
+
+
+    // Events //
+    void Network::on_packet_received(godot::Dictionary data) {
+        auto tree = Internal::get_scene_tree();
+        if (!tree) return;
+        auto mp = tree -> get_multiplayer();
+        int32_t sender = mp.is_valid() ? mp -> get_remote_sender_id() : 0;
+
+        // Only authenticated and admitted peers get this far (see setup_authentication / on_peer_connected)
+        #if !defined(VSDK_Client)
+        if (sender <= 0 || !connected_peers.count(sender)) return;
+        #endif
+
+        godot::Dictionary obj = (data.has("object") && data["object"].get_type() == godot::Variant::DICTIONARY) ? (godot::Dictionary)data["object"] : godot::Dictionary();
+        obj["sender"] = (int64_t)sender;
+        data["object"] = obj;
+
+        Tool::Stack stack = Tool::Stack::from_dict(data);
+
+        #if !defined(VSDK_Client)
+        if (stack.is_packet(Network::Name)) {
+            // The only internal command left is "quit" - strictly ["quit"], nothing else
+            if (stack.array.size() == 1 && stack.array[0].is<std::string>() && stack.array[0].as<std::string>() == "quit") {
+                if (peer.is_valid()) peer -> disconnect_peer(sender);
+            }
+            return;
+        }
+        #else
+        // Internal protocol packets are never forwarded to scripts.
+        if (stack.is_packet(Network::Name)) return;
+        #endif
+
+        #if defined(VSDK_Client)
+        if (stack.has("__event")) {
+            // Run after the entity spawn work already queued this frame, so a script handling a remote event
+            // sees the entities spawned just before it (their Lua instances are created via Core::enqueue)
+            Engine::Core::get_singleton() -> enqueue([stack]() {
+                auto vm = Manager::Sandbox::get_singleton() -> get_vm();
+                if (vm) Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
+            });
+            return;
+        }
+        #endif
+        if (stack.has("__event") || stack.has("__reply_serial")) {
+            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
+            Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
+            return;
+        }
+
+        Tool::Event::emit("network:packet", stack);
+    }
+
+    #if defined(VSDK_Client)
+    // The server never sends authentication data - nothing to process on the client
+    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {}
+    #else
+    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {
+        auto sm = Internal::get_scene_multiplayer();
+        if (!sm) return;
+        std::string fingerprint;
+        int client_major = -1;
+        // A client on an older/newer build speaks a different auth packet layout: say so instead of "malformed data"
+        if (id > 0 && data.size() > 0 && data[0] != Internal::AUTH_VERSION) {
+            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
+            sm -> disconnect_peer(id);
+            return;
+        }
+        if (id <= 0 || !Internal::parse_auth_payload(data, client_major, fingerprint)) {
+            log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
+            sm -> disconnect_peer(id);
+            return;
+        }
+        // Server-side backstop for the client's HTTP /info pre-check, which fails open when the HTTP port is unreachable
+        const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major()); // same u8 wrap as the client (dev -> 255)
+        if (client_major != server_major) {
+            log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
+            sm -> disconnect_peer(id);
+            return;
+        }
+        // Per-IP limit on accepted authentications (network.auth_rate_max per network.auth_rate_window seconds),
+        // so reconnect churn can't force repeated full world dumps. 0 disables it.
+        const int rate_max = get_server_config().get_auth_rate_max();
+        const auto rate_window = std::chrono::seconds(get_server_config().get_auth_rate_window());
+        auto ep = Internal::enet_peer_for(peer, id);
+        if (rate_max > 0 && ep.is_valid()) {
+            const std::string ip = Tool::to_std_string(ep -> get_remote_address());
+            const auto now = std::chrono::steady_clock::now();
+            if (auth_rate.size() > 1024) {
+                for (auto it = auth_rate.begin(); it != auth_rate.end();) {
+                    if (now - it -> second.start > rate_window) it = auth_rate.erase(it);
+                    else ++it;
+                }
+            }
+            auto& rate = auth_rate[ip];
+            if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
+            if (++rate.count > rate_max) {
+                log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
+                sm -> disconnect_peer(id);
+                return;
+            }
+        }
+        peer_serials[id] = fingerprint;
+        sm -> complete_auth(id);
+    }
+    #endif
+
+    void Network::on_peer_authentication_failed(int id) {
+        log("warn", fmt::format("authentication failed / timed out <- peer {}", id));
+    }
+
+    #if defined(VSDK_Client)
+    // Client: send our credentials, then mark our side complete. The server decides whether the connection is admitted.
+    void Network::on_authenticating(int id) {
+        auto sm = Internal::get_scene_multiplayer();
+        if (!sm) return;
+        const std::string fingerprint = Tool::Inspect::fingerprint();
+        godot::PackedByteArray payload;
+        payload.push_back(Internal::AUTH_VERSION);
+        payload.push_back(static_cast<uint8_t>(Tool::Version::SDK.get_network_major())); // dev (-1) travels as 255
+        for (const char c : fingerprint) payload.push_back(static_cast<uint8_t>(c));
+        if (sm -> send_auth(id, payload) != godot::OK) { log("error", "failed to send authentication data"); return; }
+        sm -> complete_auth(id);
+    }
 
     void Network::on_connected_to_server() {
-        _apply_peer_timeout(_enet_peer_for(peer, 1));
+        Internal::apply_peer_timeout(Internal::enet_peer_for(peer, 1));
         log("sbox", "connected (authenticated)");
-        _apply_window_icon(_pending_logo);
+        Internal::apply_window_icon(Internal::pending_logo);
         Tool::Event::emit("network:connect:success", {});
     }
 
     void Network::on_connection_failed() {
         log("sbox", "connection failed");
-        _pending_logo.clear();
+        Internal::pending_logo.clear();
         unwire_signals();
         if (peer.is_valid()) peer.unref();
         Tool::Stack status;
@@ -1525,10 +1840,10 @@ namespace Vital::Manager {
 
     void Network::on_server_disconnected() {
         log("sbox", "server dropped connection");
-        _reset_window_icon();
+        Internal::reset_window_icon();
         unwire_signals();
         if (peer.is_valid()) peer.unref();
-        auto tree = get_scene_tree();
+        auto tree = Internal::get_scene_tree();
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
         Tool::Stack status;
         if (kicked) {
@@ -1541,30 +1856,9 @@ namespace Vital::Manager {
         Tool::Event::emit("network:server:disconnect", status);
         Engine::Core::get_singleton() -> reset();
     }
-
-    // Client: send our credentials, then mark our side complete. The server decides whether the connection is admitted.
-    void Network::on_authenticating(int id) {
-        auto sm = get_scene_multiplayer();
-        if (!sm) return;
-        const std::string fingerprint = Tool::Inspect::fingerprint();
-        godot::PackedByteArray payload;
-        payload.push_back(AUTH_VERSION);
-        payload.push_back(static_cast<uint8_t>(Tool::Version::SDK.get_network_major())); // dev (-1) travels as 255
-        for (const char c : fingerprint) payload.push_back(static_cast<uint8_t>(c));
-        if (sm -> send_auth(id, payload) != godot::OK) { log("error", "failed to send authentication data"); return; }
-        sm -> complete_auth(id);
-    }
     #else
-    void Network::host(Config::Server& config) {
-        Engine::Core::get_singleton() -> execute([config = &config]() { Internal::host(*config); });
-    }
-
-    void Network::close() {
-        Engine::Core::get_singleton() -> execute([]() { Internal::close(); });
-    }
-
     void Network::on_peer_connected(int id) {
-        _apply_peer_timeout(_enet_peer_for(peer, id));
+        Internal::apply_peer_timeout(Internal::enet_peer_for(peer, id));
         log("sbox", fmt::format("peer connecting -> {} (authenticated)", id));
 
         // 0. Tell the joining peer our real sync rate. Reliable + channel 0, sent
@@ -1946,329 +2240,6 @@ namespace Vital::Manager {
             }
             Manager::Sandbox::get_singleton() -> signal("peer:leave", Tool::StackValue((int32_t)id));
         }
-    }
-
-    void Network::disconnect_peer(int peer_id, const std::string& reason) {
-        Engine::Core::get_singleton() -> execute([peer_id, reason]() { Internal::disconnect_peer(peer_id, reason); });
-    }
-
-    // Full state dump for late-joiners.
-    //
-    // Packet layout for each model — identical to the normal sync packet (28 bytes)
-    // but sent reliably so it's guaranteed to arrive after the
-    // spawn RPCs that Godot emits for the same peer.
-    //
-    // We batch all models into a single reliable send via a small framing header:
-    //   [0..3]   uint32  magic  0x56535354 ("VSST" — Vital Sync State Table)
-    //   [4..7]   uint32  count  number of model entries that follow
-    //   [8..]    variable-length delta entries (6 + N*4 bytes each)
-    //
-    // The client's dispatch_sync_batch() recognises the magic and unpacks all entries
-    // in one pass, so there is no per-model packet overhead on the receiving side.
-    void Network::send_full_state_to_peer(int peer_id) {
-        if (!peer.is_valid() || !is_connected()) return;
-
-        // sync_pending was already flushed by on_peer_connected before this call.
-        std::vector<Engine::ISyncable*> snapshot;
-        {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            snapshot = sync_models;
-        }
-        if (snapshot.empty()) return;
-
-        // Build the batch buffer.
-        const uint32_t count = static_cast<uint32_t>(snapshot.size());
-        godot::PackedByteArray buf;
-        buf.resize(8 + count * Engine::ISyncable::SYNC_PACKET_MAX);
-
-        auto wu32 = [&](int off, uint32_t v) {
-            buf[off]   =  v        & 0xFF;
-            buf[off+1] = (v >>  8) & 0xFF;
-            buf[off+2] = (v >> 16) & 0xFF;
-            buf[off+3] = (v >> 24) & 0xFF;
-        };
-
-        wu32(0, STATE_DUMP_MAGIC);
-        // [4..7] will be filled with payload_bytes after encoding.
-
-        // Every model goes into the dump.
-        //
-        // NOTE: peer-authority bodies used to be skipped here on the assumption
-        // that the first on_sync_client relay from the owning peer would arrive
-        // "within one physics tick" and correct the position. That assumption
-        // breaks the moment the body is already asleep (sync_sleeping == true)
-        // when the new peer connects: a sleeping body never sends another
-        // on_sync_client update (see the "!moved && sync_sleeping -> continue"
-        // gate in poll()), so the relay that was supposed to fix the position
-        // never arrives, and the late-joiner is left with whatever on_spawn_entity
-        // defaulted the node to (typically world origin) forever — this is the
-        // "entities half-sunk at 0,0,0 until they move" bug. The server always
-        // has an up-to-date get_sync_position()/get_sync_rotation() for every
-        // model (kept current via apply_sync on every relayed packet, or the
-        // real spawn transform if none has arrived yet), so it's always safe to
-        // include every model in this dump using its real current transform.
-        int cursor = 8;
-        for (auto model : snapshot) {
-            godot::Vector3 position = model -> get_sync_position();
-            godot::Vector3 rotation = model -> get_sync_rotation();
-            godot::Vector3 scale = model -> get_sync_scale();
-            // Always zero velocity in state dump — continuous on_sync_entities corrects
-            // position within frames. Real velocity causes BUFFER_DELAY extrapolation error.
-            godot::Vector3 velocity;
-            int written = Engine::ISyncable::encode_entry(buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), position, rotation, velocity, scale);
-            cursor += written;
-        }
-        buf.resize(cursor);
-        wu32(4, (uint32_t)(cursor - 8)); // payload_bytes
-
-        // Send reliable unicast to the joining peer via RPC.
-        if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
-
-        log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)",
-            peer_id, count, buf.size()));
-    }
-    #endif
-
-
-    // Checkers //
-    bool Network::is_connected() const {
-        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTED;
-    }
-
-    bool Network::is_connecting() const {
-        return peer.is_valid() && peer -> get_connection_status() == godot::MultiplayerPeer::CONNECTION_CONNECTING;
-    }
-
-    #if !defined(VSDK_Client)
-    bool Network::is_peer_valid(int peer_id) const {
-        return peer_id > 0 && connected_peers.count(peer_id) > 0;
-    }
-
-    void Network::assert_peer(int peer_id) const {
-        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
-    }
-    #endif
-
-
-    // Getters //
-    int Network::get_peer_id() const {
-        auto tree = get_scene_tree();
-        if (!tree) return 0;
-        auto mp = tree -> get_multiplayer();
-        return mp.is_valid() ? mp -> get_unique_id() : 0;
-    }
-
-    double Network::get_peer_rtt(int peer_id) const {
-        #if !defined(VSDK_Client)
-        if (!is_peer_valid(peer_id)) return -1.0;
-        #endif
-        auto ep = _enet_peer_for(peer, peer_id);
-        if (!ep.is_valid()) return -1.0;
-        return ep -> get_statistic(godot::ENetPacketPeer::PEER_ROUND_TRIP_TIME);
-    }
-
-    double Network::get_peer_packet_loss(int peer_id) const {
-        #if !defined(VSDK_Client)
-        if (!is_peer_valid(peer_id)) return -1.0;
-        #endif
-        auto ep = _enet_peer_for(peer, peer_id);
-        if (!ep.is_valid()) return -1.0;
-        return ep -> get_statistic(godot::ENetPacketPeer::PEER_PACKET_LOSS)/ENET_PEER_PACKET_LOSS_SCALE;
-    }
-
-    int Network::get_fps_limit() const {
-        #if defined(VSDK_Client)
-        // 0 means "no limit" on either side, so it only wins when both are 0;
-        // otherwise the stricter (lower) of the two applies.
-        return fps_limit_server <= 0 ? fps_limit_client
-            : (fps_limit_client <= 0 ? fps_limit_server : std::min(fps_limit_server, fps_limit_client));
-        #else
-        return fps_limit;
-        #endif
-    }
-
-    Engine::ISyncable::Config& Network::get_sync_config() {
-        return Engine::ISyncable::sync_config;
-    }
-
-    Engine::ISyncable* Network::find_syncable(uint32_t net_id) {
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-        auto it = sync_id_map.find(net_id);
-        return (it != sync_id_map.end()) ? it -> second : nullptr;
-    }
-
-    #if defined(VSDK_Client)
-    std::string Network::get_server_ip() const { return reconnect_ip; }
-    int Network::get_server_port() const { return reconnect_port; }
-    int Network::get_server_http_port() const { return reconnect_http_port; }
-    std::string Network::get_server_name() const { return server_name; }
-    std::string Network::get_server_logo_url() const { return server_logo_url; }
-    int Network::get_server_players() const { return server_players; }
-    int Network::get_server_max_peers() const { return server_max_peers; }
-    #else
-    std::string Network::get_server_ip() const {
-        return server_ip;
-    }
-
-    const std::unordered_set<int>& Network::get_connected_peers() const { return connected_peers; }
-    int  Network::get_peer_count() const { return static_cast<int>(connected_peers.size()); }
-
-    std::string Network::get_peer_serial(int peer_id) const {
-        auto it = peer_serials.find(peer_id);
-        return it != peer_serials.end() ? it -> second : std::string();
-    }
-
-    const Config::Server& Network::get_server_config() const {
-        return *server_config;
-    }
-    #endif
-
-
-    // Setters //
-    void Network::set_fps_limit(int limit) {
-        Engine::Core::get_singleton() -> execute([limit]() { Internal::set_fps_limit(limit); });
-    }
-
-    #if defined(VSDK_Client)
-    void Network::set_kicked(const std::string& reason) {
-        kicked = true;
-        kick_reason = reason;
-    }
-    #endif
-
-
-    // Misc //
-    void Network::send(const Tool::Stack& stack, int peer_id) {
-        Engine::Core::get_singleton() -> execute([stack, peer_id]() { Internal::send(stack, peer_id); });
-    }
-
-    void Network::broadcast(const Tool::Stack& stack)      { send(stack, 0); }
-    void Network::send_to_server(const Tool::Stack& stack) { send(stack, 1); }
-
-    // Sync is routed through Godot's RPC layer (on_sync_entities / on_sync_client /
-    // on_sync_state) to avoid scene_cache_interface conflicts with the normal
-    // MultiplayerAPI path.
-    void Network::broadcast_sync(const godot::PackedByteArray& data) {
-        Engine::Core::get_singleton() -> execute([data]() { Internal::broadcast_sync(data); });
-    }
-
-    void Network::send_sync_to_server(const godot::PackedByteArray& data) {
-        Engine::Core::get_singleton() -> execute([data]() { Internal::send_sync_to_server(data); });
-    }
-
-    // Called by Engine::Network::on_sync_entities (unreliable) and on_sync_state (reliable).
-    // All sync packets use VSST batch format — no single-model packets.
-    void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
-        if (data.size() < 8) return;
-        if (Engine::ISyncable::read_u32(data, 0) != STATE_DUMP_MAGIC) return;
-        uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 4);
-        if ((uint64_t)data.size() < 8ull + payload_bytes) return;
-
-        int my_id = get_peer_id();
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-
-        int offset = 8;
-        int end    = 8 + (int)payload_bytes;
-        while (offset < end) {
-            uint32_t net_id = 0;
-            uint16_t stamp = 0;
-            godot::Vector3 position, rotation, velocity, scale;
-
-            const int consumed = Engine::ISyncable::decode_entry(data, offset, (int)data.size(), net_id, stamp, position, rotation, velocity, scale);
-            if (consumed < 0) break;
-            offset += consumed;
-
-            auto it_model = sync_id_map.find(net_id);
-            Engine::ISyncable* model = (it_model != sync_id_map.end()) ? it_model -> second : nullptr;
-            const bool own = model && model -> get_sync_authority() == my_id;
-            #if defined(VSDK_Client)
-            // Most likely still mid-registration (see poll()), so buffer it instead of dropping it
-            if (!model) defer_transform_sync(net_id, position, rotation, velocity, scale);
-            #endif
-            if (!model || own) continue;
-            model -> sync_rx_stamp = stamp;
-            model -> apply_sync(position, rotation, velocity, scale);
-        }
-    }
-
-    // Called by Engine::Network::on_sync_client — batched client-auth upload on server.
-    // Client packet layout: [sender u32][VSST magic u32][count u32][N*28 bytes]
-    void Network::dispatch_client_sync(const godot::PackedByteArray& data, int sender) {
-        #if !defined(VSDK_Client)
-        if (data.size() < 12) return;
-        if (connected_peers.find(sender) == connected_peers.end()) return;
-        if ((int)Engine::ISyncable::read_u32(data, 0) != sender) { report_violation(sender, "sync", "spoofed"); return; } // anti-spoof
-        if (Engine::ISyncable::read_u32(data, 4) != STATE_DUMP_MAGIC) return;
-
-        uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 8);
-        if ((uint64_t)data.size() < 12ull + payload_bytes) return;
-
-        // Decode only the declared frame: entries must not read or relay bytes past the logical end.
-        const godot::PackedByteArray frame = data.slice(0, 12 + (int)payload_bytes);
-
-        // Only the server's state is updated here. sync_tick() relays it, batched per peer
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-        int offset = 12;
-        int end    = 12 + (int)payload_bytes;
-        while (offset < end) {
-            uint32_t net_id = 0;
-            uint16_t stamp = 0;
-            godot::Vector3 position, rotation, velocity, scale;
-            const int consumed = Engine::ISyncable::decode_entry(frame, offset, (int)frame.size(), net_id, stamp, position, rotation, velocity, scale);
-            if (consumed < 0) { report_violation(sender, "sync", "malformed", net_id); break; }
-
-            auto it = sync_id_map.find(net_id);
-            Engine::ISyncable* model = (it != sync_id_map.end()) ? it -> second : nullptr;
-
-            // Only the entity's syncer may update it
-            const bool authorized = model && model -> get_sync_authority() == sender;
-            // An entity that exists but belongs to someone else. Unknown ids are not reported: entities can be destroyed while a client's packet is in flight
-            if (model && !authorized) report_violation(sender, "sync", "unauthorized", net_id);
-
-            if (authorized) {
-                model -> sync_rx_stamp = stamp;
-                model -> apply_sync(position, rotation, velocity, scale);
-                model -> sync_last_position   = position;
-                model -> sync_last_rotation   = rotation;
-                model -> sync_last_velocity   = velocity;
-                model -> sync_last_scale = scale;
-                model -> sync_idle       = 0.0f;
-                model -> sync_dirty      = true;
-                model -> sync_received   = true;
-            }
-            offset += consumed;
-        }
-        #endif
-    }
-
-    void Network::defer(std::function<void()> exec) {
-        Engine::Core::get_singleton() -> enqueue(std::move(exec));
-    }
-
-    #if !defined(VSDK_Client)
-    void Network::report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id) {
-        if (peer_id <= 0) return;
-        constexpr auto window = std::chrono::seconds(1);
-        int count = 0;
-        {
-            std::lock_guard<std::mutex> lock(violation_mutex);
-            if (violation_rate.size() > 1024) violation_rate.clear(); // peers that left are erased on disconnect, this only bounds a pathological case
-            auto& rate = violation_rate[{ peer_id, category, reason }];
-            const auto now = std::chrono::steady_clock::now();
-            ++rate.pending;
-            // First one goes out immediately, the rest are counted and sent at most once per window
-            if (rate.emitted && now - rate.last_emit < window) return;
-            rate.emitted = true;
-            rate.last_emit = now;
-            count = rate.pending;
-            rate.pending = 0;
-        }
-        log("warn", fmt::format("peer {} anticheat: {}:{} (net_id={}, x{})", peer_id, category, reason, net_id, count));
-        // Always deferred to the core queue: callers sit inside RPC handlers and inside the sync loop (which holds sync_models_mutex),
-        // and a script handler must not run there (it could destroy the entity being processed or take the same lock)
-        Engine::Core::get_singleton() -> enqueue([peer_id, category, reason, net_id, count]() {
-            Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::StackValue((int32_t)peer_id), Tool::StackValue(reason), Tool::StackValue((int32_t)net_id), Tool::StackValue((int32_t)count));
-        });
     }
     #endif
 }
