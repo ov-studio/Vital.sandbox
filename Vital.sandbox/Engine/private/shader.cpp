@@ -113,7 +113,6 @@ namespace Vital::Engine {
             auto name = static_cast<godot::String>(dict.get("name", godot::String()));
             if (Tool::to_std_string(name) == SENTINEL) {
                 sentinel_found = true;
-                break;
             }
         }
         if (!sentinel_found) return false;
