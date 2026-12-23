@@ -932,7 +932,7 @@ namespace Vital::Manager {
         //    NO authority check — the whole point of on_force_transform is to override
         //    the owning client's position regardless of who holds sync authority.
         {
-            godot::Vector3 position, rotation, scale = godot::Vector3(1,1,1);
+            godot::Vector3 position, rotation, scale = godot::Vector3(1, 1, 1);
             bool found = false;
             {
                 std::lock_guard<std::mutex> lock(pending_mutex);
