@@ -107,13 +107,22 @@ namespace Vital::Engine {
 
     bool Shader::Internal::validate_compiled(godot::Ref<godot::Shader>& shader) {
         auto list = shader -> get_shader_uniform_list();
-        bool sentinel_found = false;
         for (int i = 0; i < list.size(); i++) {
             auto dict = static_cast<godot::Dictionary>(list[i]);
             auto name = static_cast<godot::String>(dict.get("name", godot::String()));
-            if (Tool::to_std_string(name) == SENTINEL) {
-                sentinel_found = true;
-            }
+            if (Tool::to_std_string(name) == SENTINEL) return true;
+        }
+        return false;
+    }
+
+    void Shader::Internal::copy_params(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source, godot::Ref<godot::ShaderMaterial> target) {
+        auto list = shader -> get_shader_uniform_list();
+        for (int i = 0; i < list.size(); i++) {
+            auto dict = static_cast<godot::Dictionary>(list[i]);
+            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
+            if (Tool::to_std_string(godot::String(name)) == SENTINEL) continue;
+            godot::Variant value = source -> get_shader_parameter(name);
+            if (value.get_type() != godot::Variant::NIL) target -> set_shader_parameter(name, value);
         }
         if (!sentinel_found) return false;
         return true;
