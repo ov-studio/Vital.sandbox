@@ -80,8 +80,8 @@ namespace Vital::Manager {
     }
 
     void Network::Internal::reset_window_icon() {
-        if (!Internal::icon_custom) return;
-        Internal::icon_custom = false;
+        if (!Internal::custom_icon) return;
+        Internal::custom_icon = false;
         godot::Ref<godot::Texture2D> texture = godot::ResourceLoader::get_singleton() -> load(godot::ProjectSettings::get_singleton() -> get_setting("application/config/icon"));
         if (!texture.is_valid()) return;
         godot::Ref<godot::Image> image = texture -> get_image();
@@ -104,7 +104,7 @@ namespace Vital::Manager {
         else if (memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WEBP", 4) == 0) status = image -> load_webp_from_buffer(buffer);
         if (status != godot::OK) return;
         godot::DisplayServer::get_singleton() -> set_icon(image);
-        Internal::icon_custom = true;
+        Internal::custom_icon = true;
     }
     #else
     bool Network::Internal::parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
