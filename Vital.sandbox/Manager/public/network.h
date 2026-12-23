@@ -278,17 +278,15 @@ namespace Vital::Manager {
             void dispatch_sync_batch(const godot::PackedByteArray& data);
             void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
 
-            static void defer(std::function<void()> exec);
-
             template<typename... Args>
             static void rpc(bool deferred, const char* method, Args... args) {
-                if (deferred) defer([method, args...]() { dispatch_rpc(-1, method, args...); });
+                if (deferred) Engine::Core::get_singleton() -> enqueue([method, args...]() { dispatch_rpc(-1, method, args...); });
                 else dispatch_rpc(-1, method, args...);
             }
 
             template<typename... Args>
             static void rpc_id(bool deferred, int peer_id, const char* method, Args... args) {
-                if (deferred) defer([peer_id, method, args...]() { dispatch_rpc(peer_id, method, args...); });
+                if (deferred) Engine::Core::get_singleton() -> enqueue([peer_id, method, args...]() { dispatch_rpc(peer_id, method, args...); });
                 else dispatch_rpc(peer_id, method, args...);
             }
             #if !defined(VSDK_Client)
