@@ -458,7 +458,7 @@ namespace Vital::Engine {
         instance -> surface_materials.push_back(clone);
         return clone;
     }
-};
+}
 
 namespace Vital::Engine {
     godot::Ref<godot::ShaderMaterial> Shader::Draw_Clone_Pool::next(godot::Ref<godot::Shader> shader, godot::Ref<godot::ShaderMaterial> source) {
