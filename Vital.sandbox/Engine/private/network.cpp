@@ -339,22 +339,9 @@ namespace Vital::Engine {
     #endif
 
 
-    // Setters //
-    void Network::set_handler(const std::string& type, std::function<void(const Payload&)> handler) {
-        handlers[type] = std::move(handler);
-    }
-
-
-    // Misc //
-    void Network::signal(const std::string& type, const Payload& payload) {
-        auto it = handlers.find(type);
-        if (it != handlers.end()) it -> second(payload);
-    }
-
-
     // Events //
-    void Network::on_auth(int id, godot::PackedByteArray data) { 
-        signal("auth", { id, data }); 
+    void Network::on_auth(int id, godot::PackedByteArray data) {
+        Manager::Network::get_singleton() -> on_auth(id, data);
     }
 
     void Network::on_receive(godot::Dictionary data) {
@@ -370,33 +357,33 @@ namespace Vital::Engine {
         #endif
     }
 
-    void Network::on_peer_authentication_failed(int id) { 
-        signal("peer_authentication_failed", { id }); 
+    void Network::on_peer_authentication_failed(int id) {
+        Manager::Network::get_singleton() -> on_peer_authentication_failed(id);
     }
 
     #if defined(VSDK_Client)
-    void Network::on_authenticating(int id) { 
-        signal("authenticating", { id }); 
+    void Network::on_authenticating(int id) {
+        Manager::Network::get_singleton() -> on_authenticating(id);
     }
 
-    void Network::on_connected_to_server() { 
-        signal("connected_to_server"); 
+    void Network::on_connected_to_server() {
+        Manager::Network::get_singleton() -> on_connected_to_server();
     }
 
-    void Network::on_connection_failed() { 
-        signal("connection_failed"); 
+    void Network::on_connection_failed() {
+        Manager::Network::get_singleton() -> on_connection_failed();
     }
 
-    void Network::on_server_disconnected() { 
-        signal("server_disconnected"); 
+    void Network::on_server_disconnected() {
+        Manager::Network::get_singleton() -> on_server_disconnected();
     }
     #else
-    void Network::on_peer_connected(int id) { 
-        signal("peer_connected", { id }); 
+    void Network::on_peer_connected(int id) {
+        Manager::Network::get_singleton() -> on_peer_connected(id);
     }
 
-    void Network::on_peer_disconnected(int id) { 
-        signal("peer_disconnected", { id }); 
+    void Network::on_peer_disconnected(int id) {
+        Manager::Network::get_singleton() -> on_peer_disconnected(id);
     }
     #endif
 
