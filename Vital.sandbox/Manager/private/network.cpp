@@ -161,6 +161,7 @@ namespace Vital::Manager {
                         Internal::emit_connect_fail("version-mismatch", status);
                         return false;
                     }
+                    
                     Manager::Asset::get_singleton() -> set_server_http_ip(ip);
                     if (doc.HasMember("name") && doc["name"].IsString()) Manager::Network::get_singleton() -> server_name = doc["name"].GetString();
                     if (doc.HasMember("players") && doc["players"].IsInt()) Manager::Network::get_singleton() -> server_players = doc["players"].GetInt();
@@ -182,7 +183,6 @@ namespace Vital::Manager {
         Manager::Asset::get_singleton() -> set_server_id(ip, port);
         Manager::Network::get_singleton() -> create();
         Manager::Network::get_singleton() -> peer.instantiate();
-
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
         if (err != godot::OK) {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
@@ -193,18 +193,17 @@ namespace Vital::Manager {
             Internal::emit_connect_fail("connect-error", status);
             return false;
         }
-
         auto tree = Internal::get_scene_tree();
         if (!tree) {
             Manager::Network::get_singleton() -> peer.unref();
             return false;
         }
-
         if (!Manager::Network::get_singleton() -> setup_authentication()) {
             Manager::Network::get_singleton() -> peer.unref();
             Internal::emit_connect_fail("connect-error");
             return false;
         }
+
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
         Manager::Network::get_singleton() -> reconnect_ip = ip;
