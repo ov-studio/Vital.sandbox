@@ -1107,6 +1107,7 @@ namespace Vital::Manager {
     }
     #endif
 
+
     // Setters //
     void Network::set_fps_limit(int limit) {
         Engine::Core::get_singleton() -> execute([limit]() { 
@@ -1120,6 +1121,7 @@ namespace Vital::Manager {
         kick_reason = reason;
     }
     #endif
+
 
     // Misc //
     void Network::send(const Tool::Stack& stack, int peer_id) {
@@ -1249,6 +1251,7 @@ namespace Vital::Manager {
     }
     #endif
 
+    
     // Events //
     void Network::on_auth(int id, const godot::PackedByteArray& data) {
         #if !defined(VSDK_Client)
