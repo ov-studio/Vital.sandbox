@@ -45,7 +45,6 @@ namespace Vital::Manager {
                     static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;
                     static constexpr float SYNC_STALE_UPLOAD = 0.25f;
                     static constexpr int SYNC_FAR_IDLE_PERIODS = 5;
-                    static constexpr uint32_t STATE_DUMP_MAGIC = 0x56535354u;
                     static constexpr double ENET_PEER_PACKET_LOSS_SCALE = 65536.0;
                     static constexpr uint8_t AUTH_VERSION = 2;
                     static constexpr int AUTH_MAX_PAYLOAD = 512;
@@ -61,7 +60,6 @@ namespace Vital::Manager {
 
 
                     // Helpers //
-                    static void write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value);
                     #if defined(VSDK_Client)
                     static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     #endif
