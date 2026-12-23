@@ -41,15 +41,15 @@ namespace Vital::Manager {
             struct Internal {
                 public:
                     // Constants //
-                    static constexpr int SYNC_PAYLOAD_LIMIT = 1188;
-                    static constexpr float SYNC_REFRESH_INTERVAL = 1.0f;
-                    static constexpr float SYNC_STALE_UPLOAD = 0.25f;
-                    static constexpr int SYNC_FAR_IDLE_PERIODS = 5;
+                    static constexpr int SYNC_PAYLOAD_LIMIT             = 1188;
+                    static constexpr float SYNC_REFRESH_INTERVAL        = 1.0f;
+                    static constexpr float SYNC_STALE_UPLOAD            = 0.25f;
+                    static constexpr int SYNC_FAR_IDLE_PERIODS          = 5;
                     static constexpr double ENET_PEER_PACKET_LOSS_SCALE = 65536.0;
-                    static constexpr uint8_t AUTH_VERSION = 2;
-                    static constexpr int AUTH_MAX_PAYLOAD = 512;
-                    static constexpr int AUTH_MAX_FINGERPRINT = 256;
-                    static constexpr double AUTH_TIMEOUT = 5.0;
+                    static constexpr uint8_t AUTH_VERSION               = 2;
+                    static constexpr int AUTH_MAX_PAYLOAD               = 512;
+                    static constexpr int AUTH_MAX_FINGERPRINT           = 256;
+                    static constexpr double AUTH_TIMEOUT                = 5.0;
 
 
                     // Members //
