@@ -107,29 +107,19 @@ namespace Vital::Manager {
             std::vector<Engine::ISyncable*> sync_pending;
             std::mutex sync_pending_mutex;
             #if defined(VSDK_Client)
+            std::mutex pending_mutex;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
-            std::mutex pending_shape_mutex;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>> pending_transform_syncs;
-            std::mutex pending_transform_mutex;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3>> pending_force_transform_syncs;
-            std::mutex pending_force_transform_mutex;
             std::unordered_map<uint32_t, uint32_t> pending_reparent_syncs;
-            std::mutex pending_reparent_mutex;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_visible_syncs;
-            std::mutex pending_component_visible_mutex;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, bool>>> pending_component_render_syncs;
-            std::mutex pending_component_render_mutex;
             std::unordered_map<uint32_t, std::vector<std::pair<godot::String, godot::Transform3D>>> pending_component_transform_syncs;
-            std::mutex pending_component_transform_mutex;
             struct Pending_Blendshape { godot::String component; godot::String blend_shape; float value; };
             std::unordered_map<uint32_t, std::vector<Pending_Blendshape>> pending_blendshape_syncs;
-            std::mutex pending_blendshape_mutex;
             std::array<std::unordered_map<uint32_t, int>, 2> pending_world_syncs;
-            std::mutex pending_world_mutex;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
-            std::mutex pending_anim_layer_mutex;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, bool, std::vector<std::string>>>> pending_anim_layer_filter_syncs;
-            std::mutex pending_anim_layer_filter_mutex;
             #endif
             godot::PackedByteArray sync_batch_buf;
 
