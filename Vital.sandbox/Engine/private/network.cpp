@@ -358,7 +358,7 @@ namespace Vital::Engine {
     }
 
     void Network::on_receive(godot::Dictionary data) {
-        try { Manager::Network::get_singleton() -> on_packet_received(data); }
+        try { Manager::Network::get_singleton() -> on_receive(data); }
         catch (const std::exception& e) { Tool::print("warn", fmt::format("Vital.network: dropped malformed packet - {}", e.what())); }
         catch (...) { Tool::print("warn", "Vital.network: dropped malformed packet"); }
     }
