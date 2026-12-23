@@ -33,6 +33,8 @@
 // Vital: Manager: Network //
 //////////////////////////////
 
+// TODO: Improve
+
 namespace Vital::Manager {
     // Internals //
     godot::SceneTree* Network::Internal::get_scene_tree() {
