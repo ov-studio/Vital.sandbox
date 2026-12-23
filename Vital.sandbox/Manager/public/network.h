@@ -230,36 +230,6 @@ namespace Vital::Manager {
             bool has_pending_reparent(uint32_t child_net_id);
             #else
             bool is_peer_valid(int peer_id) const;
-            void assert_peer(int peer_id) const;
-            #endif
-
-
-            // Getters //
-            int get_peer_id() const;
-            double get_peer_rtt(int peer_id) const;
-            double get_peer_packet_loss(int peer_id) const;
-            int get_fps_limit() const;
-            Engine::ISyncable::Config& get_sync_config();
-
-            Engine::ISyncable* find_syncable(uint32_t net_id);
-
-            Engine::Network* get_node() const;
-            #if defined(VSDK_Client)
-            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale);
-            std::string get_server_ip() const;
-            int get_server_port() const;
-            int get_server_http_port() const;
-            std::string get_server_name() const;
-            std::string get_server_logo_url() const;
-            int get_server_players() const;
-            int get_server_max_peers() const;
-            #else
-            std::string get_server_ip() const;
-            const std::unordered_set<int>& get_connected_peers() const;
-            int get_peer_count() const;
-            int get_admitted_count() const;
-            std::string get_peer_serial(int peer_id) const;
-            const Config::Server& get_server_config() const;
             #endif
 
 
@@ -270,6 +240,30 @@ namespace Vital::Manager {
             #endif
 
 
+            // Getters //
+            Engine::Network* get_node() const;
+            int get_peer_id() const;
+            double get_peer_rtt(int peer_id) const;
+            double get_peer_packet_loss(int peer_id) const;
+            int get_fps_limit() const;
+            Engine::ISyncable::Config& get_sync_config();
+            std::string get_server_ip() const;
+            #if defined(VSDK_Client)
+            int get_server_port() const;
+            int get_server_http_port() const;
+            std::string get_server_name() const;
+            std::string get_server_logo_url() const;
+            int get_server_players() const;
+            int get_server_max_peers() const;
+            #else
+            const std::unordered_set<int>& get_connected_peers() const;
+            int get_peer_count() const;
+            int get_admitted_count() const;
+            std::string get_peer_serial(int peer_id) const;
+            const Config::Server& get_server_config() const;
+            #endif
+
+
             // Misc //
             void send(const Tool::Stack& stack, int peer_id = 0);
             void broadcast(const Tool::Stack& stack);
@@ -277,6 +271,12 @@ namespace Vital::Manager {
             void broadcast_sync(const godot::PackedByteArray& data);
             void dispatch_sync_batch(const godot::PackedByteArray& data);
             void dispatch_client_sync(const godot::PackedByteArray& data, int sender);
+            Engine::ISyncable* find_syncable(uint32_t net_id);
+            #if defined(VSDK_Client)
+            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale);
+            #else
+            void assert_peer(int peer_id) const;
+            #endif
 
             template<typename... Args>
             static void rpc(bool deferred, const char* method, Args... args) {
