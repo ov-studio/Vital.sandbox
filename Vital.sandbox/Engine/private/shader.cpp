@@ -326,8 +326,6 @@ namespace Vital::Engine {
             if (auto parent = quad -> get_parent()) parent -> remove_child(quad);
             quad -> queue_free();
         }
-        instance -> postprocess.quad_id = godot::ObjectID();
-        instance -> postprocess.material.unref();
     }
 
     void Shader::Internal::postprocess_draw(Shader* instance) {
@@ -366,16 +364,7 @@ namespace Vital::Engine {
             cam -> add_child(quad);
         }
         quad -> set_position(godot::Vector3(0, 0, -(cam -> get_near() + 0.001f)));
-
-        auto list = instance -> shader -> get_shader_uniform_list();
-        for (int i = 0; i < list.size(); i++) {
-            auto dict = static_cast<godot::Dictionary>(list[i]);
-            godot::StringName name = static_cast<godot::String>(dict.get("name", godot::String()));
-            std::string sname = Tool::to_std_string(godot::String(name));
-            if (sname == SENTINEL) continue;
-            godot::Variant v = instance -> material -> get_shader_parameter(name);
-            if (v.get_type() != godot::Variant::NIL) instance -> postprocess.material -> set_shader_parameter(name, v);
-        }
+        copy_params(instance -> shader, instance -> material, instance -> postprocess.material);
         instance -> postprocess.last_frame = godot::Engine::get_singleton() -> get_process_frames();
         quad -> set_visible(true);
     }
