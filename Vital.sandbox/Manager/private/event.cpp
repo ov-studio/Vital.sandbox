@@ -148,6 +148,6 @@ void vsdk_initialize() {
         #if defined(VSDK_Client)
         Vital::Manager::Discord::get_singleton() -> process();
         #endif
-        Vital::Manager::Network::get_singleton() -> poll(arguments.array[0].as<double>());
+        Vital::Manager::Network::get_singleton() -> poll();
     });
 }
