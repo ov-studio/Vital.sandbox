@@ -196,7 +196,6 @@ namespace Vital::Manager {
             void reset();
             void replay_pending_syncs(Engine::ISyncable* entity, bool smooth = false);
             void destroy_all_syncables();
-
             void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id);
             void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1, 1, 1));
             void defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params);
@@ -208,7 +207,6 @@ namespace Vital::Manager {
             void defer_world_sync(uint32_t net_id, int value, bool dimension);
             void defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time);
             void defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths);
-
             void apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
             void apply_server_fps_limit(int limit);
             void connect_to_server(const std::string& ip, int port, int http_port = -1);
