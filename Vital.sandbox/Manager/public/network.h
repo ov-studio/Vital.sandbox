@@ -260,19 +260,9 @@ namespace Vital::Manager {
 
             Engine::ISyncable* find_syncable(uint32_t net_id);
 
-            Engine::Network* get_node() const { return node; }
+            Engine::Network* get_node() const;
             #if defined(VSDK_Client)
-            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale) {
-                std::lock_guard<std::mutex> lock(pending_mutex);
-                auto it = pending_force_transform_syncs.find(net_id);
-                if (it == pending_force_transform_syncs.end()) return false;
-                out_position = std::get<0>(it -> second);
-                out_rotation = std::get<1>(it -> second);
-                out_scale = std::get<2>(it -> second);
-                pending_force_transform_syncs.erase(it);
-                return true;
-            }
-
+            bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale);
             std::string get_server_ip() const;
             int get_server_port() const;
             int get_server_http_port() const;
@@ -284,7 +274,7 @@ namespace Vital::Manager {
             std::string get_server_ip() const;
             const std::unordered_set<int>& get_connected_peers() const;
             int get_peer_count() const;
-            int get_admitted_count() const { return admitted_count.load(); }
+            int get_admitted_count() const;
             std::string get_peer_serial(int peer_id) const;
             const Config::Server& get_server_config() const;
             #endif
@@ -324,8 +314,8 @@ namespace Vital::Manager {
 
 
             // Events //
-            void on_packet_received(godot::Dictionary data);
             void on_auth_data(int id, const godot::PackedByteArray& data);
+            void on_packet_received(godot::Dictionary data);
             void on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
             void on_authenticating(int id);
