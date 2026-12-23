@@ -272,8 +272,6 @@ namespace Vital::Sandbox::API {
             );
         }
 
-        // Records (or re-prioritises) an assignment and resolves the surfaces it covers.
-        // Returns the number of surfaces on live models that matched.
         static int assign(Instance* owner, const std::string& env, uint64_t target,
                           const std::string& component, const std::string& material, int priority, bool layered) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
@@ -286,9 +284,6 @@ namespace Vital::Sandbox::API {
             return static_cast<int>(touched.size());
         }
 
-        // Removes this shader's assignments on `target` that are covered by the given patterns,
-        // then hands the surfaces over to whatever is next in line.
-        // Returns the number of surfaces that were re-resolved.
         static int unassign(Instance* owner, uint64_t target, const std::string& component_pattern, const std::string& material_pattern) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
             prune_dead_targets();
