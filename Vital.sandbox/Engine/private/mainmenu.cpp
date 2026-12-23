@@ -569,9 +569,7 @@ namespace Vital::Engine {
                 }
                 set_state("ready", "Ready to install");
             }
-            catch (const std::exception& ex) {
-                set_state("error", ex.what());
-            }
+            catch (const std::exception& ex) { set_state("error", ex.what()); }
         });
     }
 
@@ -604,7 +602,6 @@ namespace Vital::Engine {
                 push_updates();
                 return;
             }
-            // Restarts into the updater script, shutting this client down
             if (!Manager::Update::restart(file)) {
                 {
                     std::lock_guard<std::mutex> lock(update_mutex);
