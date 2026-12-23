@@ -101,7 +101,6 @@ namespace Vital::Sandbox::API {
             return best;
         }
 
-        // Ordered bottom to top
         static std::vector<const Registration*> pick_layers(const std::vector<Registration>& list, uint64_t model_id, const std::string& component, const std::string& material) {
             std::vector<const Registration*> layers;
             for (const auto reg : effective(list, model_id, component, material)) {
@@ -235,13 +234,10 @@ namespace Vital::Sandbox::API {
             );
         }
 
-        static int assign(Instance* owner, const std::string& env, uint64_t target,
-                          const std::string& component, const std::string& material, int priority, bool layered) {
+        static int assign(Instance* owner, const std::string& env, uint64_t target, const std::string& component, const std::string& material, int priority, bool layered) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
             prune_dead_targets();
-
             upsert(registrations, registration_sequence, owner, env, target, component, material, priority, layered);
-
             std::unordered_set<std::string> touched;
             refresh(target, component, material, false, touched);
             return static_cast<int>(touched.size());
@@ -250,9 +246,7 @@ namespace Vital::Sandbox::API {
         static int unassign(Instance* owner, uint64_t target, const std::string& component_pattern, const std::string& material_pattern) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
             prune_dead_targets();
-
             auto removed = erase_covered(registrations, owner, target, component_pattern, material_pattern);
-
             std::unordered_set<std::string> touched;
             for (const auto& r : removed) refresh(r.target, r.component_pattern, r.material_pattern, true, touched);
             return static_cast<int>(touched.size());
@@ -272,13 +266,11 @@ namespace Vital::Sandbox::API {
         static void drop_registrations(Predicate&& predicate) {
             std::lock_guard<std::mutex> lock(registrations_mutex);
             prune_dead_targets();
-
             std::vector<Registration> removed;
             for (auto it = registrations.begin(); it != registrations.end();) {
                 if (predicate(*it)) { removed.push_back(*it); it = registrations.erase(it); }
                 else ++it;
             }
-
             std::unordered_set<std::string> touched;
             for (const auto& r : removed) refresh(r.target, r.component_pattern, r.material_pattern, true, touched);
         }
