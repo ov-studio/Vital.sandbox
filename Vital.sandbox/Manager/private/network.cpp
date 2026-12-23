@@ -1421,29 +1421,23 @@ namespace Vital::Manager {
                         auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
                         if (ref_col && ref_col -> mesh_ref.size() > 0) { mesh_ref_params = ref_col -> mesh_ref; break; }
                     }
+
                     godot::Array mesh_children_params;
+                    auto push_vector3 = [](godot::Array& out, const godot::Vector3& value) {
+                        out.push_back(value.x); out.push_back(value.y); out.push_back(value.z);
+                    };
+                    
                     auto pack_mesh_entry = [&](godot::Ref<godot::Shape3D> s2, godot::Transform3D t) {
                         bool is_concave = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr()) != nullptr;
                         mesh_children_params.push_back(is_concave ? godot::String("concave") : godot::String("convex"));
                         auto euler = t.basis.get_euler() * (180.f / 3.14159265358979323846f);
-                        mesh_children_params.push_back(t.origin.x); mesh_children_params.push_back(t.origin.y); mesh_children_params.push_back(t.origin.z);
-                        mesh_children_params.push_back(euler.x); mesh_children_params.push_back(euler.y); mesh_children_params.push_back(euler.z);
-                        if (is_concave) {
-                            auto cs = godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr());
-                            auto faces = cs -> get_faces();
-                            mesh_children_params.push_back((int)faces.size());
-                            for (int fi = 0; fi < faces.size(); fi++) {
-                                mesh_children_params.push_back(faces[fi].x); mesh_children_params.push_back(faces[fi].y); mesh_children_params.push_back(faces[fi].z);
-                            }
-                        }
-                        else {
-                            auto cs = godot::Object::cast_to<godot::ConvexPolygonShape3D>(s2.ptr());
-                            auto pts = cs -> get_points();
-                            mesh_children_params.push_back((int)pts.size());
-                            for (int pi = 0; pi < pts.size(); pi++) {
-                                mesh_children_params.push_back(pts[pi].x); mesh_children_params.push_back(pts[pi].y); mesh_children_params.push_back(pts[pi].z);
-                            }
-                        }
+                        push_vector3(mesh_children_params, t.origin);
+                        push_vector3(mesh_children_params, euler);
+                        const godot::PackedVector3Array points = is_concave ?
+                            godot::Object::cast_to<godot::ConcavePolygonShape3D>(s2.ptr()) -> get_faces() :
+                            godot::Object::cast_to<godot::ConvexPolygonShape3D>(s2.ptr()) -> get_points();
+                        mesh_children_params.push_back((int)points.size());
+                        for (int pi = 0; pi < points.size(); pi++) push_vector3(mesh_children_params, points[pi]);
                     };
 
                     for (int i = 0; i < parent_node -> get_child_count(); i++) {
