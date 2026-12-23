@@ -119,7 +119,7 @@ namespace Vital::Engine {
             void on_destroy_entity(int net_id);
             void on_set_authority(int net_id, int peer_id);
             void on_reparent_entity(int net_id, int parent_net_id);
-            void on_force_transform(int net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1));
+            void on_force_transform(int net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1, 1, 1));
             void on_spawn_wheel(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
 
             void on_wake_sync();
