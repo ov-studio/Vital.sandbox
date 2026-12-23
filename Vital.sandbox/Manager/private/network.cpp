@@ -1547,9 +1547,7 @@ namespace Vital::Manager {
         log("sbox", "server dropped connection");
         Internal::reset_window_icon();
         unwire_signals();
-        if (peer.is_valid()) peer.unref();
-        auto tree = Internal::get_scene_tree();
-        if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
+        Internal::release_peer();
         Tool::Stack status;
         if (kicked) {
             status.object["kicked"] = Tool::StackValue(true);
