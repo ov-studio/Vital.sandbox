@@ -349,7 +349,6 @@ namespace Vital::Engine {
             instance -> postprocess.material -> set_shader(instance -> shader);
             instance -> postprocess.material -> set_render_priority(godot::Material::RENDER_PRIORITY_MIN);
         }
-
         if (!quad) {
             godot::Ref<godot::QuadMesh> mesh;
             mesh.instantiate();
