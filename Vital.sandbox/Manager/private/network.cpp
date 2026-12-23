@@ -221,6 +221,7 @@ namespace Vital::Manager {
             Internal::emit_connect_fail("no-previous-server");
             return false;
         }
+
         Manager::Network::get_singleton() -> log("sbox", fmt::format("reconnecting to {}:{}", Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port));
         return Internal::connect_to_server(Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port, Manager::Network::get_singleton() -> reconnect_http_port);
     }
