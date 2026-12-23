@@ -74,14 +74,14 @@ namespace Vital::Manager {
 
 
                     // Misc //
-                    #if !defined(VSDK_Client)
-                    static bool host(Config::Server& config);
-                    static bool close();
-                    static void disconnect_peer(int peer_id, const std::string& reason);
-                    #else
+                    #if defined(VSDK_Client)
                     static bool connect_to_server(const std::string& ip, int port, int http_port);
                     static bool reconnect();
                     static bool disconnect_from_server();
+                    #else
+                    static bool host(Config::Server& config);
+                    static bool close();
+                    static void disconnect_peer(int peer_id, const std::string& reason);
                     #endif
                     static bool send(const Tool::Stack& stack, int peer_id);
                     static bool broadcast_sync(const godot::PackedByteArray& data);
@@ -193,18 +193,11 @@ namespace Vital::Manager {
             void enqueue_syncable_registration(Engine::ISyncable* entity);
             void wake_all_syncables();
             void sync_tick(double delta);
-            #if !defined(VSDK_Client)
-            void host(Config::Server& config);
-            void close();
-            void disconnect_peer(int peer_id, const std::string& reason = "");
-            void send_full_state_to_peer(int peer_id);
-            #else
-            void connect_to_server(const std::string& ip, int port, int http_port = -1);
-            void disconnect_from_server();
-            void reconnect();
+            #if defined(VSDK_Client)
             void reset();
             void replay_pending_syncs(Engine::ISyncable* entity, bool smooth = false);
             void destroy_all_syncables();
+
             void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id);
             void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1, 1, 1));
             void defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params);
@@ -216,8 +209,17 @@ namespace Vital::Manager {
             void defer_world_sync(uint32_t net_id, int value, bool dimension);
             void defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time);
             void defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths);
+
             void apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
             void apply_server_fps_limit(int limit);
+            void connect_to_server(const std::string& ip, int port, int http_port = -1);
+            void reconnect();
+            void disconnect_from_server();
+            #else
+            void host(Config::Server& config);
+            void close();
+            void disconnect_peer(int peer_id, const std::string& reason = "");
+            void send_full_state_to_peer(int peer_id);
             #endif
 
 
@@ -226,7 +228,8 @@ namespace Vital::Manager {
             bool is_connecting() const;
             #if !defined(VSDK_Client)
             bool is_peer_valid(int peer_id) const;
-            #else
+            #endif
+            #if defined(VSDK_Client)
             bool has_pending_reparent(uint32_t child_net_id);
             #endif
 
@@ -236,16 +239,16 @@ namespace Vital::Manager {
             int get_fps_limit() const;
             Engine::ISyncable::Config& get_sync_config();
             std::string get_server_ip() const;
-            #if !defined(VSDK_Client)
-            const Config::Server& get_server_config() const;
-            const std::unordered_set<int>& get_connected_peers() const;
-            #else
+            #if defined(VSDK_Client)
             int get_server_port() const;
             int get_server_http_port() const;
             std::string get_server_name() const;
             std::string get_server_logo_url() const;
             int get_server_players() const;
             int get_server_max_peers() const;
+            #else
+            const Config::Server& get_server_config() const;
+            const std::unordered_set<int>& get_connected_peers() const;
             #endif
             
             int get_peer_id() const;
@@ -297,14 +300,14 @@ namespace Vital::Manager {
             void on_auth(int id, const godot::PackedByteArray& data);
             void on_receive(godot::Dictionary data);
             void on_peer_authentication_failed(int id);
-            #if !defined(VSDK_Client)
-            void on_peer_connected(int id);
-            void on_peer_disconnected(int id);
-            #else
+            #if defined(VSDK_Client)
             void on_authenticating(int id);
             void on_connected_to_server();
             void on_connection_failed();
             void on_server_disconnected();
+            #else
+            void on_peer_connected(int id);
+            void on_peer_disconnected(int id);
             #endif
     };
 }
