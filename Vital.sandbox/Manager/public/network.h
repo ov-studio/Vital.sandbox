@@ -297,8 +297,8 @@ namespace Vital::Manager {
 
 
             // Events //
-            void on_auth_data(int id, const godot::PackedByteArray& data);
-            void on_packet_received(godot::Dictionary data);
+            void on_auth(int id, const godot::PackedByteArray& data);
+            void on_receive(godot::Dictionary data);
             void on_peer_authentication_failed(int id);
             #if defined(VSDK_Client)
             void on_authenticating(int id);
