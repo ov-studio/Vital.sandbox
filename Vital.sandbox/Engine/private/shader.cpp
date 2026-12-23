@@ -325,7 +325,7 @@ namespace Vital::Engine {
 
     void Shader::Internal::postprocess_draw(Shader* instance) {
         if (instance -> mode != Mode::Postprocess) return;
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) return;
         auto root = tree -> get_root();
         if (!root) return;
