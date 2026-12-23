@@ -49,10 +49,6 @@ namespace Vital::Manager {
         return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
     }
 
-    void Network::Internal::write_u32(godot::PackedByteArray& buffer, int offset, uint32_t value) {
-        for (int i = 0; i < 4; i++) buffer[offset + i] = (value >> (8 * i)) & 0xFF;
-    }
-
     bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
         if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
@@ -683,8 +679,7 @@ namespace Vital::Manager {
                     const int size = (int)payload.size();
                     godot::PackedByteArray packet;
                     packet.resize(8 + size);
-                    Internal::write_u32(packet, 0, Internal::STATE_DUMP_MAGIC);
-                    Internal::write_u32(packet, 4, static_cast<uint32_t>(size));
+                    Engine::ISyncable::write_frame_header(packet, 0, static_cast<uint32_t>(size));
                     memcpy(packet.ptrw() + 8, payload.data(), size);
                     node -> rpc_id(peers[i], "on_sync_entities", packet);
                 }
@@ -698,9 +693,8 @@ namespace Vital::Manager {
             auto flush = [&]() {
                 if (cursor == 12) return;
                 sync_batch_buf.resize(cursor);
-                Internal::write_u32(sync_batch_buf, 0, (uint32_t)my_id);
-                Internal::write_u32(sync_batch_buf, 4, Internal::STATE_DUMP_MAGIC);
-                Internal::write_u32(sync_batch_buf, 8, (uint32_t)(cursor - 12));
+                Engine::ISyncable::write_u32(sync_batch_buf, 0, (uint32_t)my_id);
+                Engine::ISyncable::write_frame_header(sync_batch_buf, 4, (uint32_t)(cursor - 12));
                 node -> rpc_id(1, "on_sync_client", sync_batch_buf);
                 cursor = 12;
             };
@@ -1272,7 +1266,6 @@ namespace Vital::Manager {
         godot::PackedByteArray buf;
         buf.resize(8 + count * Engine::ISyncable::SYNC_PACKET_MAX);
 
-        Internal::write_u32(buf, 0, Internal::STATE_DUMP_MAGIC);
         // [4..7] will be filled with payload_bytes after encoding.
 
         // Every model goes into the dump.
@@ -1303,7 +1296,7 @@ namespace Vital::Manager {
             cursor += written;
         }
         buf.resize(cursor);
-        Internal::write_u32(buf, 4, (uint32_t)(cursor - 8)); // payload_bytes
+        Engine::ISyncable::write_frame_header(buf, 0, (uint32_t)(cursor - 8));
 
         // Send reliable unicast to the joining peer via RPC.
         if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
@@ -1440,7 +1433,7 @@ namespace Vital::Manager {
     // All sync packets use VSST batch format — no single-model packets.
     void Network::dispatch_sync_batch(const godot::PackedByteArray& data) {
         if (data.size() < 8) return;
-        if (Engine::ISyncable::read_u32(data, 0) != Internal::STATE_DUMP_MAGIC) return;
+        if (Engine::ISyncable::read_u32(data, 0) != Engine::ISyncable::SYNC_FRAME_MAGIC) return;
         uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 4);
         if ((uint64_t)data.size() < 8ull + payload_bytes) return;
 
@@ -1478,7 +1471,7 @@ namespace Vital::Manager {
         if (data.size() < 12) return;
         if (connected_peers.find(sender) == connected_peers.end()) return;
         if ((int)Engine::ISyncable::read_u32(data, 0) != sender) { report_violation(sender, "sync", "spoofed"); return; } // anti-spoof
-        if (Engine::ISyncable::read_u32(data, 4) != Internal::STATE_DUMP_MAGIC) return;
+        if (Engine::ISyncable::read_u32(data, 4) != Engine::ISyncable::SYNC_FRAME_MAGIC) return;
 
         uint32_t payload_bytes = Engine::ISyncable::read_u32(data, 8);
         if ((uint64_t)data.size() < 12ull + payload_bytes) return;
