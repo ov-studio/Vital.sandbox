@@ -1416,7 +1416,7 @@ namespace Vital::Manager {
                     godot::Array mesh_ref_params;
                     for (int i = 0; i < parent_node -> get_child_count(); i++) {
                         auto ref_col = godot::Object::cast_to<Engine::Collision_Shape>(parent_node -> get_child(i));
-                        if (ref_col && ref_col -> mesh_ref.size() > 0) { mesh_ref_params = ref_col -> mesh_ref; break; }
+                        if (ref_col && ref_col -> get_mesh_ref().size() > 0) { mesh_ref_params = ref_col -> get_mesh_ref(); break; }
                     }
 
                     godot::Array mesh_children_params;
