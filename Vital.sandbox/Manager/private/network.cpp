@@ -106,6 +106,7 @@ namespace Vital::Manager {
         if (image -> is_compressed()) image -> decompress();
         godot::DisplayServer::get_singleton() -> set_icon(image);
     }
+
     #else
     bool Network::Internal::parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
         const int size = data.size();
