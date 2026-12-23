@@ -49,6 +49,22 @@ namespace Vital::Manager {
         return godot::Object::cast_to<godot::SceneMultiplayer>(mp.ptr());
     }
 
+    const std::vector<std::pair<const char*, const char*>>& Network::Internal::get_signal_bindings() {
+        static const std::vector<std::pair<const char*, const char*>> bindings = {
+            {"peer_authentication_failed", "on_peer_authentication_failed"},
+            #if defined(VSDK_Client)
+            {"peer_authenticating", "on_authenticating"},
+            {"connected_to_server", "on_connected_to_server"},
+            {"connection_failed", "on_connection_failed"},
+            {"server_disconnected", "on_server_disconnected"}
+            #else
+            {"peer_connected", "on_peer_connected"},
+            {"peer_disconnected", "on_peer_disconnected"}
+            #endif
+        };
+        return bindings;
+    }
+
     bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
         if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
