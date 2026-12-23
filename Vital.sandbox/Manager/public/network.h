@@ -233,13 +233,6 @@ namespace Vital::Manager {
             #endif
 
 
-            // Setters //
-            void set_fps_limit(int limit);
-            #if defined(VSDK_Client)
-            void set_kicked(const std::string& reason);
-            #endif
-
-
             // Getters //
             Engine::Network* get_node() const;
             int get_peer_id() const;
@@ -261,6 +254,13 @@ namespace Vital::Manager {
             int get_admitted_count() const;
             std::string get_peer_serial(int peer_id) const;
             const Config::Server& get_server_config() const;
+            #endif
+
+
+            // Setters //
+            void set_fps_limit(int limit);
+            #if defined(VSDK_Client)
+            void set_kicked(const std::string& reason);
             #endif
 
 
