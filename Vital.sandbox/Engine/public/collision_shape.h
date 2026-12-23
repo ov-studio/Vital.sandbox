@@ -120,10 +120,12 @@ namespace Vital::Engine {
 
             // Getters //
             uint32_t get_parent_net_id() const;
+            godot::Array get_mesh_ref() const;
             static Collision_Shape* find(godot::Node* body);
 
 
             // Setters //
+            void set_mesh_ref(const godot::Array& params);
             #if defined(VSDK_Client)
             void set_debug_visible(bool state);
             static void set_debug_all(bool state);
