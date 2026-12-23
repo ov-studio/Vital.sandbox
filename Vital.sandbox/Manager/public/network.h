@@ -103,6 +103,22 @@ namespace Vital::Manager {
                 bool emitted = false;
             };
 
+            struct SyncUpdate {
+                Engine::ISyncable* model;
+                godot::Vector3 position;
+                godot::Vector3 rotation;
+                godot::Vector3 velocity;
+                godot::Vector3 scale;
+                uint16_t stamp;
+            };
+
+            struct SyncObserver {
+                int peer;
+                godot::Vector3 position;
+                int dimension;
+                int interior;
+            };
+
             #else
             struct Pending_Blendshape { 
                 godot::String component; 
