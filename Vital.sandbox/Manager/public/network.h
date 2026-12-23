@@ -90,6 +90,27 @@ namespace Vital::Manager {
                     static void set_fps_limit(int limit);
             };
 
+            #if !defined(VSDK_Client)  
+            struct AuthRate {
+                std::chrono::steady_clock::time_point start;
+                int count = 0;
+            };
+
+            struct ViolationRate {
+                std::chrono::steady_clock::time_point last_emit;
+                int pending = 0;
+                bool emitted = false;
+            };
+            #endif
+
+            #if defined(VSDK_Client)
+            struct Pending_Blendshape { 
+                godot::String component; 
+                godot::String blend_shape; 
+                float value; 
+            };
+            #endif
+
 
             // Members //
             godot::Ref<godot::ENetMultiplayerPeer> peer;
@@ -101,13 +122,18 @@ namespace Vital::Manager {
             std::mutex sync_pending_mutex;
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
 
-            #if defined(VSDK_Client)
-            struct Pending_Blendshape { 
-                godot::String component; 
-                godot::String blend_shape; 
-                float value; 
-            };
+            #if !defined(VSDK_Client)
+            int fps_limit = 0;
+            std::unordered_set<int> connected_peers;
+            std::atomic<int> admitted_count{0};
+            std::unordered_map<int, std::string> peer_serials;
+            std::unordered_map<std::string, AuthRate> auth_rate;
+            std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
+            std::mutex violation_mutex;
+            const Config::Server* server_config = nullptr;
+            std::string server_ip;
 
+            #else
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
@@ -133,29 +159,6 @@ namespace Vital::Manager {
             int server_max_peers = -1;
             bool kicked = false;
             std::string kick_reason;
-            #else
-            int fps_limit = 0;
-
-            struct AuthRate {
-                std::chrono::steady_clock::time_point start;
-                int count = 0;
-            };
-
-            struct ViolationRate {
-                std::chrono::steady_clock::time_point last_emit;
-                int pending = 0;
-                bool emitted = false;
-            };
-
-            std::unordered_set<int> connected_peers;
-            std::atomic<int> admitted_count{0};
-            std::unordered_map<int, std::string> peer_serials;
-            std::unordered_map<std::string, AuthRate> auth_rate;
-            std::map<std::tuple<int, std::string, std::string>, ViolationRate> violation_rate;
-            std::mutex violation_mutex;
-
-            const Config::Server* server_config = nullptr;
-            std::string server_ip;
             #endif
 
 
