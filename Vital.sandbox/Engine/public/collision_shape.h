@@ -75,8 +75,8 @@ namespace Vital::Engine {
                     #endif
                 public:
                     // Constants //
-                    static constexpr int MESH_REF_HEADER_SIZE = 2; // model_name, mode
-                    static constexpr int MESH_REF_ENTRY_SIZE  = 8; // component, type, position xyz, rotation xyz
+                    static constexpr int MESH_REF_HEADER_SIZE = 2; // params ahead of the entries (model name, mode)
+                    static constexpr int MESH_REF_ENTRY_SIZE  = 8; // params per mesh entry (component, type, position xyz, rotation xyz)
 
 
                     // Helpers //
