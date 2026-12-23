@@ -1415,7 +1415,6 @@ namespace Vital::Manager {
                         spawn_rot);
                 }
             }
-            
             if (node) {
                 for (auto e : sync_models) {
                     auto godot_obj = dynamic_cast<godot::Object*>(e);
@@ -1536,7 +1535,6 @@ namespace Vital::Manager {
                     }
                 }
             }
-
             if (node) {
                 for (auto e : sync_models) {
                     auto model = dynamic_cast<Engine::Model*>(e);
@@ -1546,7 +1544,6 @@ namespace Vital::Manager {
                     node -> rpc_id(id, "on_reparent_entity", (int)e -> get_net_id(), (int)parent_net_id);
                 }
             }
-
             if (node) {
                 std::vector<std::pair<int, Engine::ISyncable*>> entries;
                 {
@@ -1565,7 +1562,6 @@ namespace Vital::Manager {
                     if (Engine::World::has_interior(dim_node)) node -> rpc_id(id, "on_sync_interior", (int)e -> get_net_id(), Engine::World::get_interior(dim_node));
                 }
             }
-
             if (node) {
                 for (auto e : sync_models) {
                     auto model = dynamic_cast<Engine::Model*>(e);
@@ -1584,7 +1580,6 @@ namespace Vital::Manager {
                     }
                 }
             }
-
             if (node) {
                 for (auto e : sync_models) {
                     auto model = dynamic_cast<Engine::Model*>(e);
