@@ -33,8 +33,6 @@
 // Vital: Manager: Network //
 //////////////////////////////
 
-// TODO: Improve
-
 namespace Vital::Manager {
     // Helpers //
     godot::SceneTree* Network::Internal::get_scene_tree() {
@@ -444,7 +442,6 @@ namespace Vital::Manager {
         if (!node) return;
         auto mp = Internal::get_scene_tree() -> get_multiplayer();
         if (!mp.is_valid()) return;
-
         for (const auto& [signal, method] : Internal::get_signal_bindings()) mp -> connect(signal, godot::Callable(node, method));
     }
 
@@ -785,7 +782,6 @@ namespace Vital::Manager {
             if (smooth) entity -> apply_sync(position, rotation, velocity, scale);
             else if (auto body = Internal::set_node_transform(entity, position, rotation)) body -> set_scale(scale);
         }
-
         if (auto shape = take_pending(pending_shape_syncs, nid)) Engine::Network::apply_shape(nid, shape -> first, shape -> second);
 
         std::vector<std::pair<uint32_t, uint32_t>> to_apply;
@@ -801,7 +797,6 @@ namespace Vital::Manager {
             }
         }
         for (const auto& [child, parent] : to_apply) Engine::Network::apply_reparent_entity(child, parent);
-
         if (auto forced = take_pending(pending_force_transform_syncs, nid)) {
             const auto& [position, rotation, scale] = *forced;
             Internal::set_node_transform(entity, position, rotation);
@@ -820,23 +815,18 @@ namespace Vital::Manager {
             if (axis == 0) Engine::World::assign_dimension(world_node, *value);
             else Engine::World::assign_interior(world_node, *value);
         }
-
         if (auto entries = take_pending(pending_component_visible_syncs, nid); entries && model) {
             for (const auto& [comp, state] : *entries) model -> set_component_visible(Tool::to_std_string(comp), state);
         }
-
         if (auto entries = take_pending(pending_component_render_syncs, nid); entries && model) {
             for (const auto& [comp, state] : *entries) model -> set_component_rendered(Tool::to_std_string(comp), state);
         }
-
         if (auto entries = take_pending(pending_component_transform_syncs, nid); entries && model) {
             for (const auto& [comp, transform] : *entries) model -> apply_component_transform(Tool::to_std_string(comp), transform);
         }
-
         if (auto entries = take_pending(pending_blendshape_syncs, nid); entries && model) {
             for (const auto& entry : *entries) model -> apply_blendshape_value(Tool::to_std_string(entry.component), Tool::to_std_string(entry.blend_shape), entry.value);
         }
-
         if (auto entries = take_pending(pending_anim_layer_syncs, nid); entries && model) {
             for (const auto& [layer, mode, name, loop, speed, weight, blend_time] : *entries) {
                 std::string std_name = Tool::to_std_string(name);
@@ -849,7 +839,6 @@ namespace Vital::Manager {
                 }
             }
         }
-
         if (auto entries = take_pending(pending_anim_layer_filter_syncs, nid); entries && model) {
             for (const auto& [layer, enabled, bones] : *entries) model -> apply_set_animation_layer_filter(layer, enabled, bones);
         }
@@ -863,7 +852,6 @@ namespace Vital::Manager {
             sync_pending.clear();
         }
         for (auto entity : snapshot) entity -> destroy_sync();
-
         {
             std::lock_guard<std::mutex> lock(pending_mutex);
             visit_pending([](auto& pending) { pending.clear(); });
@@ -1210,9 +1198,9 @@ namespace Vital::Manager {
                     model -> sync_rx_stamp = stamp;
                     model -> apply_sync(position, rotation, velocity, scale);
                     Internal::set_sync_last(model, position, rotation, velocity, scale);
-                    model -> sync_idle       = 0.0f;
-                    model -> sync_dirty      = true;
-                    model -> sync_received   = true;
+                    model -> sync_idle = 0.0f;
+                    model -> sync_dirty = true;
+                    model -> sync_received = true;
                 }
                 offset += consumed;
             }
@@ -1400,18 +1388,13 @@ namespace Vital::Manager {
         Tool::Event::emit("network:server:disconnect", status);
         Engine::Core::get_singleton() -> reset();
     }
+
     #else
     void Network::on_peer_connected(int id) {
         Internal::apply_peer_timeout(Internal::enet_peer_for(peer, id));
         log("sbox", fmt::format("peer connecting -> {} (authenticated)", id));
-
-        if (node) node -> rpc_id(id, "on_sync_config", get_sync_config().rate,
-            get_server_config().get_sync_buffer_delay_max(),
-            get_server_config().get_sync_jitter_margin(),
-            get_server_config().get_sync_snap_threshold());
-
+        if (node) node -> rpc_id(id, "on_sync_config", get_sync_config().rate, get_server_config().get_sync_buffer_delay_max(), get_server_config().get_sync_jitter_margin(), get_server_config().get_sync_snap_threshold());
         if (node) node -> rpc_id(id, "on_sync_fps_limit", fps_limit);
-
         flush_pending_syncables();
         {
             std::lock_guard<std::mutex> lock(sync_models_mutex);
@@ -1429,7 +1412,7 @@ namespace Vital::Manager {
                         spawn_rot);
                 }
             }
-
+            
             if (node) {
                 for (auto e : sync_models) {
                     auto godot_obj = dynamic_cast<godot::Object*>(e);
