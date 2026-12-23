@@ -440,7 +440,7 @@ namespace Vital::Engine {
             else if (n == "specular")                   v = base -> get_specular();
             else if (n == "normal_scale")               v = base -> get_normal_scale();
             else if (n == "alpha_scissor_threshold")    v = base -> get_alpha_scissor_threshold();
-            else if (n == "emission_energy_multiplier") v = base -> get_emission_energy_multiplier();
+            else if (n == "emission_energy")            v = base -> get_emission_energy_multiplier();
             else if (n == "emission") {
                 godot::Color c = base -> get_emission();
                 if (type == godot::Variant::COLOR) v = c;
