@@ -348,6 +348,10 @@ namespace Vital::Engine {
         return Engine::get_parent_net_id(this);
     }
 
+    godot::Array Collision_Shape::get_mesh_ref() const {
+        return mesh_ref;
+    }
+    
     Collision_Shape* Collision_Shape::find(godot::Node* body) {
         if (!body) return nullptr;
         for (int i = 0; i < body -> get_child_count(); i++) {
@@ -358,6 +362,10 @@ namespace Vital::Engine {
 
 
     // Setters //
+    void Collision_Shape::set_mesh_ref(const godot::Array& params) {
+        mesh_ref = params;
+    }
+
     #if defined(VSDK_Client)
     void Collision_Shape::set_debug_visible(bool state) {
         if (state) {
