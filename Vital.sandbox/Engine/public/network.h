@@ -28,11 +28,6 @@ namespace Vital::Engine {
     class Network : public godot::Node {
         GDCLASS(Network, godot::Node)
 
-        public:
-            struct Payload {
-                int id = 0;
-                godot::PackedByteArray data;
-            };
         private:
             // Internals //
             struct Internal {
@@ -53,10 +48,6 @@ namespace Vital::Engine {
                     static Engine::Vehicle_Wheel* find_wheel(godot::Node3D* vehicle, int index);
                     #endif
             };
-
-
-            // Members //
-            std::unordered_map<std::string, std::function<void(const Payload&)>> handlers;
 
 
             // Instantiators //
@@ -107,14 +98,6 @@ namespace Vital::Engine {
             static void apply_shape(uint32_t net_id, godot::String shape_type, godot::Array params);
             static void apply_reparent_entity(uint32_t net_id, uint32_t parent_net_id);
             #endif
-
-
-            // Setters //
-            void set_handler(const std::string& type, std::function<void(const Payload&)> handler);
-
-
-            // Misc //
-            void signal(const std::string& type, const Payload& payload = {});
 
 
             // Events //
