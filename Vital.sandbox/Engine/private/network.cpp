@@ -35,7 +35,7 @@
 namespace Vital::Engine {
     // Helpers //
     int Network::Internal::rpc_sender() {
-        auto tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton() -> get_main_loop());
+        auto tree = Engine::Core::get_scene_tree();
         return tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
     }
 
