@@ -309,7 +309,7 @@ namespace Vital::Manager {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
             return abort_host();
         }
-        auto tree = Internal::get_scene_tree();
+        auto tree = Engine::Core::get_scene_tree();
         if (!tree) return abort_host();
         if (!Manager::Network::get_singleton() -> setup_authentication()) return abort_host();
 
