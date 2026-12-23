@@ -225,10 +225,11 @@ namespace Vital::Manager {
             // Checkers //
             bool is_connected() const;
             bool is_connecting() const;
+            #if !defined(VSDK_Client)
+            bool is_peer_valid(int peer_id) const;
+            #endif
             #if defined(VSDK_Client)
             bool has_pending_reparent(uint32_t child_net_id);
-            #else
-            bool is_peer_valid(int peer_id) const;
             #endif
 
 
