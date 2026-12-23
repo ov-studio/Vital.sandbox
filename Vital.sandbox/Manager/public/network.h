@@ -52,7 +52,7 @@ namespace Vital::Manager {
                     static constexpr double AUTH_TIMEOUT                = 5.0;
 
 
-                    // Members //
+                    // State //
                     #if defined(VSDK_Client)
                     static inline std::string pending_logo;
                     static inline bool custom_icon = false;
@@ -68,14 +68,14 @@ namespace Vital::Manager {
                     #if defined(VSDK_Client)
                     static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     static std::string fetch_logo(const std::string& url);
-                    static void reset_window_icon();
                     static void apply_window_icon(const std::string& data);
+                    static void reset_window_icon();
                     #else
                     static bool parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint);
                     #endif
 
 
-                    // Managers //
+                    // Misc //
                     #if defined(VSDK_Client)
                     static bool connect_to_server(const std::string& ip, int port, int http_port);
                     static bool reconnect();
@@ -85,15 +85,9 @@ namespace Vital::Manager {
                     static bool close();
                     static void disconnect_peer(int peer_id, const std::string& reason);
                     #endif
-
-
-                    // Setters //
-                    static void set_fps_limit(int limit);
-
-
-                    // Misc //
                     static bool send(const Tool::Stack& stack, int peer_id);
                     static bool broadcast_sync(const godot::PackedByteArray& data);
+                    static void set_fps_limit(int limit);
             };
 
 
