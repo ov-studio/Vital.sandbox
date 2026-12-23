@@ -105,6 +105,7 @@ namespace Vital::Manager {
             std::unordered_map<uint32_t, Engine::ISyncable*> sync_id_map;
             std::vector<Engine::ISyncable*> sync_pending;
             std::mutex sync_pending_mutex;
+            float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
             #if defined(VSDK_Client)
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
@@ -120,17 +121,10 @@ namespace Vital::Manager {
             std::array<std::unordered_map<uint32_t, int>, 2> pending_world_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, bool, std::vector<std::string>>>> pending_anim_layer_filter_syncs;
-            #endif
 
-            float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
-            #if defined(VSDK_Client)
             int fps_limit_server = 0;
             int fps_limit_client = 0;
-            #else
-            int fps_limit = 0;
-            #endif
 
-            #if defined(VSDK_Client)
             std::string reconnect_ip;
             int reconnect_port = 0;
             int reconnect_http_port = -1;
@@ -141,6 +135,8 @@ namespace Vital::Manager {
             bool kicked = false;
             std::string kick_reason;
             #else
+            int fps_limit = 0;
+
             std::unordered_set<int> connected_peers;
             std::atomic<int> admitted_count{0};
             std::unordered_map<int, std::string> peer_serials;
