@@ -1541,10 +1541,6 @@ namespace Vital::Manager {
         #endif
     }
 
-    void Network::defer(std::function<void()> exec) {
-        Engine::Core::get_singleton() -> enqueue(std::move(exec));
-    }
-
     #if !defined(VSDK_Client)
     void Network::report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id) {
         if (peer_id <= 0) return;
