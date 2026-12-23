@@ -212,15 +212,13 @@ namespace Vital::Engine {
     }
 
     bool Collision_Shape::Internal::unpack_mesh_ref(const godot::Array& params, std::string& model_name, Collision_Shape::Mesh_Ref_Mode& mode, std::vector<Collision_Shape::Mesh_Entry>& entries) {
-        constexpr int header_size = 2;      // model_name, mode
-        constexpr int entry_size = 8;       // component, type, position xyz, rotation xyz
-        if (params.size() < header_size || params[0].get_type() != godot::Variant::STRING) return false;
+        if (params.size() < MESH_REF_HEADER_SIZE || params[0].get_type() != godot::Variant::STRING) return false;
         const int raw_mode = (int)params[1];
         if (raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Single) && raw_mode != static_cast<int>(Collision_Shape::Mesh_Ref_Mode::Children)) return false;
         model_name = Tool::to_std_string((godot::String)params[0]);
         mode = static_cast<Collision_Shape::Mesh_Ref_Mode>(raw_mode);
         entries.clear();
-        for (int i = header_size; i + entry_size <= params.size(); i += entry_size) {
+        for (int i = MESH_REF_HEADER_SIZE; i + MESH_REF_ENTRY_SIZE <= params.size(); i += MESH_REF_ENTRY_SIZE) {
             Collision_Shape::Mesh_Entry entry;
             entry.component = Tool::to_std_string((godot::String)params[i]);
             entry.type = Tool::to_std_string((godot::String)params[i + 1]);
