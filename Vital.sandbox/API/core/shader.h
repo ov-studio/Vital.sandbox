@@ -61,9 +61,9 @@ namespace Vital::Sandbox::API {
             Instance*   owner = nullptr;   // raw back-pointer; valid while shader alive
         };
 
-        inline static std::mutex                registrations_mutex;
+        inline static std::mutex registrations_mutex;
         inline static std::vector<Registration> registrations;
-        inline static uint64_t                  registration_sequence = 0;
+        inline static uint64_t registration_sequence = 0;
 
         static bool is_candidate(const Registration& reg, uint64_t model_id, const std::string& component, const std::string& material) {
             if (!reg.owner || !reg.owner -> shader) return false;
