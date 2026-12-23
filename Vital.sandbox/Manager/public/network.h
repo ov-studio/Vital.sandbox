@@ -119,7 +119,7 @@ namespace Vital::Manager {
             std::mutex sync_pending_mutex;
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
 
-            #if !defined(VSDK_Client)
+            #if defined(VSDK_Client)
             std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
