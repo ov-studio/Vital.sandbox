@@ -412,6 +412,7 @@ namespace Vital::Manager {
         Engine::Core::get_scene_root() -> add_child(node);
         node -> setup_rpc();
         node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth_data(payload.id, payload.data); });
+        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth(payload.id, payload.data); });
         node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
         #if defined(VSDK_Client)
             node -> set_handler("authenticating", [this](const Engine::Network::Payload& payload) { on_authenticating(payload.id); });
@@ -1587,9 +1588,9 @@ namespace Vital::Manager {
     // Events //
     #if defined(VSDK_Client)
     // The server never sends authentication data - nothing to process on the client
-    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {}
+    void Network::on_auth(int id, const godot::PackedByteArray& data) {}
     #else
-    void Network::on_auth_data(int id, const godot::PackedByteArray& data) {
+    void Network::on_auth(int id, const godot::PackedByteArray& data) {
         auto sm = Internal::get_scene_multiplayer();
         if (!sm) return;
         std::string fingerprint;
@@ -1639,7 +1640,7 @@ namespace Vital::Manager {
     }
     #endif
 
-    void Network::on_packet_received(godot::Dictionary data) {
+    void Network::on_receive(godot::Dictionary data) {
         auto tree = Internal::get_scene_tree();
         if (!tree) return;
         auto mp = tree -> get_multiplayer();
