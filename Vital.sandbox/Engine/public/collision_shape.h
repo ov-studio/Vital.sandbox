@@ -74,6 +74,11 @@ namespace Vital::Engine {
                     static void add_half_ring(godot::PackedVector3Array& points, float radius, float center_y, int plane, bool upper, int segments = 12);
                     #endif
                 public:
+                    // Constants //
+                    static constexpr int MESH_REF_HEADER_SIZE = 2; // model_name, mode
+                    static constexpr int MESH_REF_ENTRY_SIZE  = 8; // component, type, position xyz, rotation xyz
+
+
                     // Helpers //
                     #if defined(VSDK_Client)
                     static godot::Ref<godot::ArrayMesh> build_wireframe_mesh(const godot::Ref<godot::Shape3D>& shape, const godot::Color& color);
