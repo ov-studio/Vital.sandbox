@@ -409,11 +409,8 @@ namespace Vital::Sandbox::API {
             });
 
             vm_module::bind_method<Instance>(vm, "apply_to_material", [](auto vm, auto self, auto& id) -> int {
-                bool is_model_instance = vm_module::is_userdata<API::Model::Instance>(vm, 2);
-                bool is_wildcard = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
-
                 vm_args args_check(vm, id, "(model, component, material, priority = 0, layered = false)", true);
-                if (!is_model_instance && !is_wildcard) args_check.validate(2, [](Machine*, int) { return false; }, "model instance, \"*\", or nil expected");
+                const auto target = read_target(vm, args_check);
                 args_check.require(3, &Machine::is_string)
                           .require(4, &Machine::is_string)
                           .optional(5, &Machine::is_number)
@@ -424,17 +421,8 @@ namespace Vital::Sandbox::API {
                 int  priority = vm -> is_number(5) ? vm -> get_int(5) : 0;
                 bool layered = vm -> is_bool(6) && vm -> get_bool(6);
                 auto env = vm -> get_environment_id();
-                uint64_t target = 0;
-                if (is_model_instance) {
-                    auto model_inst = vm_module::get_userdata_object<API::Model::Instance>(vm, 2);
-                    auto model = (model_inst && model_inst -> is_alive()) ? model_inst -> get_node() : nullptr;
-                    if (!model) {
-                        vm -> push_value(0);
-                        return 1;
-                    }
-                    target = model -> get_instance_id();
-                }
-                vm -> push_value(assign(self.get(), env, target, component, material, priority, layered));
+                if (!target) vm -> push_value(0);
+                else vm -> push_value(assign(self.get(), env, *target, component, material, priority, layered));
                 return 1;
             });
 
