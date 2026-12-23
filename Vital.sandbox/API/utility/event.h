@@ -159,7 +159,7 @@ namespace Vital::Sandbox::API {
             #endif
         }
 
-        // Authenticated transport sender - written by Network::on_packet_received after the payload is decoded, so it can't be spoofed by the remote side
+        // Authenticated transport sender - written by Network::on_receive after the payload is decoded, so it can't be spoofed by the remote side
         static bool get_sender(const Tool::Stack& payload, int& sender) {
             auto ptr = payload.get("sender");
             if (!ptr || !ptr -> is<int32_t>()) return false;
