@@ -531,7 +531,7 @@ namespace Vital::Manager {
                 int my_id = get_peer_id();
                 std::vector<std::pair<Engine::ISyncable*, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>>> to_apply;
                 {
-                    std::lock_guard<std::mutex> lock(pending_transform_mutex);
+                    std::lock_guard<std::mutex> lock(pending_mutex);
                     for (auto entity : incoming) {
                         uint32_t nid = entity -> get_net_id();
                         auto it = pending_transform_syncs.find(nid);
@@ -556,7 +556,7 @@ namespace Vital::Manager {
             if (!incoming.empty()) {
                 std::vector<std::pair<uint32_t, std::pair<godot::String, godot::Array>>> to_apply;
                 {
-                    std::lock_guard<std::mutex> lock(pending_shape_mutex);
+                    std::lock_guard<std::mutex> lock(pending_mutex);
                     for (auto entity : incoming) {
                         uint32_t nid = entity -> get_net_id();
                         auto it = pending_shape_syncs.find(nid);
@@ -573,7 +573,7 @@ namespace Vital::Manager {
             if (!incoming.empty()) {
                 std::vector<std::pair<uint32_t, uint32_t>> reparents_to_apply;
                 {
-                    std::lock_guard<std::mutex> lock(pending_reparent_mutex);
+                    std::lock_guard<std::mutex> lock(pending_mutex);
                     for (auto entity : incoming) {
                         uint32_t nid = entity -> get_net_id();
                         // Child just registered.
@@ -883,47 +883,20 @@ namespace Vital::Manager {
         // so clear them here too.
         uint32_t nid = entity -> get_net_id();
         {
-            std::lock_guard<std::mutex> lock(pending_shape_mutex);
+            std::lock_guard<std::mutex> lock(pending_mutex);
             pending_shape_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_transform_mutex);
             pending_transform_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_reparent_mutex);
             pending_reparent_syncs.erase(nid);
             for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
                 if (it -> second == nid) it = pending_reparent_syncs.erase(it);
                 else ++it;
             }
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_visible_mutex);
             pending_component_visible_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_render_mutex);
             pending_component_render_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_transform_mutex);
             pending_component_transform_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_blendshape_mutex);
             pending_blendshape_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_world_mutex);
             for (auto& pending : pending_world_syncs) pending.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
             pending_anim_layer_syncs.erase(nid);
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_anim_layer_filter_mutex);
             pending_anim_layer_filter_syncs.erase(nid);
         }
         #endif
@@ -984,7 +957,7 @@ namespace Vital::Manager {
             std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3> state;
             bool found = false;
             {
-                std::lock_guard<std::mutex> lock(pending_transform_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_transform_syncs.find(nid);
                 if (it != pending_transform_syncs.end()) {
                     state = it -> second;
@@ -1012,7 +985,7 @@ namespace Vital::Manager {
             std::pair<godot::String, godot::Array> shape;
             bool found = false;
             {
-                std::lock_guard<std::mutex> lock(pending_shape_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_shape_syncs.find(nid);
                 if (it != pending_shape_syncs.end()) {
                     shape = it -> second;
@@ -1027,7 +1000,7 @@ namespace Vital::Manager {
         {
             std::vector<std::pair<uint32_t, uint32_t>> to_apply;
             {
-                std::lock_guard<std::mutex> lock(pending_reparent_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_reparent_syncs.find(nid);
                 if (it != pending_reparent_syncs.end()) {
                     to_apply.emplace_back(nid, it -> second);
@@ -1053,7 +1026,7 @@ namespace Vital::Manager {
             godot::Vector3 position, rotation, scale = godot::Vector3(1,1,1);
             bool found = false;
             {
-                std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_force_transform_syncs.find(nid);
                 if (it != pending_force_transform_syncs.end()) {
                     position = std::get<0>(it -> second);
@@ -1084,7 +1057,7 @@ namespace Vital::Manager {
             int value = 0;
             bool found = false;
             {
-                std::lock_guard<std::mutex> lock(pending_world_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_world_syncs[axis].find(nid);
                 if (it != pending_world_syncs[axis].end()) {
                     value = it -> second;
@@ -1106,7 +1079,7 @@ namespace Vital::Manager {
         {
             std::vector<std::pair<godot::String, bool>> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_component_visible_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_component_visible_syncs.find(nid);
                 if (it != pending_component_visible_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1124,7 +1097,7 @@ namespace Vital::Manager {
         {
             std::vector<std::pair<godot::String, bool>> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_component_render_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_component_render_syncs.find(nid);
                 if (it != pending_component_render_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1142,7 +1115,7 @@ namespace Vital::Manager {
         {
             std::vector<std::pair<godot::String, godot::Transform3D>> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_component_transform_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_component_transform_syncs.find(nid);
                 if (it != pending_component_transform_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1159,7 +1132,7 @@ namespace Vital::Manager {
         {
             std::vector<Pending_Blendshape> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_blendshape_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_blendshape_syncs.find(nid);
                 if (it != pending_blendshape_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1180,7 +1153,7 @@ namespace Vital::Manager {
         {
             std::vector<std::tuple<int, int, godot::String, bool, float, float, float>> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_anim_layer_syncs.find(nid);
                 if (it != pending_anim_layer_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1207,7 +1180,7 @@ namespace Vital::Manager {
         {
             std::vector<std::tuple<int, bool, std::vector<std::string>>> entries;
             {
-                std::lock_guard<std::mutex> lock(pending_anim_layer_filter_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_anim_layer_filter_syncs.find(nid);
                 if (it != pending_anim_layer_filter_syncs.end()) {
                     entries = std::move(it -> second);
@@ -1242,89 +1215,62 @@ namespace Vital::Manager {
         for (auto entity : snapshot) entity -> destroy_sync();
 
         {
-            std::lock_guard<std::mutex> lock(pending_shape_mutex);
+            std::lock_guard<std::mutex> lock(pending_mutex);
             pending_shape_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_transform_mutex);
             pending_transform_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_reparent_mutex);
             pending_reparent_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_visible_mutex);
             pending_component_visible_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_render_mutex);
             pending_component_render_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_component_transform_mutex);
             pending_component_transform_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_blendshape_mutex);
             pending_blendshape_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_world_mutex);
             for (auto& pending : pending_world_syncs) pending.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
             pending_anim_layer_syncs.clear();
-        }
-        {
-            std::lock_guard<std::mutex> lock(pending_anim_layer_filter_mutex);
             pending_anim_layer_filter_syncs.clear();
         }
     }
 
     void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
-        std::lock_guard<std::mutex> lock(pending_shape_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_shape_syncs[net_id] = { shape_type, params };
     }
 
     void Network::defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
-        std::lock_guard<std::mutex> lock(pending_transform_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_transform_syncs[net_id] = { position, rotation, velocity, scale };
     }
 
     void Network::defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state) {
-        std::lock_guard<std::mutex> lock(pending_component_visible_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_component_visible_syncs[net_id].emplace_back(component, state);
     }
 
     void Network::defer_component_render_sync(uint32_t net_id, const godot::String& component, bool state) {
-        std::lock_guard<std::mutex> lock(pending_component_render_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_component_render_syncs[net_id].emplace_back(component, state);
     }
 
     void Network::defer_component_transform_sync(uint32_t net_id, const godot::String& component, const godot::Transform3D& transform) {
-        std::lock_guard<std::mutex> lock(pending_component_transform_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_component_transform_syncs[net_id].emplace_back(component, transform);
     }
 
     void Network::defer_blendshape_sync(uint32_t net_id, const godot::String& component, const godot::String& blend_shape, float value) {
-        std::lock_guard<std::mutex> lock(pending_blendshape_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_blendshape_syncs[net_id].push_back({ component, blend_shape, value });
     }
 
     void Network::defer_world_sync(uint32_t net_id, int value, bool dimension) {
-        std::lock_guard<std::mutex> lock(pending_world_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_world_syncs[dimension ? 0 : 1][net_id] = value;
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
-        std::lock_guard<std::mutex> lock(pending_anim_layer_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_anim_layer_syncs[net_id].emplace_back(layer, mode, name, loop, speed, weight, blend_time);
     }
 
     void Network::defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths) {
-        std::lock_guard<std::mutex> lock(pending_anim_layer_filter_mutex);
+        std::lock_guard<std::mutex> lock(pending_mutex);
         pending_anim_layer_filter_syncs[net_id].emplace_back(layer, enabled, bone_paths);
     }
 
