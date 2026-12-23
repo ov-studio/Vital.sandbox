@@ -1651,6 +1651,56 @@ namespace Vital::Manager {
     }
     #endif
 
+    void Network::on_packet_received(godot::Dictionary data) {
+        auto tree = Internal::get_scene_tree();
+        if (!tree) return;
+        auto mp = tree -> get_multiplayer();
+        int32_t sender = mp.is_valid() ? mp -> get_remote_sender_id() : 0;
+
+        // Only authenticated and admitted peers get this far (see setup_authentication / on_peer_connected)
+        #if !defined(VSDK_Client)
+            if (sender <= 0 || !connected_peers.count(sender)) return;
+        #endif
+
+        godot::Dictionary obj = (data.has("object") && data["object"].get_type() == godot::Variant::DICTIONARY) ? (godot::Dictionary)data["object"] : godot::Dictionary();
+        obj["sender"] = (int64_t)sender;
+        data["object"] = obj;
+
+        Tool::Stack stack = Tool::Stack::from_dict(data);
+
+        #if !defined(VSDK_Client)
+            if (stack.is_packet(Network::Name)) {
+                // The only internal command left is "quit" - strictly ["quit"], nothing else
+                if (stack.array.size() == 1 && stack.array[0].is<std::string>() && stack.array[0].as<std::string>() == "quit") {
+                    if (peer.is_valid()) peer -> disconnect_peer(sender);
+                }
+                return;
+            }
+        #else
+            // Internal protocol packets are never forwarded to scripts.
+            if (stack.is_packet(Network::Name)) return;
+        #endif
+
+        #if defined(VSDK_Client)
+            if (stack.has("__event")) {
+                // Run after the entity spawn work already queued this frame, so a script handling a remote event
+                // sees the entities spawned just before it (their Lua instances are created via Core::enqueue)
+                Engine::Core::get_singleton() -> enqueue([stack]() {
+                    auto vm = Manager::Sandbox::get_singleton() -> get_vm();
+                    if (vm) Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
+                });
+                return;
+            }
+        #endif
+        if (stack.has("__event") || stack.has("__reply_serial")) {
+            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
+            Vital::Sandbox::API::Event::dispatch_remote(vm, stack);
+            return;
+        }
+
+        Tool::Event::emit("network:packet", stack);
+    }
+
     void Network::on_peer_authentication_failed(int id) {
         log("warn", fmt::format("authentication failed / timed out <- peer {}", id));
     }
