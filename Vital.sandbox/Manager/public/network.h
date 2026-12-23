@@ -203,12 +203,12 @@ namespace Vital::Manager {
             void destroy_all_syncables();
 
             void buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id) {
-                std::lock_guard<std::mutex> lock(pending_reparent_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 pending_reparent_syncs[child_net_id] = parent_net_id;
             }
 
             void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1,1,1)) {
-                std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 pending_force_transform_syncs[net_id] = { position, rotation, scale };
             }
 
@@ -240,7 +240,7 @@ namespace Vital::Manager {
             bool is_connecting() const;
             #if defined(VSDK_Client)
             bool has_pending_reparent(uint32_t child_net_id) {
-                std::lock_guard<std::mutex> lock(pending_reparent_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
             }
             #else
@@ -261,7 +261,7 @@ namespace Vital::Manager {
             Engine::Network* get_node() const { return node; }
             #if defined(VSDK_Client)
             bool take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale) {
-                std::lock_guard<std::mutex> lock(pending_force_transform_mutex);
+                std::lock_guard<std::mutex> lock(pending_mutex);
                 auto it = pending_force_transform_syncs.find(net_id);
                 if (it == pending_force_transform_syncs.end()) return false;
                 out_position = std::get<0>(it -> second);
