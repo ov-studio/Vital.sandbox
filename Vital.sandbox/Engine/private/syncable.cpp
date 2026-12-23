@@ -289,8 +289,7 @@ namespace Vital::Engine {
         if (written <= 0) return;
 
         buf.resize(8 + written);
-        Internal::write_u32(buf, 0, Internal::FORCE_SYNC_MAGIC);
-        Internal::write_u32(buf, 4, (uint32_t)written);
+        write_frame_header(buf, 0, (uint32_t)written);
         Manager::Network::get_singleton() -> broadcast_sync(buf);
         if (sync_authority > 1) Manager::Network::rpc(true, "on_force_transform", (int)net_id, current_position, current_rotation, current_scale);
     }
