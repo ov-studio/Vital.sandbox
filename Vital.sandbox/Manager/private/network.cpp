@@ -516,6 +516,110 @@ namespace Vital::Manager {
         #endif
     }
 
+    // Public entry point — acquires sync_models_mutex then delegates.
+    // Safe to call from any thread / Lua callback that does NOT already hold
+    // sync_models_mutex (e.g. on_spawn_entity -> "entity:spawn" -> entity:create).
+    void Network::register_syncable(Engine::ISyncable* entity) {
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        register_syncable_locked(entity);
+    }
+
+    // Lock-free core — caller MUST already hold sync_models_mutex.
+    // Used by poll() (which locks the mutex itself before calling this) so we
+    // never attempt a recursive lock on a non-recursive mutex.
+    void Network::register_syncable_locked(Engine::ISyncable* entity) {
+        if (entity -> sync_registered) return;
+        sync_models.push_back(entity);
+        sync_id_map[entity -> get_net_id()] = entity;
+        entity -> sync_registered = true;
+        entity -> interp_step = sync_interval;
+        entity -> sync_refresh = static_cast<float>(entity -> get_net_id() % 61) / 61.0f * Internal::SYNC_REFRESH_INTERVAL;
+    }
+
+    void Network::unregister_syncable(Engine::ISyncable* entity) {
+        {
+            std::lock_guard<std::mutex> lock(sync_models_mutex);
+            sync_models.erase(
+                std::remove(sync_models.begin(), sync_models.end(), entity),
+                sync_models.end()
+            );
+            sync_id_map.erase(entity -> get_net_id());
+        }
+
+        // Also purge it from the pending-registration queue. An entity that
+        // is created and destroyed inside the same tick (or any tick before
+        // poll() next drains sync_pending) leaves a dangling raw pointer in
+        // that queue — poll() would then dereference freed memory
+        // (entity -> sync_registered, entity -> get_net_id()) on the next flush.
+        // Without this, that's a guaranteed use-after-free/crash any time a
+        // resource creates and immediately destroys a body (e.g. a throwaway
+        // physics entity), or destroys one mid-frame right after creation.
+        {
+            std::lock_guard<std::mutex> lock(sync_pending_mutex);
+            sync_pending.erase(
+                std::remove(sync_pending.begin(), sync_pending.end(), entity),
+                sync_pending.end()
+            );
+        }
+
+        #if defined(VSDK_Client)
+            // Same reasoning for the buffered pre-registration replay maps: if
+            // the entity never lives long enough to register, these can hold
+            // state keyed to a net_id that will now never be claimed. Harmless
+            // memory-wise (no dangling pointer — these are stored by value/
+            // net_id, not by ISyncable*), but left forever they're a slow leak,
+            // so clear them here too.
+            uint32_t nid = entity -> get_net_id();
+            {
+                std::lock_guard<std::mutex> lock(pending_mutex);
+                pending_shape_syncs.erase(nid);
+                pending_transform_syncs.erase(nid);
+                pending_reparent_syncs.erase(nid);
+                for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
+                    if (it -> second == nid) it = pending_reparent_syncs.erase(it);
+                    else ++it;
+                }
+                pending_component_visible_syncs.erase(nid);
+                pending_component_render_syncs.erase(nid);
+                pending_component_transform_syncs.erase(nid);
+                pending_blendshape_syncs.erase(nid);
+                for (auto& pending : pending_world_syncs) pending.erase(nid);
+                pending_anim_layer_syncs.erase(nid);
+                pending_anim_layer_filter_syncs.erase(nid);
+            }
+        #endif
+    }
+
+    // Posts to the pending queue — safe to call from any thread/enqueue context.
+    void Network::enqueue_syncable_registration(Engine::ISyncable* entity) {
+        std::lock_guard<std::mutex> lock(sync_pending_mutex);
+        sync_pending.push_back(entity);
+    }
+
+    // Shared between client and server builds (unlike most of this file's
+    // networking code) — a client build needs this to service the "on_wake_sync"
+    // RPC on its own locally-owned bodies, and the server needs it to wake its
+    // own authority==1 bodies directly in on_peer_connected. Must NOT live
+    // inside the #if defined(VSDK_Client)/#else server-only split further down,
+    // or the symbol goes missing from whichever build's object file falls on
+    // the other side of that split — see on_wake_sync's link error otherwise.
+    //
+    // Waking a body makes the next tick send it again.
+    void Network::wake_all_syncables() {
+        int my_id =
+        #if defined(VSDK_Client)
+            get_peer_id();
+        #else
+            1;
+        #endif
+
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        for (auto model : sync_models) {
+            if (model -> get_sync_authority() != my_id) continue;
+            model -> sync_sleeping = false;
+        }
+    }
+
     // Split out of poll() — see the header comment on sync_tick() for why.
     // Short version: RigidBody3D/CharacterBody3D transforms only actually
     // change once per physics step, but poll() used to sample
@@ -733,110 +837,6 @@ namespace Vital::Manager {
                 flush();
             }
         #endif
-    }
-
-    // Public entry point — acquires sync_models_mutex then delegates.
-    // Safe to call from any thread / Lua callback that does NOT already hold
-    // sync_models_mutex (e.g. on_spawn_entity -> "entity:spawn" -> entity:create).
-    void Network::register_syncable(Engine::ISyncable* entity) {
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-        register_syncable_locked(entity);
-    }
-
-    // Lock-free core — caller MUST already hold sync_models_mutex.
-    // Used by poll() (which locks the mutex itself before calling this) so we
-    // never attempt a recursive lock on a non-recursive mutex.
-    void Network::register_syncable_locked(Engine::ISyncable* entity) {
-        if (entity -> sync_registered) return;
-        sync_models.push_back(entity);
-        sync_id_map[entity -> get_net_id()] = entity;
-        entity -> sync_registered = true;
-        entity -> interp_step = sync_interval;
-        entity -> sync_refresh = static_cast<float>(entity -> get_net_id() % 61) / 61.0f * Internal::SYNC_REFRESH_INTERVAL;
-    }
-
-    void Network::unregister_syncable(Engine::ISyncable* entity) {
-        {
-            std::lock_guard<std::mutex> lock(sync_models_mutex);
-            sync_models.erase(
-                std::remove(sync_models.begin(), sync_models.end(), entity),
-                sync_models.end()
-            );
-            sync_id_map.erase(entity -> get_net_id());
-        }
-
-        // Also purge it from the pending-registration queue. An entity that
-        // is created and destroyed inside the same tick (or any tick before
-        // poll() next drains sync_pending) leaves a dangling raw pointer in
-        // that queue — poll() would then dereference freed memory
-        // (entity -> sync_registered, entity -> get_net_id()) on the next flush.
-        // Without this, that's a guaranteed use-after-free/crash any time a
-        // resource creates and immediately destroys a body (e.g. a throwaway
-        // physics entity), or destroys one mid-frame right after creation.
-        {
-            std::lock_guard<std::mutex> lock(sync_pending_mutex);
-            sync_pending.erase(
-                std::remove(sync_pending.begin(), sync_pending.end(), entity),
-                sync_pending.end()
-            );
-        }
-
-        #if defined(VSDK_Client)
-            // Same reasoning for the buffered pre-registration replay maps: if
-            // the entity never lives long enough to register, these can hold
-            // state keyed to a net_id that will now never be claimed. Harmless
-            // memory-wise (no dangling pointer — these are stored by value/
-            // net_id, not by ISyncable*), but left forever they're a slow leak,
-            // so clear them here too.
-            uint32_t nid = entity -> get_net_id();
-            {
-                std::lock_guard<std::mutex> lock(pending_mutex);
-                pending_shape_syncs.erase(nid);
-                pending_transform_syncs.erase(nid);
-                pending_reparent_syncs.erase(nid);
-                for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
-                    if (it -> second == nid) it = pending_reparent_syncs.erase(it);
-                    else ++it;
-                }
-                pending_component_visible_syncs.erase(nid);
-                pending_component_render_syncs.erase(nid);
-                pending_component_transform_syncs.erase(nid);
-                pending_blendshape_syncs.erase(nid);
-                for (auto& pending : pending_world_syncs) pending.erase(nid);
-                pending_anim_layer_syncs.erase(nid);
-                pending_anim_layer_filter_syncs.erase(nid);
-            }
-        #endif
-    }
-
-    // Posts to the pending queue — safe to call from any thread/enqueue context.
-    void Network::enqueue_syncable_registration(Engine::ISyncable* entity) {
-        std::lock_guard<std::mutex> lock(sync_pending_mutex);
-        sync_pending.push_back(entity);
-    }
-
-    // Shared between client and server builds (unlike most of this file's
-    // networking code) — a client build needs this to service the "on_wake_sync"
-    // RPC on its own locally-owned bodies, and the server needs it to wake its
-    // own authority==1 bodies directly in on_peer_connected. Must NOT live
-    // inside the #if defined(VSDK_Client)/#else server-only split further down,
-    // or the symbol goes missing from whichever build's object file falls on
-    // the other side of that split — see on_wake_sync's link error otherwise.
-    //
-    // Waking a body makes the next tick send it again.
-    void Network::wake_all_syncables() {
-        int my_id =
-        #if defined(VSDK_Client)
-            get_peer_id();
-        #else
-            1;
-        #endif
-
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-        for (auto model : sync_models) {
-            if (model -> get_sync_authority() != my_id) continue;
-            model -> sync_sleeping = false;
-        }
     }
 
     #if defined(VSDK_Client)
@@ -1333,13 +1333,13 @@ namespace Vital::Manager {
         return peer_id > 0 && connected_peers.count(peer_id) > 0;
     }
 
-    void Network::assert_peer(int peer_id) const {
-        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
-    }
     #endif
 
 
     // Getters //
+    Engine::Network* Network::get_node() const {
+        return node;
+    }
     int Network::get_peer_id() const {
         auto tree = Internal::get_scene_tree();
         if (!tree) return 0;
@@ -1380,28 +1380,9 @@ namespace Vital::Manager {
         return Engine::ISyncable::sync_config;
     }
 
-    Engine::ISyncable* Network::find_syncable(uint32_t net_id) {
-        std::lock_guard<std::mutex> lock(sync_models_mutex);
-        auto it = sync_id_map.find(net_id);
-        return (it != sync_id_map.end()) ? it -> second : nullptr;
-    }
 
-    Engine::Network* Network::get_node() const {
-        return node;
-    }
 
     #if defined(VSDK_Client)
-    bool Network::take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
-        auto it = pending_force_transform_syncs.find(net_id);
-        if (it == pending_force_transform_syncs.end()) return false;
-        out_position = std::get<0>(it -> second);
-        out_rotation = std::get<1>(it -> second);
-        out_scale = std::get<2>(it -> second);
-        pending_force_transform_syncs.erase(it);
-        return true;
-    }
-
     std::string Network::get_server_ip() const { return reconnect_ip; }
     int Network::get_server_port() const { return reconnect_port; }
     int Network::get_server_http_port() const { return reconnect_http_port; }
@@ -1447,8 +1428,8 @@ namespace Vital::Manager {
         Engine::Core::get_singleton() -> execute([stack, peer_id]() { Internal::send(stack, peer_id); });
     }
 
-    void Network::broadcast(const Tool::Stack& stack)      { send(stack, 0); }
     void Network::send_to_server(const Tool::Stack& stack) { send(stack, 1); }
+    void Network::broadcast(const Tool::Stack& stack)      { send(stack, 0); }
 
     // Sync is routed through Godot's RPC layer (on_sync_entities / on_sync_client /
     // on_sync_state) to avoid scene_cache_interface conflicts with the normal
@@ -1542,7 +1523,28 @@ namespace Vital::Manager {
         #endif
     }
 
-    #if !defined(VSDK_Client)
+    Engine::ISyncable* Network::find_syncable(uint32_t net_id) {
+        std::lock_guard<std::mutex> lock(sync_models_mutex);
+        auto it = sync_id_map.find(net_id);
+        return (it != sync_id_map.end()) ? it -> second : nullptr;
+    }
+
+    #if defined(VSDK_Client)
+    bool Network::take_pending_force_transform(uint32_t net_id, godot::Vector3& out_position, godot::Vector3& out_rotation, godot::Vector3& out_scale) {
+        std::lock_guard<std::mutex> lock(pending_mutex);
+        auto it = pending_force_transform_syncs.find(net_id);
+        if (it == pending_force_transform_syncs.end()) return false;
+        out_position = std::get<0>(it -> second);
+        out_rotation = std::get<1>(it -> second);
+        out_scale = std::get<2>(it -> second);
+        pending_force_transform_syncs.erase(it);
+        return true;
+    }
+    #else
+    void Network::assert_peer(int peer_id) const {
+        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
+    }
+
     void Network::report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id) {
         if (peer_id <= 0) return;
         constexpr auto window = std::chrono::seconds(1);
