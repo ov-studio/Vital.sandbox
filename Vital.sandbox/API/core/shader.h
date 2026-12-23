@@ -468,27 +468,6 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
-            // apply_to_material(model, component, material, priority = 0, layered = false)
-            //
-            // Records a shader assignment and resolves the matching surfaces.
-            //
-            // model     - a model instance (that model only, lasts as long as the model),
-            //             or the string "*" / nil to match every model (also covers models
-            //             that spawn later). Any other value is an error.
-            // component - mesh component name or wildcard
-            // material  - surface/material name or wildcard
-            // priority  - not layered: higher wins; on equal priority the most recently applied wins.
-            //             layered:     higher is drawn further on top; on equal priority the most
-            //                          recently applied is further on top.
-            //             Applying the same shader to the same target again just updates
-            //             its priority / layered flag and counts as the latest apply.
-            //             Pass nil to keep the default (0) when you only want to set `layered`.
-            // layered   - true: drawn ON TOP of the winning base shader (or of the mesh's own material)
-            //             instead of replacing it. Every matching layered shader is drawn; priority only
-            //             orders them. The shader should be translucent (write ALPHA) to show what is
-            //             beneath it. Spatial shaders only.
-            //
-            // Returns the number of surfaces on live models that matched.
             vm_module::bind_method<Instance>(vm, "apply_to_material", [](auto vm, auto self, auto& id) -> int {
                 bool is_model_instance = vm_module::is_userdata<API::Model::Instance>(vm, 2);
                 bool is_wildcard       = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
