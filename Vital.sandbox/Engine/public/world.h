@@ -60,13 +60,13 @@ namespace Vital::Engine {
 
 
                 // Constants //
-                static constexpr const char* META_WORLD = "vsdk_world";
-                static constexpr const char* META_DIMENSION = "vsdk_dimension";
-                static constexpr const char* META_INTERIOR = "vsdk_interior";
+                static constexpr const char* META_WORLD        = "vsdk_world";
+                static constexpr const char* META_DIMENSION    = "vsdk_dimension";
+                static constexpr const char* META_INTERIOR     = "vsdk_interior";
                 static constexpr const char* META_FORCE_HIDDEN = "vsdk_force_hidden";
                 static constexpr const char* META_USER_VISIBLE = "vsdk_user_visible";
-                static constexpr const char* META_FORCE_MUTED = "vsdk_force_muted";
-                static constexpr const char* META_USER_VOLUME = "vsdk_user_volume";
+                static constexpr const char* META_FORCE_MUTED  = "vsdk_force_muted";
+                static constexpr const char* META_USER_VOLUME  = "vsdk_user_volume";
 
 
                 // State //
