@@ -411,17 +411,6 @@ namespace Vital::Manager {
         node -> set_name("VitalNetwork");
         Engine::Core::get_scene_root() -> add_child(node);
         node -> setup_rpc();
-        node -> set_handler("auth", [this](const Engine::Network::Payload& payload) { on_auth(payload.id, payload.data); });
-        node -> set_handler("peer_authentication_failed", [this](const Engine::Network::Payload& payload) { on_peer_authentication_failed(payload.id); });
-        #if defined(VSDK_Client)
-            node -> set_handler("authenticating", [this](const Engine::Network::Payload& payload) { on_authenticating(payload.id); });
-            node -> set_handler("connected_to_server", [this](const Engine::Network::Payload&) { on_connected_to_server(); });
-            node -> set_handler("connection_failed", [this](const Engine::Network::Payload&) { on_connection_failed(); });
-            node -> set_handler("server_disconnected", [this](const Engine::Network::Payload&) { on_server_disconnected(); });
-        #else
-            node -> set_handler("peer_connected", [this](const Engine::Network::Payload& payload) { on_peer_connected(payload.id); });
-            node -> set_handler("peer_disconnected", [this](const Engine::Network::Payload& payload) { on_peer_disconnected(payload.id); });
-        #endif
     }
 
     void Network::destroy() {
