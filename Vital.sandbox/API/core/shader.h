@@ -53,36 +53,8 @@ namespace Vital::Sandbox::API {
         inline static vm_registry<Instance> registry;
 
 
-        // ------------------------------------------------------------------
-        // Shader registry - persistent material assignments with priority
-        //
-        // Every apply_to_material() call records one Registration. A surface
-        // never keeps "whatever was applied last" directly. Instead the winner is
-        // recomputed from the registry every time something changes (apply,
-        // remove, destroy, resource stop, model spawn):
-        //
-        //   1. highest priority wins
-        //   2. on equal priority, the most recently applied wins
-        //
-        // Layered assignments (layered = true) never compete for that slot. They are
-        // drawn ON TOP of whatever won it (or on top of the mesh's own material when
-        // nothing did), using Godot's material next_pass chain, MTA style:
-        //
-        //   - every matching layered shader is drawn, none overrides another
-        //   - priority only decides the stacking order: higher priority = further on top
-        //   - on equal priority the most recently applied is further on top
-        //   - a shader is only on a surface once: if several of its assignments match the
-        //     same surface, the most recently applied one decides base / layered / priority
-        //
-        // Because every assignment stays in the registry, removing or destroying
-        // the winner automatically falls back to the next best one, and
-        // re-applying a shader moves it to the top of its priority.
-        //
-        // target == 0 is the "*" assignment (every live model and every model
-        // spawned later). Any other value is the instance id of one model; it
-        // lasts as long as that model does.
-        // ------------------------------------------------------------------
-        // BEGIN pure
+        // Material assignments: per surface the highest priority wins (ties: latest apply), layered ones
+        // stack on top via next_pass. Removing the winner falls back to the next best one.
         struct Registration {
             uint64_t    seq = 0;          // apply order, bumped on every (re-)apply
             int         priority = 0;     // base: higher wins | layered: higher is drawn further on top
@@ -549,17 +521,6 @@ namespace Vital::Sandbox::API {
                 return 1;
             });
 
-            // remove_from_material(model, component, material)
-            //
-            // Removes this shader's assignments on the given target that are covered by the
-            // component / material patterns, so remove_from_material(model, "*", "*") removes
-            // all of them. The surfaces fall back to the next best assignment (priority, then
-            // latest applied) or to the mesh's own material when nothing else claims them.
-            //
-            // model     - a model instance (assignments made for that model), or "*" / nil
-            //             (assignments made with "*"). Any other value is an error.
-            //
-            // Returns the number of surfaces that were re-resolved.
             vm_module::bind_method<Instance>(vm, "remove_from_material", [](auto vm, auto self, auto& id) -> int {
                 bool is_model_instance = vm_module::is_userdata<API::Model::Instance>(vm, 2);
                 bool is_wildcard       = !is_model_instance && (vm -> is_nil(2) || (vm -> is_string(2) && vm -> get_string(2) == "*"));
@@ -593,8 +554,6 @@ namespace Vital::Sandbox::API {
         }
 
         static void clean(const std::string& env) {
-            // Drop this env's assignments; shaders from other envs (or lower priorities)
-            // that overlap the same surfaces take over again.
             drop_registrations([&env](const Registration& r) { return r.env == env; });
             Instance::collect_env(env);
         }
