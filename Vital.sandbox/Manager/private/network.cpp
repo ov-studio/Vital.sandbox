@@ -243,6 +243,7 @@ namespace Vital::Manager {
         Engine::Core::get_singleton() -> reset();
         return true;
     }
+
     #else
     bool Network::Internal::host(Config::Server& config) {
         Tool::assert_main_thread("Network::Internal::host");
