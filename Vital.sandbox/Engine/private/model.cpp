@@ -554,6 +554,7 @@ namespace Vital::Engine {
                     }
                 }
                 #endif
+
                 godot::Node* root = document -> generate_scene(state);
                 if (!root) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "failed to generate scene");
                 scene = godot::Ref<godot::PackedScene>(memnew(godot::PackedScene));
