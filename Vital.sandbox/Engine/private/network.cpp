@@ -745,18 +745,8 @@ namespace Vital::Engine {
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::log("warn", "Network.engine", fmt::format("`on_sync_anim_layer_filter` rejected — peer {} is not the sync authority (net_id={})", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
-                return;
-            }
-
-            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) {
-                std::vector<std::string> paths;
-                paths.reserve(bones.size());
-                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-                model -> apply_set_animation_layer_filter(layer, enabled, paths);
-            }
+            if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_anim_layer_filter", "animation")) return;
+            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) model -> apply_set_animation_layer_filter(layer, enabled, Internal::to_std_vector(bones));
             Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
         #endif
     }
