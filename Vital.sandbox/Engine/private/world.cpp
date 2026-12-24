@@ -230,6 +230,8 @@ namespace Vital::Engine {
         return node && node -> has_meta(Internal::META_INTERIOR);
     }
 
+
+    // Checkers //
     // A double, so out-of-range Lua numbers (and NaN) are rejected before any int cast
     bool World::is_valid(double dimension) {
         return dimension >= 0 && dimension <= LIMIT;
@@ -243,6 +245,14 @@ namespace Vital::Engine {
 
     bool World::is_node_visible(godot::Node3D* node) {
         return node -> has_meta(Internal::META_FORCE_HIDDEN) ? (bool)node -> get_meta(Internal::META_USER_VISIBLE) : node -> is_visible();
+    }
+
+    bool World::has_dimension(godot::Node* node) {
+        return node && node -> has_meta(Internal::META_DIMENSION);
+    }
+
+    bool World::has_interior(godot::Node* node) {
+        return node && node -> has_meta(Internal::META_INTERIOR);
     }
 
 
