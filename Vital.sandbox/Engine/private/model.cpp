@@ -711,6 +711,70 @@ namespace Vital::Engine {
         this -> queue_free();
     }
 
+    #if defined(VSDK_Client)
+    void Model::hydrate(int authority_peer) {
+        if (!placeholder) return;
+        auto it = Internal::cache_loaded.find(model_name);
+        if (it == Internal::cache_loaded.end() || it -> second.is_null()) {
+            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
+            return;
+        }
+        godot::Node* instance = it -> second -> instantiate();
+        if (!instance) {
+            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
+            return;
+        }
+
+        placeholder = false;
+        pending_authority = authority_peer;
+        add_child(instance);
+        Internal::get_child_of_type(this, skeleton);
+        Internal::get_child_of_type(this, anim_player);
+        if (anim_player && (!anim_tree || blend_tree.is_null()) && !anim_layers.empty()) ensure_animation_layer(std::max(0, (int)anim_layers.size() - 1));
+
+        for (const auto& name : component_hidden) {
+            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
+            if (mesh) mesh -> set_visible(false);
+        }
+        for (const auto& name : component_detached) {
+            if (detached_components.count(name)) continue;
+            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
+            if (!mesh) continue;
+            detach_component_mesh(name, mesh);
+        }
+
+        for (const auto& [name, transform] : component_transforms) {
+            godot::MeshInstance3D* mesh = get_component(name);
+            if (mesh) mesh -> set_transform(transform);
+        }
+
+        for (const auto& [component, shapes] : blendshape_values) {
+            godot::MeshInstance3D* mesh = get_component(component);
+            if (!mesh) continue;
+            for (const auto& [name, value] : shapes) {
+                int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(name));
+                if (idx >= 0) mesh -> set_blend_shape_value(idx, value);
+            }
+        }
+
+        if (Internal::wireframe_all) set_component_wireframe("*", true);
+
+        sync_authority = authority_peer;
+        sync_last_position  = get_global_position();
+        sync_last_rotation  = get_rotation_degrees();
+        if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
+        Engine::World::set_node_visible(this, true);
+        Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
+    }
+    #endif
+
+    void Model::cleanup_spawned() {
+        for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
+            godot::Node* child = Engine::Core::get_singleton() -> get_child(i);
+            if (godot::Object::cast_to<Model>(child)) child -> queue_free();
+        }
+    }
+
     void Model::apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
 
@@ -998,129 +1062,6 @@ namespace Vital::Engine {
             }
             ++it;
         }
-    }
-
-    bool Model::play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time, bool sync) {
-        if (!apply_play_animation_layer(layer, name, loop, speed, weight, blend_time)) return false;
-        if (Internal::resolve_sync(sync)) broadcast_animation_layer(0, layer, name, loop, speed, weight, blend_time);
-        return true;
-    }
-
-    void Model::stop_animation_layer(int layer, float blend_time, bool sync) {
-        apply_stop_animation_layer(layer, blend_time);
-        if (Internal::resolve_sync(sync)) broadcast_animation_layer(1, layer, "", true, 1.0f, 0.0f, blend_time);
-    }
-
-    #if defined(VSDK_Client)
-    void Model::hydrate(int authority_peer) {
-        if (!placeholder) return;
-        auto it = Internal::cache_loaded.find(model_name);
-        if (it == Internal::cache_loaded.end() || it -> second.is_null()) {
-            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
-            return;
-        }
-        godot::Node* instance = it -> second -> instantiate();
-        if (!instance) {
-            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
-            return;
-        }
-
-        placeholder = false;
-        pending_authority = authority_peer;
-        add_child(instance);
-        Internal::get_child_of_type(this, skeleton);
-        Internal::get_child_of_type(this, anim_player);
-        if (anim_player && (!anim_tree || blend_tree.is_null()) && !anim_layers.empty()) ensure_animation_layer(std::max(0, (int)anim_layers.size() - 1));
-
-        for (const auto& name : component_hidden) {
-            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
-            if (mesh) mesh -> set_visible(false);
-        }
-        for (const auto& name : component_detached) {
-            if (detached_components.count(name)) continue;
-            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
-            if (!mesh) continue;
-            detach_component_mesh(name, mesh);
-        }
-
-        for (const auto& [name, transform] : component_transforms) {
-            godot::MeshInstance3D* mesh = get_component(name);
-            if (mesh) mesh -> set_transform(transform);
-        }
-
-        for (const auto& [component, shapes] : blendshape_values) {
-            godot::MeshInstance3D* mesh = get_component(component);
-            if (!mesh) continue;
-            for (const auto& [name, value] : shapes) {
-                int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(name));
-                if (idx >= 0) mesh -> set_blend_shape_value(idx, value);
-            }
-        }
-
-        if (Internal::wireframe_all) set_component_wireframe("*", true);
-
-        sync_authority = authority_peer;
-        sync_last_position  = get_global_position();
-        sync_last_rotation  = get_rotation_degrees();
-        if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
-        Engine::World::set_node_visible(this, true);
-        Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
-    }
-    #endif
-
-
-    void Model::cleanup_spawned() {
-        for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
-            godot::Node* child = Engine::Core::get_singleton() -> get_child(i);
-            if (godot::Object::cast_to<Model>(child)) child -> queue_free();
-        }
-    }
-
-    void Model::clear_material_proxies(const std::string& component, const std::string& material) {
-        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
-        if (!mesh) return;
-        const int idx = Internal::get_material_index(mesh, material);
-        if (idx < 0) return;
-        auto occluder = Internal::get_occluder_material();
-
-        for (int i = mesh -> get_child_count() - 1; i >= 0; i--) {
-            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
-            if (!proxy || !proxy -> has_meta("vsdk_proxy")) continue;
-            proxy -> set_surface_override_material(idx, occluder);
-
-            bool used = false;
-            const int surfaces = proxy -> get_mesh().is_valid() ? proxy -> get_mesh() -> get_surface_count() : 0;
-            for (int surface = 0; surface < surfaces && !used; surface++) used = proxy -> get_surface_override_material(surface) != occluder;
-            if (used) continue;
-
-            const godot::ObjectID proxy_id(proxy -> get_instance_id());
-            proxy_pairs.erase(std::remove_if(proxy_pairs.begin(), proxy_pairs.end(),
-                [&](const std::pair<godot::ObjectID, godot::ObjectID>& pair) { return static_cast<uint64_t>(pair.second) == static_cast<uint64_t>(proxy_id); }), proxy_pairs.end());
-            mesh -> remove_child(proxy);
-            proxy -> queue_free();
-        }
-    }
-
-    void Model::collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path) {
-        if (!node) return;
-        for (int i = 0; i < node -> get_child_count(); i++) {
-            godot::Node* child = node -> get_child(i);
-            std::string child_name = Tool::to_std_string(child -> get_name());
-            bool is_generated = !child_name.empty() && child_name[0] == '@';
-            std::string child_path = (current_path.empty() || is_generated) ? (is_generated ? "" : child_name) : fmt::format("{}/{}", current_path, child_name);
-            if (!is_generated && godot::Object::cast_to<godot::MeshInstance3D>(child)) out.push_back(child_path);
-            collect_mesh_nodes(child, out, child_path);
-        }
-    }
-
-    std::vector<std::string> Model::filter_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        std::vector<std::string> validated;
-        for (const auto& file : files) {
-            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
-            validated.push_back(file);
-        }
-        return validated;
     }
 
 
@@ -1507,6 +1448,66 @@ namespace Vital::Engine {
         apply_set_animation_layer_filter(layer, enabled, bone_paths);
         if (needs_broadcast(fmt::format("filter:{}", layer), changed, sync)) broadcast_animation_layer_filter(layer, enabled, bone_paths);
         return true;
+    }
+
+
+    // Misc //
+    bool Model::play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time, bool sync) {
+        if (!apply_play_animation_layer(layer, name, loop, speed, weight, blend_time)) return false;
+        if (Internal::resolve_sync(sync)) broadcast_animation_layer(0, layer, name, loop, speed, weight, blend_time);
+        return true;
+    }
+
+    void Model::stop_animation_layer(int layer, float blend_time, bool sync) {
+        apply_stop_animation_layer(layer, blend_time);
+        if (Internal::resolve_sync(sync)) broadcast_animation_layer(1, layer, "", true, 1.0f, 0.0f, blend_time);
+    }
+
+    void Model::clear_material_proxies(const std::string& component, const std::string& material) {
+        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
+        if (!mesh) return;
+        const int idx = Internal::get_material_index(mesh, material);
+        if (idx < 0) return;
+        auto occluder = Internal::get_occluder_material();
+
+        for (int i = mesh -> get_child_count() - 1; i >= 0; i--) {
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
+            if (!proxy || !proxy -> has_meta("vsdk_proxy")) continue;
+            proxy -> set_surface_override_material(idx, occluder);
+
+            bool used = false;
+            const int surfaces = proxy -> get_mesh().is_valid() ? proxy -> get_mesh() -> get_surface_count() : 0;
+            for (int surface = 0; surface < surfaces && !used; surface++) used = proxy -> get_surface_override_material(surface) != occluder;
+            if (used) continue;
+
+            const godot::ObjectID proxy_id(proxy -> get_instance_id());
+            proxy_pairs.erase(std::remove_if(proxy_pairs.begin(), proxy_pairs.end(),
+                [&](const std::pair<godot::ObjectID, godot::ObjectID>& pair) { return static_cast<uint64_t>(pair.second) == static_cast<uint64_t>(proxy_id); }), proxy_pairs.end());
+            mesh -> remove_child(proxy);
+            proxy -> queue_free();
+        }
+    }
+
+    void Model::collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path) {
+        if (!node) return;
+        for (int i = 0; i < node -> get_child_count(); i++) {
+            godot::Node* child = node -> get_child(i);
+            std::string child_name = Tool::to_std_string(child -> get_name());
+            bool is_generated = !child_name.empty() && child_name[0] == '@';
+            std::string child_path = (current_path.empty() || is_generated) ? (is_generated ? "" : child_name) : fmt::format("{}/{}", current_path, child_name);
+            if (!is_generated && godot::Object::cast_to<godot::MeshInstance3D>(child)) out.push_back(child_path);
+            collect_mesh_nodes(child, out, child_path);
+        }
+    }
+
+    std::vector<std::string> Model::filter_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        std::vector<std::string> validated;
+        for (const auto& file : files) {
+            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
+            validated.push_back(file);
+        }
+        return validated;
     }
 
 

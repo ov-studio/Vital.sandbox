@@ -202,6 +202,10 @@ namespace Vital::Engine {
             static Model* create(const std::string& name);
             void destroy();
             void destroy_sync() override { this -> queue_free(); }
+            #if defined(VSDK_Client)
+            void hydrate(int authority_peer);
+            #endif
+            static void cleanup_spawned();
             void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override;
             bool apply_component_visible(const std::string& component, bool state);
             bool apply_component_rendered(const std::string& component, bool state);
@@ -217,15 +221,6 @@ namespace Vital::Engine {
             void sync_component_transform(const std::string& component, bool sync = true);
             static void sync_resource_models(const std::string& resource, const std::vector<std::string>& files);
             void sync_material_proxies();
-            bool play_animation_layer(int layer, const std::string& name, bool loop = true, float speed = 1.0f, float weight = 1.0f, float blend_time = 0.25f, bool sync = true);
-            void stop_animation_layer(int layer, float blend_time = 0.25f, bool sync = true);
-            #if defined(VSDK_Client)
-            void hydrate(int authority_peer);
-            #endif
-            static void cleanup_spawned();
-            void clear_material_proxies(const std::string& component, const std::string& material);
-            void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
-            static std::vector<std::string> filter_resource_models(const std::string& resource, const std::vector<std::string>& files);
 
 
             // Checkers //
@@ -286,6 +281,14 @@ namespace Vital::Engine {
             void set_animation_layer_speed(int layer, float speed, bool sync = true);
             bool set_animation_layer_weight(int layer, float weight, float blend_time = 0.0f, bool sync = true);
             bool set_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths = {}, bool sync = true);
+
+
+            // Misc //
+            bool play_animation_layer(int layer, const std::string& name, bool loop = true, float speed = 1.0f, float weight = 1.0f, float blend_time = 0.25f, bool sync = true);
+            void stop_animation_layer(int layer, float blend_time = 0.25f, bool sync = true);
+            void clear_material_proxies(const std::string& component, const std::string& material);
+            void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
+            static std::vector<std::string> filter_resource_models(const std::string& resource, const std::vector<std::string>& files);
 
 
             // Events //
