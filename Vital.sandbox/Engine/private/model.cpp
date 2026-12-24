@@ -269,7 +269,6 @@ namespace Vital::Engine {
         if (!ensure_animation_layer(layer)) return;
         anim_layers[layer].filter_enabled = enabled && !bone_paths.empty();
         anim_layers[layer].filter_bones = enabled ? bone_paths : std::vector<std::string>{};
-
         if (!anim_player) return;
         if (!skeleton) Internal::get_child_of_type(this, skeleton);
         if (!anim_tree || blend_tree.is_null()) build_animation_tree();
