@@ -545,7 +545,7 @@ namespace Vital::Manager {
         #if defined(VSDK_Client)
             uint32_t nid = entity -> get_net_id();
             {
-                std::lock_guard<std::mutex> lock(pending_mutex);
+                std::lock_guard<std::mutex> lock(state_mutex);
                 visit_pending([nid](auto& pending) { pending.erase(nid); });
                 for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
                     if (it -> second == nid) it = pending_reparent_syncs.erase(it);
@@ -778,7 +778,7 @@ namespace Vital::Manager {
         std::vector<std::pair<uint32_t, uint32_t>> to_apply;
         if (auto parent = take_pending(pending_reparent_syncs, nid)) to_apply.emplace_back(nid, *parent);
         {
-            std::lock_guard<std::mutex> lock(pending_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             for (auto it = pending_reparent_syncs.begin(); it != pending_reparent_syncs.end(); ) {
                 if (it -> second == nid) {
                     to_apply.emplace_back(it -> first, it -> second);
@@ -844,63 +844,63 @@ namespace Vital::Manager {
         }
         for (auto entity : snapshot) entity -> destroy_sync();
         {
-            std::lock_guard<std::mutex> lock(pending_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             visit_pending([](auto& pending) { pending.clear(); });
         }
     }
 
     void Network::buffer_reparent(uint32_t child_net_id, uint32_t parent_net_id) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_reparent_syncs[child_net_id] = parent_net_id;
     }
 
     void Network::buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_force_transform_syncs[net_id] = { position, rotation, scale };
     }
 
     void Network::defer_world_sync(uint32_t net_id, int value, bool dimension) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_world_syncs[dimension ? 0 : 1][net_id] = value;
     }
 
     void Network::defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_transform_syncs[net_id] = { position, rotation, velocity, scale };
     }
 
     void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_shape_syncs[net_id] = { shape_type, params };
     }
 
     void Network::defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_component_visible_syncs[net_id].emplace_back(component, state);
     }
 
     void Network::defer_component_render_sync(uint32_t net_id, const godot::String& component, bool state) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_component_render_syncs[net_id].emplace_back(component, state);
     }
 
     void Network::defer_component_transform_sync(uint32_t net_id, const godot::String& component, const godot::Transform3D& transform) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_component_transform_syncs[net_id].emplace_back(component, transform);
     }
 
     void Network::defer_blendshape_sync(uint32_t net_id, const godot::String& component, const godot::String& blend_shape, float value) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_blendshape_syncs[net_id].push_back({ component, blend_shape, value });
     }
 
     void Network::defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_anim_layer_syncs[net_id].emplace_back(layer, mode, name, loop, speed, weight, blend_time);
     }
 
     void Network::defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         pending_anim_layer_filter_syncs[net_id].emplace_back(layer, enabled, bone_paths);
     }
 
@@ -1001,7 +1001,7 @@ namespace Vital::Manager {
 
     #else
     bool Network::has_pending_reparent(uint32_t child_net_id) {
-        std::lock_guard<std::mutex> lock(pending_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
     }
     #endif
@@ -1224,7 +1224,7 @@ namespace Vital::Manager {
         constexpr auto window = std::chrono::seconds(1);
         int count = 0;
         {
-            std::lock_guard<std::mutex> lock(violation_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             if (violation_rate.size() > 1024) violation_rate.clear();
             auto& rate = violation_rate[{ peer_id, category, reason }];
             const auto now = std::chrono::steady_clock::now();
@@ -1571,7 +1571,7 @@ namespace Vital::Manager {
         admitted_count = static_cast<int>(connected_peers.size());
         peer_serials.erase(id);
         {
-            std::lock_guard<std::mutex> lock(violation_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             for (auto it = violation_rate.begin(); it != violation_rate.end(); ) {
                 if (std::get<0>(it -> first) == id) it = violation_rate.erase(it);
                 else ++it;
