@@ -40,7 +40,6 @@ namespace Vital::Manager {
             // Internals //
             struct Internal {
                 // Helpers //
-                static std::string to_lower(std::string value);
                 static const std::string& get_version();
                 static const std::string& get_content(std::string_view path);
                 static rapidjson::Document& get_json(const std::string& name);
