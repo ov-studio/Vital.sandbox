@@ -50,7 +50,7 @@ namespace Vital::Engine {
         kit_thread = std::thread([this]() {
             const bool kit_ok = Manager::Kit::get_singleton() -> ensure();
             if (!kit_abort.load() && !kit_ok) {
-                log("error", "Vital.kit unavailable (download/verification failed and no usable cache); not starting");
+                log("error", "Vital.kit unavailable — download/verification failed and no usable cache, not starting");
                 return;
             }
             if (!kit_abort.load()) {
@@ -58,7 +58,7 @@ namespace Vital::Engine {
                     log("sbox", "Vital.kit ready");
                     #if defined(VSDK_Client)
                     http_server.set_bind_address("127.0.0.1");
-                    http_server.set_label("Core");
+                    http_server.set_label(Name);
                     http_server.add_mount("/cache", Tool::get_directory("cache"));
                     http_server.add_mount("/resources", Tool::get_directory("resources"));
                     http_server.start(true);
@@ -267,7 +267,7 @@ namespace Vital::Engine {
         log("sbox", "shutting down...");
         enqueue([this]() {
             teardown();
-            log("sbox", "shut down successfully!");
+            log("sbox", "shutdown complete");
             std::this_thread::sleep_for(std::chrono::milliseconds(2500));
             free_singleton();
         });
