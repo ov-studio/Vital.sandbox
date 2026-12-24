@@ -356,7 +356,7 @@ namespace Vital::Engine {
             for (int i = 0; i < count; i++) {
                 godot::Ref<godot::AnimationNodeAnimation> anim_node(memnew(godot::AnimationNodeAnimation));
                 godot::Ref<godot::AnimationNodeTimeScale> scale_node(memnew(godot::AnimationNodeTimeScale));
-                godot::String anim_name  = Tool::to_godot_string(fmt::format("anim_{}", i));
+                godot::String anim_name = Tool::to_godot_string(fmt::format("anim_{}", i));
                 godot::String scale_name = Tool::to_godot_string(fmt::format("scale_{}", i));
                 blend_tree -> add_node(anim_name, anim_node);
                 blend_tree -> add_node(scale_name, scale_node);
@@ -760,8 +760,8 @@ namespace Vital::Engine {
 
         if (Internal::wireframe_all) set_component_wireframe("*", true);
         sync_authority = authority_peer;
-        sync_last_position  = get_global_position();
-        sync_last_rotation  = get_rotation_degrees();
+        sync_last_position = get_global_position();
+        sync_last_rotation = get_rotation_degrees();
         if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
         Engine::World::set_node_visible(this, true);
         Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
@@ -1148,7 +1148,7 @@ namespace Vital::Engine {
     godot::MeshInstance3D* Model::get_mesh_node(godot::Node* node, const std::string& path) {
         if (!node) return nullptr;
         auto separator = path.find('/');
-        std::string segment   = (separator == std::string::npos) ? path : path.substr(0, separator);
+        std::string segment = (separator == std::string::npos) ? path : path.substr(0, separator);
         std::string remainder = (separator == std::string::npos) ? ""   : path.substr(separator + 1);
         for (int i = 0; i < node -> get_child_count(); i++) {
             godot::Node* child = node -> get_child(i);
