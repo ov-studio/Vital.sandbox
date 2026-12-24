@@ -243,10 +243,8 @@ namespace Vital::Manager {
             if (write_failed) throw std::runtime_error("disk write failed");
             if (!completed) throw std::runtime_error("download interrupted");
             if (release.digest.rfind("sha256:", 0) == 0) {
-                std::string expected = release.digest.substr(7);
-                std::string actual = Tool::Crypto::hash_file("sha256", part.string());
-                for (auto& c : expected) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                for (auto& c : actual) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                const std::string expected = Tool::to_lower(release.digest.substr(7));
+                const std::string actual = Tool::to_lower(Tool::Crypto::hash_file("sha256", part.string()));
                 if (expected != actual) throw std::runtime_error("checksum mismatch, download discarded");
             }
             else if (release.size > 0 && received != release.size) throw std::runtime_error("incomplete download, size mismatch");
