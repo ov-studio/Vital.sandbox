@@ -1,7 +1,6 @@
 from Bootstrap.utils import *
 from Bootstrap.download import *
 
-TARGET_MAJOR_VERSION = 4
 GODOT_API_VERSION = "4.8"
 
 class Godot:
@@ -21,73 +20,6 @@ class Godot:
             "exe_path": os.path.join(cache_dir, exe_name) if cache_dir and exe_name else None,
             "templates_dir": self._get_templates_dir(version, os_info["type"]) if version else None,
         }
-
-    def _parse_stable_tag(self, tag, major_filter=None):
-        tag = tag.strip().lstrip("v")
-        if not tag.endswith("-stable"):
-            return None
-        core = tag[: -len("-stable")]
-        parts = core.split(".")
-        if not all(p.isdigit() for p in parts) or len(parts) < 2:
-            return None
-        nums = tuple(int(p) for p in parts) + (0, 0, 0)
-        major, minor, patch = nums[0], nums[1], nums[2]
-        if major_filter is not None and major != major_filter:
-            return None
-        return (major, minor, patch), tag
-
-    def _fetch_latest_stable_version(self, major_filter=None):
-        if major_filter is None:
-            major_filter = TARGET_MAJOR_VERSION
-        releases = self._fetch_release_list()
-        if not releases:
-            return None
-        candidates = []
-        for release in releases:
-            tag = release.get("tag_name", "")
-            if not tag:
-                continue
-            parsed = self._parse_stable_tag(tag, major_filter)
-            if parsed:
-                candidates.append(parsed)
-        if not candidates:
-            return None
-        candidates.sort(key=lambda c: c[0], reverse=True)
-        return candidates[0][1]
-
-    def _fetch_release_list(self):
-        try:
-            import urllib.request, json as _json
-            req = urllib.request.Request(
-                "https://api.github.com/repos/godotengine/godot/releases?per_page=100",
-                headers=Github_Auth_Headers()
-            )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data = _json.load(resp)
-                if isinstance(data, list):
-                    return data
-        except Exception:
-            pass
-
-        try:
-            import json as _json
-            token = os.environ.get("GITHUB_TOKEN")
-            curl_cmd = ["curl", "-s", "-L",
-                "-H", "User-Agent: Vital.sandbox-bootstrap"]
-            if token:
-                curl_cmd += ["-H", f"Authorization: Bearer {token}"]
-            curl_cmd.append("https://api.github.com/repos/godotengine/godot/releases?per_page=100")
-            result = subprocess.run(curl_cmd,
-                capture_output=True, text=True, timeout=10
-            )
-            if result.returncode == 0:
-                data = _json.loads(result.stdout)
-                if isinstance(data, list):
-                    return data
-        except Exception:
-            pass
-
-        return None
 
     def _get_version(self, script_dir):
         return f"{GODOT_API_VERSION}-stable"
