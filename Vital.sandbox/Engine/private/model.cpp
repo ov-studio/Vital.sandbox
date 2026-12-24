@@ -1490,6 +1490,7 @@ namespace Vital::Engine {
         if (layer < 1) return false;
         if (!ensure_animation_layer(layer)) return false;
 
+        if (layer < 1 || !ensure_animation_layer(layer)) return false;
         const auto& current = anim_layers[layer];
         bool changed = current.filter_enabled != (enabled && !bone_paths.empty()) || current.filter_bones != (enabled ? bone_paths : std::vector<std::string>{});
         apply_set_animation_layer_filter(layer, enabled, bone_paths);
