@@ -711,6 +711,10 @@ namespace Vital::Engine {
         this -> queue_free();
     }
 
+    void Model::destroy_sync() {
+        this -> queue_free();
+    }
+
     #if defined(VSDK_Client)
     void Model::hydrate(int authority_peer) {
         if (!placeholder) return;
@@ -1126,6 +1130,18 @@ namespace Vital::Engine {
         return layer == 0 || anim_layers[layer].weight_target > 0.0f;
     }
 
+    Model::Type Model::get_sync_type() const {
+        return Type::Model;
+    }
+
+    std::string Model::get_sync_name() const {
+        return model_name;
+    }
+
+    godot::Node3D* Model::get_sync_node() {
+        return this;
+    }
+
 
     // Getters //
     godot::Ref<godot::PackedScene> Model::get_scene(const std::string& name) {
@@ -1176,10 +1192,26 @@ namespace Vital::Engine {
         return components;
     }
 
+    godot::MeshInstance3D* Model::get_component_node(const std::string& component) {
+        return assert_component(component);
+    }
+
     float Model::get_component_lod_bias(const std::string& component) {
         godot::MeshInstance3D* mesh = get_component(component);
         if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         return mesh -> get_lod_bias();
+    }
+
+    const std::unordered_set<std::string>& Model::get_components_hidden() const {
+        return component_hidden;
+    }
+
+    const std::unordered_set<std::string>& Model::get_components_detached() const {
+        return component_detached;
+    }
+
+    const std::unordered_map<std::string, godot::Transform3D>& Model::get_component_transforms() const {
+        return component_transforms;
     }
 
     std::vector<std::string> Model::get_materials(const std::string& component) {
@@ -1205,6 +1237,10 @@ namespace Vital::Engine {
         int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(blend_shape));
         if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape '{}' not found in component '{}'", blend_shape, component));
         return mesh -> get_blend_shape_value(idx);
+    }
+
+    const std::unordered_map<std::string, std::unordered_map<std::string, float>>& Model::get_blendshape_values() const {
+        return blendshape_values;
     }
 
     std::vector<std::string> Model::get_bones() {
