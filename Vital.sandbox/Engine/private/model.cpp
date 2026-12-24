@@ -303,7 +303,6 @@ namespace Vital::Engine {
 
     void Model::broadcast_animation_layer(int mode, int layer, const std::string& name, bool loop, float speed, float weight, float blend_time) {
         if (net_id == 0) return;
-
         #if !defined(VSDK_Client)
             Manager::Network::rpc(true, "on_sync_anim_layer", (int)net_id, layer, mode, Tool::to_godot_string(name), loop, speed, weight, blend_time);
         #else
@@ -314,7 +313,6 @@ namespace Vital::Engine {
 
     void Model::broadcast_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths) {
         if (net_id == 0) return;
-
         godot::PackedStringArray bones;
         for (const auto& b : bone_paths) bones.push_back(Tool::to_godot_string(b));
         #if !defined(VSDK_Client)
