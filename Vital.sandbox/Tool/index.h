@@ -40,6 +40,19 @@ namespace Vital::Tool {
         return std::to_string(value);
     }
 
+    inline std::vector<std::string> to_std_vector(const godot::PackedStringArray& input) {
+        std::vector<std::string> result;
+        result.reserve(input.size());
+        for (int i = 0; i < input.size(); ++i) result.push_back(to_std_string(input[i]));
+        return result;
+    }
+
+    inline godot::PackedStringArray to_godot_string_array(const std::vector<std::string>& input) {
+        godot::PackedStringArray result;
+        for (const auto& value : input) result.push_back(to_godot_string(value));
+        return result;
+    }
+
     inline bool is_main_thread() {
         return std::this_thread::get_id() == Tool::main_thread_id;
     }
