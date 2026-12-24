@@ -313,8 +313,7 @@ namespace Vital::Engine {
 
     void Model::broadcast_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths) {
         if (net_id == 0) return;
-        godot::PackedStringArray bones;
-        for (const auto& b : bone_paths) bones.push_back(Tool::to_godot_string(b));
+        const auto bones = Tool::to_godot_string_array(bone_paths);
         #if !defined(VSDK_Client)
             Manager::Network::rpc(true, "on_sync_anim_layer_filter", (int)net_id, layer, enabled, bones);
         #else
@@ -1252,12 +1251,8 @@ namespace Vital::Engine {
     }
 
     std::vector<std::string> Model::get_animations() {
-        std::vector<std::string> animations;
-        if (anim_player) {
-            auto list = anim_player -> get_animation_list();
-            for (int i = 0; i < list.size(); i++) animations.push_back(Tool::to_std_string(list[i]));
-        }
-        return animations;
+        if (!anim_player) return {};
+        return Tool::to_std_vector(anim_player -> get_animation_list());
     }
 
     std::string Model::get_current_animation_layer(int layer) const {
