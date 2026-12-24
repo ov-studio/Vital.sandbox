@@ -35,14 +35,12 @@ namespace Vital::Engine {
         for (int i = 0; i < node -> get_child_count(); i++) clear(node -> get_child(i), meta);
     }
 
-    // INHERIT drops the node's own override, descendants' overrides are cleared
     void World::Internal::set_axis(godot::Node* node, const char* meta, int value) {
         if (value != INHERIT && !is_valid(value)) return;
         clear(node, meta);
         assign_axis(node, meta, value);
     }
 
-    // Keeps descendants' overrides (deferred network replay)
     void World::Internal::assign_axis(godot::Node* node, const char* meta, int value) {
         if (value != INHERIT && !is_valid(value)) return;
         if (value == INHERIT) {
@@ -52,7 +50,6 @@ namespace Vital::Engine {
         World::apply(node);
     }
 
-    // Dimension in the high 16 bits, interior in the low 16
     uint32_t World::Internal::space_key(int dimension, int interior) {
         return ((uint32_t)dimension << 16) | (uint32_t)interior;
     }
@@ -88,7 +85,6 @@ namespace Vital::Engine {
         auto default_space = get_default_space();
         auto space = godot::PhysicsServer3D::get_singleton() -> space_create();
         godot::PhysicsServer3D::get_singleton() -> space_set_active(space, true);
-        // A new space's default area starts empty: copy the default world's environment
         for (auto param : {godot::PhysicsServer3D::AREA_PARAM_GRAVITY, godot::PhysicsServer3D::AREA_PARAM_GRAVITY_VECTOR, godot::PhysicsServer3D::AREA_PARAM_LINEAR_DAMP, godot::PhysicsServer3D::AREA_PARAM_ANGULAR_DAMP}) {
             godot::PhysicsServer3D::get_singleton() -> area_set_param(space, param, godot::PhysicsServer3D::get_singleton() -> area_get_param(default_space, param));
         }
@@ -96,9 +92,9 @@ namespace Vital::Engine {
         return space;
     }
 
-    // Entering the tree resets a body to the default space, so this runs again after reparents
     void World::Internal::set_space(godot::CollisionObject3D* object, godot::RID space) {
         if (!object -> is_inside_tree()) return;
+        
         auto rid = object -> get_rid();
         if (godot::Object::cast_to<godot::Area3D>(object)) {
             if (godot::PhysicsServer3D::get_singleton() -> area_get_space(rid) != space) godot::PhysicsServer3D::get_singleton() -> area_set_space(rid, space);
@@ -160,13 +156,11 @@ namespace Vital::Engine {
         for (int i = 0; i < node -> get_child_count(); i++) apply(node -> get_child(i), viewer);
     }
 
-    // Moves objects back before their space is freed, freeing it under live objects is backend dependent
     void World::Internal::release(godot::Node* node, godot::RID default_space) {
         if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, default_space);
         for (int i = 0; i < node -> get_child_count(); i++) release(node -> get_child(i), default_space);
     }
 
-    // Tracked by instance id: a removal and an addition in one frame leave the child count unchanged
     void World::Internal::sync_children(godot::Node* core, const Viewer& viewer, bool apply_new) {
         std::unordered_set<uint64_t> current;
         auto count = core -> get_child_count();
@@ -179,14 +173,14 @@ namespace Vital::Engine {
         }
         known = std::move(current);
     }
+}
 
-
+namespace Vital::Engine {
     // Managers //
     void World::apply(godot::Node* node) {
         Internal::apply(node, Internal::get_viewer());
     }
 
-    // Full re-apply when the active camera or its world changes, otherwise only new Core children
     void World::refresh() {
         #if defined(VSDK_Client)
         auto viewer = Internal::get_viewer();
@@ -230,12 +224,10 @@ namespace Vital::Engine {
 
 
     // Checkers //
-    // A double, so out-of-range Lua numbers (and NaN) are rejected before any int cast
     bool World::is_valid(double dimension) {
         return dimension >= 0 && dimension <= LIMIT;
     }
 
-    // Attached entities follow their parent, only direct Core children own a dimension / interior
     bool World::is_attached(godot::Node* node) {
         auto parent = node ? node -> get_parent() : nullptr;
         return parent && parent != Engine::Core::get_singleton();
@@ -263,7 +255,6 @@ namespace Vital::Engine {
         return Internal::get_axis(node, Internal::META_INTERIOR);
     }
 
-    // Never creates a space: an unused world returns an invalid RID
     godot::RID World::find_space(int dimension, int interior) {
         auto key = Internal::space_key(dimension, interior);
         if (!is_valid(dimension) || !is_valid(interior) || key == 0) return Internal::get_default_space();
