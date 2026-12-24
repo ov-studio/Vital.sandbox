@@ -457,7 +457,6 @@ namespace Vital::Engine {
             if (changed) unsynced_keys.insert(key);
             return false;
         }
-        
         return unsynced_keys.erase(key) > 0 || changed;
     }
 
