@@ -902,8 +902,9 @@ namespace Vital::Engine {
                 return true;
             };
             if (Tool::contains_wildcard(component)) {
-                for (const auto& name : get_components())
+                for (const auto& name : get_components()) {
                     if (Tool::match_wildcard(component, name)) exec(name);
+                }
                 return true;
             }
             if (!exec(component)) {
@@ -1083,7 +1084,6 @@ namespace Vital::Engine {
             }
             return false;
         }
-        
         return detached_components.count(component) == 0;
     }
 
