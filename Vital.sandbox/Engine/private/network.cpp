@@ -74,11 +74,7 @@ namespace Vital::Engine {
             int sender = Internal::rpc_sender();
             const char* axis = dimension ? "dimension" : "interior";
             const char* method = dimension ? "on_sync_dimension" : "on_sync_interior";
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::log("warn", "Network.engine", fmt::format("`{}` rejected — peer {} is not the sync authority (net_id={})", method, sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, axis, "unauthorized", (uint32_t)net_id);
-                return;
-            }
+            if (Internal::reject_unauthorized(entity, sender, net_id, method, axis)) return;
             if (sender != 0 && !Engine::World::is_valid(value)) {
                 Tool::log("warn", "Network.engine", fmt::format("`{}` rejected — {} {} is outside 0-{} (peer {}, net_id={})", method, axis, value, Engine::World::LIMIT, sender, net_id));
                 Manager::Network::get_singleton() -> report_violation(sender, axis, "invalid", (uint32_t)net_id);
@@ -644,11 +640,7 @@ namespace Vital::Engine {
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::log("warn", "Network.engine", fmt::format("`on_sync_component_transform` rejected — peer {} is not the sync authority (net_id={})", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "component", "unauthorized", (uint32_t)net_id);
-                return;
-            }
+            if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_component_transform", "component")) return;
 
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
@@ -676,11 +668,7 @@ namespace Vital::Engine {
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::log("warn", "Network.engine", fmt::format("`on_sync_blendshape` rejected — peer {} is not the sync authority (net_id={})", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "blendshape", "unauthorized", (uint32_t)net_id);
-                return;
-            }
+            if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_blendshape", "blendshape")) return;
             
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
@@ -714,12 +702,8 @@ namespace Vital::Engine {
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::log("warn", "Network.engine", fmt::format("`on_sync_anim_layer` rejected — peer {} is not the sync authority (net_id={})", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
-                return;
-            }
-            
+            if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_anim_layer", "animation")) return;
+
             Manager::Network::rpc(false, "on_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
         #endif
     }
@@ -740,6 +724,7 @@ namespace Vital::Engine {
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_anim_layer_filter", "animation")) return;
+            
             if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) model -> apply_set_animation_layer_filter(layer, enabled, Internal::to_std_vector(bones));
             Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
         #endif
