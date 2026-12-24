@@ -46,6 +46,10 @@ namespace Vital::Manager {
                 };
 
                 #if defined(VSDK_Client)
+                struct Manifest_Entry {
+                    std::string path, hash, group;
+                };
+
                 struct Download {
                     std::string path;
                     std::unordered_set<std::string> groups;
