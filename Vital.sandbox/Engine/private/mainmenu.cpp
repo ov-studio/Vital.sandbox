@@ -312,7 +312,7 @@ namespace Vital::Engine {
         webview_ready.store(true);
         if (webview) webview -> emit(Internal::settings_to_json(Internal::load_settings()));
         {
-            std::lock_guard<std::mutex> lock(Internal::update_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             if (!Internal::update_json.empty() && webview) webview -> emit(Internal::update_json);
         }
         {
@@ -400,7 +400,7 @@ namespace Vital::Engine {
             }
             if (reached) {
                 {
-                    std::lock_guard<std::mutex> lock(Internal::update_mutex);
+                    std::lock_guard<std::mutex> lock(mutex);
                     for (auto& n : found) {
                         const auto old = Internal::find_entry(n.name);
                         if (old && old -> latest == n.latest) {
@@ -422,7 +422,7 @@ namespace Vital::Engine {
     void Main_Menu::push_updates() {
         std::string json;
         {
-            std::lock_guard<std::mutex> lock(Internal::update_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             json = Internal::update_to_json(Internal::update_entries);
             Internal::update_json = json;
         }
@@ -431,7 +431,7 @@ namespace Vital::Engine {
 
     void Main_Menu::set_update_state(const std::string& name, const std::string& state, const std::string& message, const std::string& latest) {
         {
-            std::lock_guard<std::mutex> lock(Internal::update_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             auto e = Internal::find_entry(name);
             if (!e || (!latest.empty() && e -> latest != latest)) return;
             e -> state = state;
@@ -444,7 +444,7 @@ namespace Vital::Engine {
         Internal::Update_Entry job;
         bool start = false;
         {
-            std::lock_guard<std::mutex> lock(Internal::update_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             auto e = Internal::find_entry(name);
             if (!e || e -> state == "downloading" || e -> state == "installing" || e -> state == "ready") return;
             if (e -> name != "Vital.sandbox") {
@@ -480,14 +480,14 @@ namespace Vital::Engine {
                     if (t - last_emit < 150) return;
                     last_emit = t;
                     {
-                        std::lock_guard<std::mutex> lock(Internal::update_mutex);
+                        std::lock_guard<std::mutex> lock(mutex);
                         auto e = Internal::find_entry(job.name);
                         if (e && e -> latest == job.latest) e -> received = bytes;
                     }
                     push_updates();
                 });
                 {
-                    std::lock_guard<std::mutex> lock(Internal::update_mutex);
+                    std::lock_guard<std::mutex> lock(mutex);
                     auto e = Internal::find_entry(job.name);
                     if (e && e -> latest == job.latest) { e -> received = received; e -> total = received; }
                 }
@@ -500,7 +500,7 @@ namespace Vital::Engine {
     void Main_Menu::apply_update() {
         std::string file;
         {
-            std::lock_guard<std::mutex> lock(Internal::update_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             bool any = false;
             for (const auto& e : Internal::update_entries) {
                 if (e.state == "installing") return;
