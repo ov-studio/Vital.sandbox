@@ -23,32 +23,11 @@
 // TODO: Improve
 namespace Vital::Engine {
     // Helpers //
-    int World::Internal::get_axis(godot::Node* node, const char* meta) {
-        for (auto it = node; it; it = it -> get_parent()) {
-            if (it -> has_meta(meta)) return (int)it -> get_meta(meta);
-        }
-        return 0;
+    #if defined(VSDK_Client)
+    bool World::Internal::is_visible(int dimension, int interior, const Viewer& viewer) {
+        return viewer.active && dimension == viewer.dimension && interior == viewer.interior;
     }
-
-    void World::Internal::clear(godot::Node* node, const char* meta) {
-        if (node -> has_meta(meta)) node -> remove_meta(meta);
-        for (int i = 0; i < node -> get_child_count(); i++) clear(node -> get_child(i), meta);
-    }
-
-    void World::Internal::set_axis(godot::Node* node, const char* meta, int value) {
-        if (value != INHERIT && !is_valid(value)) return;
-        clear(node, meta);
-        assign_axis(node, meta, value);
-    }
-
-    void World::Internal::assign_axis(godot::Node* node, const char* meta, int value) {
-        if (value != INHERIT && !is_valid(value)) return;
-        if (value == INHERIT) {
-            if (node -> has_meta(meta)) node -> remove_meta(meta);
-        }
-        else node -> set_meta(meta, value);
-        World::apply(node);
-    }
+    #endif
 
     uint32_t World::Internal::space_key(int dimension, int interior) {
         return ((uint32_t)dimension << 16) | (uint32_t)interior;
@@ -69,18 +48,19 @@ namespace Vital::Engine {
         return viewer;
     }
 
-    #if defined(VSDK_Client)
-    bool World::Internal::is_visible(int dimension, int interior, const Viewer& viewer) {
-        return viewer.active && dimension == viewer.dimension && interior == viewer.interior;
+    int World::Internal::get_axis(godot::Node* node, const char* meta) {
+        for (auto it = node; it; it = it -> get_parent()) {
+            if (it -> has_meta(meta)) return (int)it -> get_meta(meta);
+        }
+        return 0;
     }
-    #endif
 
     godot::RID World::Internal::get_default_space() {
         return Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
     }
 
-    godot::RID World::Internal::get_space(int dimension, int interior) {
-        auto found = find_space(dimension, interior);
+    godot::RID World::Internal::get_or_create_space(int dimension, int interior) {
+        auto found = get_space(dimension, interior);
         if (found.is_valid()) return found;
         auto default_space = get_default_space();
         auto space = godot::PhysicsServer3D::get_singleton() -> space_create();
@@ -92,6 +72,12 @@ namespace Vital::Engine {
         return space;
     }
 
+    void World::Internal::set_axis(godot::Node* node, const char* meta, int value) {
+        if (value != INHERIT && !is_valid(value)) return;
+        clear(node, meta);
+        assign_axis(node, meta, value);
+    }
+
     void World::Internal::set_space(godot::CollisionObject3D* object, godot::RID space) {
         if (!object -> is_inside_tree()) return;
         
@@ -100,6 +86,20 @@ namespace Vital::Engine {
             if (godot::PhysicsServer3D::get_singleton() -> area_get_space(rid) != space) godot::PhysicsServer3D::get_singleton() -> area_set_space(rid, space);
         }
         else if (godot::PhysicsServer3D::get_singleton() -> body_get_space(rid) != space) godot::PhysicsServer3D::get_singleton() -> body_set_space(rid, space);
+    }
+
+    void World::Internal::assign_axis(godot::Node* node, const char* meta, int value) {
+        if (value != INHERIT && !is_valid(value)) return;
+        if (value == INHERIT) {
+            if (node -> has_meta(meta)) node -> remove_meta(meta);
+        }
+        else node -> set_meta(meta, value);
+        World::apply(node);
+    }
+
+    void World::Internal::clear(godot::Node* node, const char* meta) {
+        if (node -> has_meta(meta)) node -> remove_meta(meta);
+        for (int i = 0; i < node -> get_child_count(); i++) clear(node -> get_child(i), meta);
     }
 
     void World::Internal::notify(godot::Node3D* node, int dimension, int interior) {
@@ -152,7 +152,7 @@ namespace Vital::Engine {
             }
         }
         #endif
-        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, get_space(dimension, interior));
+        if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, get_or_create_space(dimension, interior));
         for (int i = 0; i < node -> get_child_count(); i++) apply(node -> get_child(i), viewer);
     }
 
@@ -255,7 +255,7 @@ namespace Vital::Engine {
         return Internal::get_axis(node, Internal::META_INTERIOR);
     }
 
-    godot::RID World::find_space(int dimension, int interior) {
+    godot::RID World::get_space(int dimension, int interior) {
         auto key = Internal::space_key(dimension, interior);
         if (!is_valid(dimension) || !is_valid(interior) || key == 0) return Internal::get_default_space();
         auto it = Internal::spaces.find(key);
