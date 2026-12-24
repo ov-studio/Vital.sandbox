@@ -60,18 +60,18 @@ namespace Vital::Engine {
 
 
                 // Helpers //
-                static int get_axis(godot::Node* node, const char* meta);
-                static void clear(godot::Node* node, const char* meta);
-                static void set_axis(godot::Node* node, const char* meta, int value);
-                static void assign_axis(godot::Node* node, const char* meta, int value);
-                static uint32_t space_key(int dimension, int interior);
-                static Viewer get_viewer();
                 #if defined(VSDK_Client)
                 static bool is_visible(int dimension, int interior, const Viewer& viewer);
                 #endif
+                static uint32_t space_key(int dimension, int interior);
+                static Viewer get_viewer();
+                static int get_axis(godot::Node* node, const char* meta);
                 static godot::RID get_default_space();
-                static godot::RID get_space(int dimension, int interior);
+                static godot::RID get_or_create_space(int dimension, int interior);
+                static void set_axis(godot::Node* node, const char* meta, int value);
                 static void set_space(godot::CollisionObject3D* object, godot::RID space);
+                static void assign_axis(godot::Node* node, const char* meta, int value);
+                static void clear(godot::Node* node, const char* meta);
                 static void notify(godot::Node3D* node, int dimension, int interior);
                 static void apply(godot::Node* node, const Viewer& viewer);
                 static void release(godot::Node* node, godot::RID default_space);
@@ -97,7 +97,7 @@ namespace Vital::Engine {
             // Getters //
             static int get_dimension(godot::Node* node);
             static int get_interior(godot::Node* node);
-            static godot::RID find_space(int dimension, int interior = 0);
+            static godot::RID get_space(int dimension, int interior = 0);
             static float get_player_volume(godot::AudioStreamPlayer3D* player);
 
 
