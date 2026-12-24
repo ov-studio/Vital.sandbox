@@ -322,6 +322,15 @@ namespace Vital::Manager {
                 else dispatch_rpc(peer_id, method, args...);
             }
 
+            #if !defined(VSDK_Client)
+            template<typename... Args>
+            static void rpc_except(int excluded_peer, const char* method, Args... args) {
+                for (int peer_id : get_singleton() -> get_connected_peers()) {
+                    if (peer_id != excluded_peer) rpc_id(false, peer_id, method, args...);
+                }
+            }
+            #endif
+
             void send(const Tool::Stack& stack, int peer_id = 0);
             void send_to_server(const Tool::Stack& stack);
             void broadcast(const Tool::Stack& stack);
