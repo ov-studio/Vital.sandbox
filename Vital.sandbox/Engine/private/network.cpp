@@ -392,12 +392,12 @@ namespace Vital::Engine {
             switch (static_cast<Engine::ISyncable::Type>(type_id)) {
                 case Engine::ISyncable::Type::Model: {
                     std::string model_name = Tool::to_std_string(name);
-                    auto it = Engine::Model::cache_loaded.find(model_name);
+                    auto it = Engine::Model::Internal::cache_loaded.find(model_name);
                     Engine::Model* object = memnew(Engine::Model);
                     object -> net_id = (uint32_t)net_id;
                     object -> pending_authority = authority;
                     object -> sync_authority = authority;
-                    if (it != Engine::Model::cache_loaded.end()) {
+                    if (it != Engine::Model::Internal::cache_loaded.end()) {
                         godot::Node* instance = it -> second -> instantiate();
                         if (instance) object -> add_child(instance);
                         object -> set_model_name(model_name);
