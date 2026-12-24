@@ -220,14 +220,12 @@ namespace Vital::Engine {
         Internal::last_viewer = Internal::Viewer();
     }
 
-
-    // Checkers //
-    bool World::has_dimension(godot::Node* node) {
-        return node && node -> has_meta(Internal::META_DIMENSION);
+    void World::assign_dimension(godot::Node* node, int dimension) {
+        Internal::assign_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    bool World::has_interior(godot::Node* node) {
-        return node && node -> has_meta(Internal::META_INTERIOR);
+    void World::assign_interior(godot::Node* node, int interior) {
+        Internal::assign_axis(node, Internal::META_INTERIOR, interior);
     }
 
 
