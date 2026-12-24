@@ -29,7 +29,6 @@ namespace Vital::Manager {
             static constexpr const char* Name = "Sandbox.manager";
         private:
             // Members //
-            mutable std::mutex mutex;
             Vital::Sandbox::Machine* vm = nullptr;
             std::unordered_map<std::string, std::unordered_map<std::string, int>> exports;
 
