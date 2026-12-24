@@ -46,30 +46,28 @@ namespace Vital::Engine {
             // Internals //
             struct Internal {
                 // Constants //
-                static constexpr const char* SETTINGS_FILE = "settings.json";
-                static constexpr int64_t UPDATE_COOLDOWN_MS = 10 * 60 * 1000; // between checks, the GitHub API is rate limited per IP
-                static constexpr int64_t UPDATE_RETRY_MS    = 60 * 1000;      // after a failed (offline) check
+                static constexpr const char* SETTINGS_FILE  = "settings.json";
+                static constexpr int64_t UPDATE_COOLDOWN_MS = 10 * 60 * 1000;
+                static constexpr int64_t UPDATE_RETRY_MS    = 60 * 1000;
 
-
-                // One outdated component. state: idle | downloading | ready | installing | error
                 struct Update_Entry {
                     std::string name, current, latest, url;
                     std::string state = "idle";
                     std::string message;
                     uint64_t received = 0;
                     uint64_t total = 0;
-                    std::string asset_name, asset_url, digest; // Vital.sandbox only (release zip for this platform)
+                    std::string asset_name, asset_url, digest;
                 };
 
 
                 // Members //
-                inline static std::mutex update_mutex;                // guards update_json and update_entries
-                inline static std::string update_json;                // last result, re-sent when the UI reloads
+                inline static std::mutex update_mutex;
+                inline static std::string update_json;
                 inline static std::vector<Update_Entry> update_entries;
                 inline static std::atomic<bool> update_running { false };
-                inline static std::atomic<int64_t> update_next { 0 }; // earliest steady clock ms of the next check
+                inline static std::atomic<int64_t> update_next { 0 };
                 inline static bool staged_loaded = false;
-                inline static std::string staged_tag;                 // update downloaded by an earlier session
+                inline static std::string staged_tag;
 
 
                 // Helpers //
