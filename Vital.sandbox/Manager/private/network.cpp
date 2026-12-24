@@ -1543,9 +1543,7 @@ namespace Vital::Manager {
                     for (int layer = 1; layer < model -> get_animation_layer_count(); layer++) {
                         auto& state = model -> anim_layers[layer];
                         if (!state.filter_enabled) continue;
-                        godot::PackedStringArray bones;
-                        for (const auto& b : state.filter_bones) bones.push_back(Tool::to_godot_string(b));
-                        node -> rpc_id(id, "on_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, bones);
+                        node -> rpc_id(id, "on_sync_anim_layer_filter", (int)e -> get_net_id(), layer, true, Tool::to_godot_string_array(state.filter_bones));
                     }
                     for (const auto& name : model -> get_components_hidden()) node -> rpc_id(id, "on_sync_component_visible", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
                     for (const auto& name : model -> get_components_detached()) node -> rpc_id(id, "on_sync_component_render", (int)e -> get_net_id(), Tool::to_godot_string(name), false);
