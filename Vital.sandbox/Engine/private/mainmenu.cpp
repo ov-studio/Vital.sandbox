@@ -583,7 +583,6 @@ namespace Vital::Engine {
         });
     }
 
-    // Pushes { action: "connection", state, ip, port }: state is "idle" | "connecting" | "connected".
     void Main_Menu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
         if (!webview || !webview_ready.load()) return;
         const char* state = Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() ? "connecting" : "idle");
