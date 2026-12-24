@@ -142,33 +142,23 @@ namespace Vital::Engine {
             const godot::Vector2i screen_size = Engine::Core::get_display_server() -> screen_get_size(screen);
             const godot::Vector2i screen_pos = Engine::Core::get_display_server() -> screen_get_position(screen);
             const bool native = (w >= screen_size.x - 2 && h >= screen_size.y - 2);
-            
             Engine::Core::get_singleton() -> set_window_frame(mode_str != "fullscreen" && !native);
+
             if (mode_str == "fullscreen") Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN);
             else if (native) {
-                // Borderless at monitor size: use non-exclusive fullscreen so the
-                // client fills the display cleanly (no HUD clip / taskbar fight).
                 Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
                 Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_FULLSCREEN);
             }
             else {
-                // Smaller bordered-less window: size + center on the current monitor.
                 const godot::Vector2i size(w, h);
                 const godot::Vector2i current = Engine::Core::get_display_server() -> window_get_size();
-                const godot::Vector2i pos(
-                    screen_pos.x + (screen_size.x - size.x) / 2,
-                    screen_pos.y + (screen_size.y - size.y) / 2
-                );
-                const bool at_native = (
-                    current.x >= screen_size.x - 2 && current.y >= screen_size.y - 2
-                );
+                const godot::Vector2i pos(screen_pos.x + (screen_size.x - size.x) / 2, screen_pos.y + (screen_size.y - size.y) / 2);
+                const bool at_native = current.x >= screen_size.x - 2 && current.y >= screen_size.y - 2;
                 const bool shrinking = size.x < current.x || size.y < current.y;
-
                 Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, false);
                 Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_WINDOWED);
                 Engine::Core::get_display_server() -> window_set_size(size);
                 Engine::Core::get_display_server() -> window_set_position(pos);
-
                 if (at_native && shrinking) {
                     Engine::Core::get_singleton() -> enqueue([size, pos]() {
                         Engine::Core::get_display_server() -> window_set_size(size);
@@ -176,9 +166,7 @@ namespace Vital::Engine {
                         Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
                     });
                 }
-                else {
-                    Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
-                }
+                else Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
             }
         }
 
@@ -207,10 +195,7 @@ namespace Vital::Engine {
                 as -> set_bus_volume_db(idx, db);
             }
         }
-
-        if (settings.HasMember("nickname") && settings["nickname"].IsString()) {
-            Main_Menu::set_nickname(settings["nickname"].GetString());
-        }
+        if (settings.HasMember("nickname") && settings["nickname"].IsString()) Main_Menu::set_nickname(settings["nickname"].GetString());
     }
 
     int64_t Main_Menu::Internal::now_ms() {
@@ -291,7 +276,7 @@ namespace Vital::Engine {
                 auto it = arguments.object.find(key);
                 return it == arguments.object.end() ? std::string() : it -> second.as<std::string>();
             };
-            // ip / port are sent as strings by the network manager for the attempted target
+
             const std::string reason = text("reason");
             std::string message;
             if (reason == "version-mismatch") message = fmt::format("Version mismatch: the server runs {} and this client is {}. Update so both are on the same major version.", text("server_sdk"), text("client_sdk"));
@@ -310,7 +295,6 @@ namespace Vital::Engine {
             webview -> emit(doc);
         });
 
-        // No game is left to show after leaving a server
         for (const char* name : { "network:disconnect", "network:server:disconnect" }) {
             Tool::Event::bind(name, [this](Tool::Stack) {
                 if (webview && is_ready() && !is_visible()) show();
@@ -377,7 +361,6 @@ namespace Vital::Engine {
         Sandbox::API::Input::pop_sandbox_ui_visible();
     }
 
-    // Only while connected. Hiding is done by the UI after it fades out
     void Main_Menu::toggle() {
         if (!is_ready() || !Manager::Network::get_singleton() -> is_connected()) return;
         const bool state = !is_visible();
@@ -396,7 +379,6 @@ namespace Vital::Engine {
             Internal::load_staged();
             std::vector<Internal::Update_Entry> found;
             bool reached = false;
-
             const auto status = Manager::Update::get_status();
             const auto& release = status.release;
             if (!release.tag.empty() || !status.kit_tag.empty()) reached = true;
@@ -417,8 +399,6 @@ namespace Vital::Engine {
                 }
                 found.push_back(std::move(e));
             }
-
-            // Kit::ensure() re-downloads on every launch, so the kit only needs a restart
             if (status.kit_old) {
                 Internal::Update_Entry e;
                 e.name = "Vital.kit";
@@ -427,11 +407,9 @@ namespace Vital::Engine {
                 e.url = Manager::Update::kit_releases;
                 found.push_back(std::move(e));
             }
-
             if (reached) {
                 {
                     std::lock_guard<std::mutex> lock(Internal::update_mutex);
-                    // A re-check must not reset a download/install that is already in flight for the same release.
                     for (auto& n : found) {
                         const auto old = Internal::find_entry(n.name);
                         if (old && old -> latest == n.latest) {
@@ -471,7 +449,6 @@ namespace Vital::Engine {
         push_updates();
     }
 
-    // Downloads the release zip into <install>/updates with live progress. Nothing is installed yet.
     void Main_Menu::download_update(const std::string& name) {
         Internal::Update_Entry job;
         bool start = false;
@@ -529,7 +506,6 @@ namespace Vital::Engine {
         });
     }
 
-    // Extracts the downloaded zip (same hardened extractor Vital.kit uses), then restarts into the updater script.
     void Main_Menu::apply_update() {
         std::string file;
         {
@@ -554,9 +530,7 @@ namespace Vital::Engine {
                 set_update_state("Vital.sandbox", "error", "Extraction failed, download it again");
                 return;
             }
-            if (!Manager::Update::restart(file)) {
-                set_update_state("Vital.sandbox", "error", "Could not start the updater");
-            }
+            if (!Manager::Update::restart(file)) set_update_state("Vital.sandbox", "error", "Could not start the updater");
         });
     }
 
@@ -573,7 +547,6 @@ namespace Vital::Engine {
                     rapidjson::Document info;
                     info.Parse(Tool::HTTP::get(fmt::format("http://127.0.0.1:{}/info", entry.http_port), {}, 2).c_str());
                     if (info.HasParseError() || !info.IsObject()) continue;
-                    // Registry entry and server must agree, else the file is stale and the port was reused by something else
                     if (!info.HasMember("port") || !info.HasMember("http_port") || !info["port"].IsInt() || !info["http_port"].IsInt()) continue;
                     if (info["port"].GetInt() != entry.port || info["http_port"].GetInt() != entry.http_port) continue;
                     rapidjson::Value item(info, a);
