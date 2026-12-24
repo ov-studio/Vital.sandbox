@@ -510,16 +510,6 @@ namespace Vital::Manager {
         }
     }
 
-    void Asset::cancel(const std::string& path, const std::string& group) {
-        auto it = active_downloads.find(path);
-        if (it == active_downloads.end()) return;
-        if (!group.empty()) it -> second -> groups.erase(group);
-        if (it -> second -> groups.empty()) {
-            it -> second -> cancelled.store(true);
-            log("sbox", fmt::format("cancelling download of `{}`", path));
-        }
-    }
-
     void Asset::cancel_group(const std::string& group) {
         int flagged = 0;
         for (auto& [path, dl] : active_downloads) {
