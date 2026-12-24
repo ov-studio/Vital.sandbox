@@ -16,9 +16,9 @@
 #include <Vital.sandbox/Vital/tool.h>
 
 
-///////////////////////////
+////////////////////////////
 // Vital: Engine: Entity //
-///////////////////////////
+////////////////////////////
 
 namespace Vital::Engine {
     // Shared base for every scriptable engine entity. Inherit it *after* the Godot base class.
