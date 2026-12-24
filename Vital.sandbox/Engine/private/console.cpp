@@ -312,7 +312,7 @@ namespace Vital::Engine {
     void Console::Internal::input_submit(Console* console) {
         std::string line;
         {
-            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            std::lock_guard<std::mutex> lock(console -> mutex);
             line = console -> stdin_buffer;
             console -> stdin_buffer.clear();
             if (!line.empty()) {
@@ -327,7 +327,7 @@ namespace Vital::Engine {
 
     void Console::Internal::input_history(Console* console, bool older) {
         {
-            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            std::lock_guard<std::mutex> lock(console -> mutex);
             if (older) {
                 if (!console -> stdin_history.empty()) {
                     if (console -> stdin_history_idx == -1) console -> stdin_history_idx = static_cast<int>(console -> stdin_history.size()) - 1;
@@ -349,7 +349,7 @@ namespace Vital::Engine {
 
     void Console::Internal::input_erase(Console* console) {
         {
-            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            std::lock_guard<std::mutex> lock(console -> mutex);
             if (!console -> stdin_buffer.empty()) console -> stdin_buffer.pop_back();
         }
         console -> update();
@@ -357,7 +357,7 @@ namespace Vital::Engine {
 
     void Console::Internal::input_type(Console* console, char ch) {
         {
-            std::lock_guard<std::mutex> lock(console -> stdout_mutex);
+            std::lock_guard<std::mutex> lock(console -> mutex);
             console -> stdin_buffer += ch;
         }
         console -> update();
@@ -573,7 +573,7 @@ namespace Vital::Engine {
             {
                 std::vector<std::pair<std::string, std::string>> queue;
                 {
-                    std::lock_guard<std::mutex> lock(pre_ready_mutex);
+                    std::lock_guard<std::mutex> lock(mutex);
                     queue.swap(pre_ready_queue);
                 }
                 for (auto& [mode, message] : queue) print(mode, message);
@@ -584,7 +584,7 @@ namespace Vital::Engine {
 
     void Console::update() {
         #if !defined(VSDK_Client)
-            std::lock_guard<std::mutex> lock(stdout_mutex);
+            std::lock_guard<std::mutex> lock(mutex);
             const int cursor_col = 5 + static_cast<int>(stdin_buffer.size());
             std::ostringstream prompt_oss;
             prompt_oss << "\r\033[J"
@@ -677,7 +677,7 @@ namespace Vital::Engine {
         
         #if defined(VSDK_Client)
             if (!is_ready()) {
-                std::lock_guard<std::mutex> lock(pre_ready_mutex);
+                std::lock_guard<std::mutex> lock(mutex);
                 pre_ready_queue.emplace_back(mode, message);
             }
             else {
@@ -702,7 +702,7 @@ namespace Vital::Engine {
             }
         #else
             {
-                std::lock_guard<std::mutex> lock(stdout_mutex);
+                std::lock_guard<std::mutex> lock(mutex);
                 const int cursor_col = 5 + static_cast<int>(stdin_buffer.size());
                 std::ostringstream out;
                 out << "\r\033[J";
@@ -729,7 +729,7 @@ namespace Vital::Engine {
             webview -> emit(document);
         #else
             {
-                std::lock_guard<std::mutex> lock(stdout_mutex);
+                std::lock_guard<std::mutex> lock(mutex);
                 std::cout << "\033[3J\033[2J\033[H" << std::flush;
             }
             clear(true);
