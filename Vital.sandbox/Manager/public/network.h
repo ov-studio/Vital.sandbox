@@ -132,6 +132,7 @@ namespace Vital::Manager {
             godot::Ref<godot::ENetMultiplayerPeer> peer;
             Engine::Network* node = nullptr;
             std::vector<Engine::ISyncable*> sync_models;
+            std::mutex state_mutex;
             std::mutex sync_models_mutex;
             std::unordered_map<uint32_t, Engine::ISyncable*> sync_id_map;
             std::vector<Engine::ISyncable*> sync_pending;
@@ -139,7 +140,6 @@ namespace Vital::Manager {
             float sync_interval = 1.0f / static_cast<float>(Engine::ISyncable::Config{}.rate);
 
             #if defined(VSDK_Client)
-            std::mutex pending_mutex;
             godot::PackedByteArray sync_batch_buf;
             std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>> pending_transform_syncs;
@@ -172,7 +172,6 @@ namespace Vital::Manager {
             std::unordered_map<int, std::string> peer_serials;
             std::unordered_map<std::string, Auth_Rate> auth_rate;
             std::map<std::tuple<int, std::string, std::string>, Violation_Rate> violation_rate;
-            std::mutex violation_mutex;
             const Config::Server* server_config = nullptr;
             std::string server_ip;
             #endif
@@ -192,7 +191,7 @@ namespace Vital::Manager {
 
             template<typename Map>
             std::optional<typename Map::mapped_type> take_pending(Map& map, uint32_t net_id) {
-                std::lock_guard<std::mutex> lock(pending_mutex);
+                std::lock_guard<std::mutex> lock(state_mutex);
                 auto it = map.find(net_id);
                 if (it == map.end()) return std::nullopt;
                 std::optional<typename Map::mapped_type> value = std::move(it -> second);
