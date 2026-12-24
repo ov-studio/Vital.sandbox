@@ -284,13 +284,8 @@ namespace Vital::Engine {
         return value.substr(first, last - first);
     }
 
-    std::string Shader::Internal::to_lower(std::string value) {
-        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-        return value;
-    }
-
     int Shader::Internal::texture_slot_for_uniform(const std::string& raw) {
-        const std::string n = to_lower(raw);
+        const std::string n = Tool::to_lower(raw);
         if (n == "albedo_texture")    return godot::BaseMaterial3D::TEXTURE_ALBEDO;
         if (n == "normal_texture")    return godot::BaseMaterial3D::TEXTURE_NORMAL;
         if (n == "roughness_texture") return godot::BaseMaterial3D::TEXTURE_ROUGHNESS;
@@ -427,7 +422,7 @@ namespace Vital::Engine {
                 continue;
             }
 
-            const std::string n = to_lower(std_name);
+            const std::string n = Tool::to_lower(std_name);
             godot::Variant v;
             if      (n == "albedo")                     v = color_to_variant(base -> get_albedo(), type);
             else if (n == "roughness")                  v = base -> get_roughness();
