@@ -54,8 +54,7 @@ namespace Vital::Manager {
             // Internals //
             struct Internal {
                 private:
-                    inline static std::mutex run_id_mutex;
-                    inline static std::mutex lifecycle_mutex;
+                    inline static std::mutex state_mutex;
                     inline static std::unordered_map<std::string, int32_t> run_ids;
                     inline static std::unordered_map<std::string, uint32_t> resource_lifecycle_gen;
                     #if !defined(VSDK_Client)
