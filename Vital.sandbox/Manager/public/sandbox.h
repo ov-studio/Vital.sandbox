@@ -30,7 +30,6 @@ namespace Vital::Manager {
         private:
             // Members //
             Vital::Sandbox::Machine* vm = nullptr;
-            std::unordered_map<std::string, std::unordered_map<std::string, int>> exports;
 
 
             // Instantiators //
