@@ -729,19 +729,13 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
             if (Internal::rpc_sender() != 1) return;
             if (!entity) {
-                std::vector<std::string> paths;
-                paths.reserve(bones.size());
-                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
+                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, Internal::to_std_vector(bones));
                 return;
             }
 
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
-            std::vector<std::string> paths;
-            paths.reserve(bones.size());
-            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            model -> apply_set_animation_layer_filter(layer, enabled, paths);
+            model -> apply_set_animation_layer_filter(layer, enabled, Internal::to_std_vector(bones));
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
