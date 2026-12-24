@@ -318,9 +318,9 @@ namespace Vital::Engine {
         if (child_node -> is_inside_tree() && child_node -> get_parent() != target) child_node -> reparent(target, false);
         Engine::World::apply(child_node);
         child_sync -> set_sync_parent_net_id(parent_net_id);
-        child_sync -> sync_last_position  = child_sync -> get_sync_position();
-        child_sync -> sync_last_rotation  = child_sync -> get_sync_rotation();
-        child_sync -> sync_last_velocity  = godot::Vector3();
+        child_sync -> sync_last_position = child_sync -> get_sync_position();
+        child_sync -> sync_last_rotation = child_sync -> get_sync_rotation();
+        child_sync -> sync_last_velocity = godot::Vector3();
         child_sync -> reset_sync_state();
         {
             godot::Vector3 force_position, force_rotation;
@@ -485,7 +485,7 @@ namespace Vital::Engine {
 
     void Network::on_reparent_entity(int net_id, int parent_net_id) {
         #if defined(VSDK_Client)
-            Engine::ISyncable* child_sync  = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            Engine::ISyncable* child_sync = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
             Engine::ISyncable* parent_sync = (parent_net_id != 0) ? Manager::Network::get_singleton() -> find_syncable((uint32_t)parent_net_id) : nullptr;
             bool child_ready = child_sync  != nullptr;
             bool parent_ready = (parent_net_id == 0) || (parent_sync != nullptr);
