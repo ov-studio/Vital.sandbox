@@ -706,19 +706,19 @@ namespace Vital::Engine {
         #if defined(VSDK_Client)
             if (Internal::rpc_sender() != 1) return;
             if (!entity) {
-                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, Internal::to_std_vector(bones));
+                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, Tool::to_std_vector(bones));
                 return;
             }
 
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
-            model -> apply_set_animation_layer_filter(layer, enabled, Internal::to_std_vector(bones));
+            model -> apply_set_animation_layer_filter(layer, enabled, Tool::to_std_vector(bones));
         #else
             if (!entity) return;
             int sender = Internal::rpc_sender();
             if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_anim_layer_filter", "animation")) return;
             
-            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) model -> apply_set_animation_layer_filter(layer, enabled, Internal::to_std_vector(bones));
+            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) model -> apply_set_animation_layer_filter(layer, enabled, Tool::to_std_vector(bones));
             Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
         #endif
     }
