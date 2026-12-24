@@ -48,13 +48,6 @@ namespace Vital::Engine {
     }
     #endif
 
-    std::vector<std::string> Network::Internal::to_std_vector(const godot::PackedStringArray& values) {
-        std::vector<std::string> result;
-        result.reserve(values.size());
-        for (int i = 0; i < values.size(); ++i) result.push_back(Tool::to_std_string(values[i]));
-        return result;
-    }
-
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
