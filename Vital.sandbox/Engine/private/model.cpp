@@ -775,6 +775,54 @@ namespace Vital::Engine {
         }
     }
 
+    void Model::sync_component_transform(const std::string& component, bool sync) {
+        auto transform = assert_component(component) -> get_transform();
+        auto it = component_transforms.find(component);
+        bool changed = it == component_transforms.end() || !it -> second.is_equal_approx(transform);
+        component_transforms[component] = transform;
+        if (needs_broadcast(fmt::format("transform:{}", component), changed, sync)) broadcast_component_transform(component, transform);
+    }
+
+    void Model::sync_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        const std::string prefix = fmt::format(":{}/", resource);
+        std::unordered_set<std::string> keep;
+        keep.reserve(files.size());
+        for (const auto& file : files) {
+            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            keep.insert(fmt::format(":{}/{}", resource, file));
+        }
+        std::vector<std::string> to_unload;
+        for (const auto& [name, _] : Internal::cache_loaded) {
+            if (name.rfind(prefix, 0) != 0) continue;
+            if (!keep.count(name)) to_unload.push_back(name);
+        }
+        for (const auto& name : to_unload) {
+            unload(name);
+            #if defined(VSDK_Client)
+            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
+            #endif
+        }
+        if (!to_unload.empty()) {
+            Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
+        }
+        load_resource_models(resource, files);
+    }
+
+    // Blendshape values are per MeshInstance3D, so mirror them onto the proxies
+    void Model::sync_material_proxies() {
+        for (auto it = proxy_pairs.begin(); it != proxy_pairs.end();) {
+            auto mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
+            if (!mesh || !proxy) { it = proxy_pairs.erase(it); continue; }
+            const int count = mesh -> get_blend_shape_count();
+            for (int i = 0; i < count && i < proxy -> get_blend_shape_count(); i++) {
+                const float value = mesh -> get_blend_shape_value(i);
+                if (proxy -> get_blend_shape_value(i) != value) proxy -> set_blend_shape_value(i, value);
+            }
+            ++it;
+        }
+    }
+
     void Model::apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
 
@@ -1014,54 +1062,6 @@ namespace Vital::Engine {
         if (Manager::Network::get_singleton() -> get_peer_id() != sync_authority) return;
         Manager::Network::rpc_id(false, 1, "on_sync_blendshape", (int)net_id, Tool::to_godot_string(component), Tool::to_godot_string(blend_shape), value);
         #endif
-    }
-
-    void Model::sync_component_transform(const std::string& component, bool sync) {
-        auto transform = assert_component(component) -> get_transform();
-        auto it = component_transforms.find(component);
-        bool changed = it == component_transforms.end() || !it -> second.is_equal_approx(transform);
-        component_transforms[component] = transform;
-        if (needs_broadcast(fmt::format("transform:{}", component), changed, sync)) broadcast_component_transform(component, transform);
-    }
-
-    void Model::sync_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        const std::string prefix = fmt::format(":{}/", resource);
-        std::unordered_set<std::string> keep;
-        keep.reserve(files.size());
-        for (const auto& file : files) {
-            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            keep.insert(fmt::format(":{}/{}", resource, file));
-        }
-        std::vector<std::string> to_unload;
-        for (const auto& [name, _] : Internal::cache_loaded) {
-            if (name.rfind(prefix, 0) != 0) continue;
-            if (!keep.count(name)) to_unload.push_back(name);
-        }
-        for (const auto& name : to_unload) {
-            unload(name);
-            #if defined(VSDK_Client)
-            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
-            #endif
-        }
-        if (!to_unload.empty()) {
-            Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
-        }
-        load_resource_models(resource, files);
-    }
-
-    // Blendshape values are per MeshInstance3D, so mirror them onto the proxies
-    void Model::sync_material_proxies() {
-        for (auto it = proxy_pairs.begin(); it != proxy_pairs.end();) {
-            auto mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
-            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
-            if (!mesh || !proxy) { it = proxy_pairs.erase(it); continue; }
-            const int count = mesh -> get_blend_shape_count();
-            for (int i = 0; i < count && i < proxy -> get_blend_shape_count(); i++) {
-                const float value = mesh -> get_blend_shape_value(i);
-                if (proxy -> get_blend_shape_value(i) != value) proxy -> set_blend_shape_value(i, value);
-            }
-            ++it;
-        }
     }
 
 
