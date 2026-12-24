@@ -839,7 +839,6 @@ namespace Vital::Engine {
                 Tool::print("warn", fmt::format("Model::apply_component_visible — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
                 return false;
             }
-
             if (!state) component_hidden.insert(component);
             else component_hidden.erase(component);
             return true;
@@ -867,7 +866,6 @@ namespace Vital::Engine {
                 Tool::print("warn", fmt::format("Model::apply_component_rendered — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
                 return false;
             }
-
             if (!state) component_detached.insert(component);
             else component_detached.erase(component);
             return true;
