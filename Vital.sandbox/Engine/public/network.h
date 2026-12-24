@@ -40,6 +40,10 @@ namespace Vital::Engine {
 
                     // Helpers //
                     static int rpc_sender();
+                    static std::vector<std::string> to_std_vector(const godot::PackedStringArray& values);
+                    #if !defined(VSDK_Client)
+                    static bool reject_unauthorized(Engine::ISyncable* entity, int sender, int net_id, const char* method, const char* category);
+                    #endif
                     static void sync_world(int net_id, int value, bool dimension);
                     #if defined(VSDK_Client)
                     static void register_spawned(Engine::ISyncable* entity, int authority, godot::Vector3 position, godot::Vector3 rotation);
