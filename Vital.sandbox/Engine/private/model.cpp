@@ -1299,7 +1299,7 @@ namespace Vital::Engine {
             if (needs_broadcast(fmt::format("visible:{}", name), changed, sync)) broadcast = true;
             mesh -> set_visible(state);
             if (!state) component_hidden.insert(name);
-            else        component_hidden.erase(name);
+            else component_hidden.erase(name);
             return true;
         };
 
