@@ -22,7 +22,7 @@
 
 // TODO: Improve
 namespace Vital::Engine {
-    // Internal //
+    // Helpers //
     int World::Internal::get_axis(godot::Node* node, const char* meta) {
         for (auto it = node; it; it = it -> get_parent()) {
             if (it -> has_meta(meta)) return (int)it -> get_meta(meta);
@@ -35,15 +35,14 @@ namespace Vital::Engine {
         for (int i = 0; i < node -> get_child_count(); i++) clear(node -> get_child(i), meta);
     }
 
-    // Sets node's value on one axis and makes descendants follow it. INHERIT drops node's own override.
+    // INHERIT drops the node's own override, descendants' overrides are cleared
     void World::Internal::set_axis(godot::Node* node, const char* meta, int value) {
         if (value != INHERIT && !is_valid(value)) return;
         clear(node, meta);
-        if (value != INHERIT) node -> set_meta(meta, value);
-        World::apply(node);
+        assign_axis(node, meta, value);
     }
 
-    // Same as set_axis, but leaves descendants' overrides alone (deferred network replay).
+    // Keeps descendants' overrides (deferred network replay)
     void World::Internal::assign_axis(godot::Node* node, const char* meta, int value) {
         if (value != INHERIT && !is_valid(value)) return;
         if (value == INHERIT) {
@@ -53,12 +52,11 @@ namespace Vital::Engine {
         World::apply(node);
     }
 
-    // One physics space per world: dimension in the high 16 bits, interior in the low 16 (both <= LIMIT)
+    // Dimension in the high 16 bits, interior in the low 16
     uint32_t World::Internal::space_key(int dimension, int interior) {
         return ((uint32_t)dimension << 16) | (uint32_t)interior;
     }
 
-    // Currently active camera + its dimension and interior
     World::Internal::Viewer World::Internal::get_viewer() {
         Viewer viewer;
         #if defined(VSDK_Client)
@@ -74,33 +72,27 @@ namespace Vital::Engine {
         return viewer;
     }
 
+    #if defined(VSDK_Client)
     bool World::Internal::is_visible(int dimension, int interior, const Viewer& viewer) {
-        #if defined(VSDK_Client)
         return viewer.active && dimension == viewer.dimension && interior == viewer.interior;
-        #else
-        return true;
-        #endif
     }
+    #endif
 
     godot::RID World::Internal::get_default_space() {
         return Engine::Core::get_singleton() -> get_viewport() -> get_world_3d() -> get_space();
     }
 
-    // Physics space of a world (dimension 0 + interior 0 = the default world space)
     godot::RID World::Internal::get_space(int dimension, int interior) {
+        auto found = find_space(dimension, interior);
+        if (found.is_valid()) return found;
         auto default_space = get_default_space();
-        if (!is_valid(dimension) || !is_valid(interior)) return default_space;
-        auto key = space_key(dimension, interior);
-        if (key == 0) return default_space;
-        auto it = spaces.find(key);
-        if (it != spaces.end()) return it -> second;
         auto space = godot::PhysicsServer3D::get_singleton() -> space_create();
         godot::PhysicsServer3D::get_singleton() -> space_set_active(space, true);
         // A new space's default area starts empty: copy the default world's environment
         for (auto param : {godot::PhysicsServer3D::AREA_PARAM_GRAVITY, godot::PhysicsServer3D::AREA_PARAM_GRAVITY_VECTOR, godot::PhysicsServer3D::AREA_PARAM_LINEAR_DAMP, godot::PhysicsServer3D::AREA_PARAM_ANGULAR_DAMP}) {
             godot::PhysicsServer3D::get_singleton() -> area_set_param(space, param, godot::PhysicsServer3D::get_singleton() -> area_get_param(default_space, param));
         }
-        spaces[key] = space;
+        spaces[space_key(dimension, interior)] = space;
         return space;
     }
 
@@ -130,10 +122,10 @@ namespace Vital::Engine {
         if (!node) return;
         auto dimension = get_dimension(node);
         auto interior = get_interior(node);
-        if (auto entity = godot::Object::cast_to<godot::Node3D>(node)) notify(entity, dimension, interior);
+        auto node_3d = godot::Object::cast_to<godot::Node3D>(node);
+        if (node_3d) notify(node_3d, dimension, interior);
         #if defined(VSDK_Client)
         auto visible = is_visible(dimension, interior, viewer);
-        auto node_3d = godot::Object::cast_to<godot::Node3D>(node);
         if (node_3d && !godot::Object::cast_to<godot::Camera3D>(node)) {
             auto scope = has_dimension(node) || has_interior(node) || node -> get_parent() == Engine::Core::get_singleton();
             if (scope && !visible) {
@@ -168,17 +160,13 @@ namespace Vital::Engine {
         for (int i = 0; i < node -> get_child_count(); i++) apply(node -> get_child(i), viewer);
     }
 
-    // Session end (disconnect / shutdown): frees every world physics space and resets the
-    // refresh tracking. Objects still inside a dimension space are moved back to the default one
-    // first, since freeing a space under live objects is physics-backend dependent. Anything that
-    // survives is re-gated and re-spaced on the next refresh, spaces get recreated on demand.
+    // Moves objects back before their space is freed, freeing it under live objects is backend dependent
     void World::Internal::release(godot::Node* node, godot::RID default_space) {
         if (auto object = godot::Object::cast_to<godot::CollisionObject3D>(node)) set_space(object, default_space);
         for (int i = 0; i < node -> get_child_count(); i++) release(node -> get_child(i), default_space);
     }
 
-    // Applies not-yet-known Core children and forgets removed ones. Tracked by instance id, not by
-    // child count: a removal and an addition in the same frame leave the count unchanged.
+    // Tracked by instance id: a removal and an addition in one frame leave the child count unchanged
     void World::Internal::sync_children(godot::Node* core, const Viewer& viewer, bool apply_new) {
         std::unordered_set<uint64_t> current;
         auto count = core -> get_child_count();
@@ -194,14 +182,11 @@ namespace Vital::Engine {
 
 
     // Managers //
-    // Re-evaluates rendering for node + descendants. Also called from Model::hydrate().
     void World::apply(godot::Node* node) {
         Internal::apply(node, Internal::get_viewer());
     }
 
-    // Called every frame from Core::_process and right after the active camera changes.
-    // Client: full re-apply when the active camera, or its dimension / interior, changes (incl. none).
-    // Both: newly added Core children get gated / moved into their physics space.
+    // Full re-apply when the active camera or its world changes, otherwise only new Core children
     void World::refresh() {
         #if defined(VSDK_Client)
         auto viewer = Internal::get_viewer();
@@ -245,19 +230,17 @@ namespace Vital::Engine {
         return node && node -> has_meta(Internal::META_INTERIOR);
     }
 
-    // Takes a double so out-of-range Lua numbers are rejected before any int cast (NaN fails too)
+    // A double, so out-of-range Lua numbers (and NaN) are rejected before any int cast
     bool World::is_valid(double dimension) {
         return dimension >= 0 && dimension <= LIMIT;
     }
 
-    // Attached = parented to another entity. Only root entities (direct Core children) own a
-    // dimension / interior; attached ones always follow their parent, so a child can never split from it.
+    // Attached entities follow their parent, only direct Core children own a dimension / interior
     bool World::is_attached(godot::Node* node) {
         auto parent = node ? node -> get_parent() : nullptr;
         return parent && parent != Engine::Core::get_singleton();
     }
 
-    // User-facing visible, aware of the force-hidden flag
     bool World::is_node_visible(godot::Node3D* node) {
         return node -> has_meta(Internal::META_FORCE_HIDDEN) ? (bool)node -> get_meta(Internal::META_USER_VISIBLE) : node -> is_visible();
     }
@@ -272,7 +255,7 @@ namespace Vital::Engine {
         return Internal::get_axis(node, Internal::META_INTERIOR);
     }
 
-    // Read-only lookup for queries: never creates a space, an unused world has none (= nothing in it)
+    // Never creates a space: an unused world returns an invalid RID
     godot::RID World::find_space(int dimension, int interior) {
         auto key = Internal::space_key(dimension, interior);
         if (!is_valid(dimension) || !is_valid(interior) || key == 0) return Internal::get_default_space();
@@ -286,17 +269,14 @@ namespace Vital::Engine {
 
 
     // Setters //
-    // Sets node's dimension and makes descendants follow it. INHERIT drops node's own override.
     void World::set_dimension(godot::Node* node, int dimension) {
         Internal::set_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    // Same as set_dimension, but leaves descendants' overrides alone (deferred network replay).
     void World::assign_dimension(godot::Node* node, int dimension) {
         Internal::assign_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    // Interior counterparts of set_dimension / assign_dimension: same rules, independent axis.
     void World::set_interior(godot::Node* node, int interior) {
         Internal::set_axis(node, Internal::META_INTERIOR, interior);
     }
@@ -305,7 +285,6 @@ namespace Vital::Engine {
         Internal::assign_axis(node, Internal::META_INTERIOR, interior);
     }
 
-    // Only re-renders when this is the active camera (see refresh)
     void World::set_camera_dimension(godot::Node* camera, int dimension) {
         set_dimension(camera, dimension);
         refresh();
@@ -316,7 +295,6 @@ namespace Vital::Engine {
         refresh();
     }
 
-    // Force-hidden nodes only remember the value; it applies once they're shown again
     void World::set_node_visible(godot::Node3D* node, bool visible) {
         if (node -> has_meta(Internal::META_FORCE_HIDDEN)) node -> set_meta(Internal::META_USER_VISIBLE, visible);
         else node -> set_visible(visible);
