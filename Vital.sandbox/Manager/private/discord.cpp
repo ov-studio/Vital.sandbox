@@ -64,7 +64,7 @@ namespace Vital::Manager {
         activity = get_base_activity();
         client -> SetApplicationId(application_id);
         client -> SetStatusChangedCallback([this](discordpp::Client::Status status, discordpp::Client::Error, int32_t errorCode) {
-            log("info", fmt::format("status ~ {} | code ~ {}", std::string(discordpp::EnumToString(status)), errorCode));
+            log("info", fmt::format("status changed to `{}` (code={})", std::string(discordpp::EnumToString(status)), errorCode));
             if (status == discordpp::Client::Status::Ready || status == discordpp::Client::Status::Connected) update();
         });
         if (!authenticate) {
@@ -78,7 +78,7 @@ namespace Vital::Manager {
         if (!token_value.empty()) {
             client -> UpdateToken(discordpp::AuthorizationTokenType::Bearer, token_value, [this, token_directory, token_file, force_reauth](discordpp::ClientResult result) {
                 if (!result.Successful()) {
-                    log("warn", "token ~ cached expired | action ~ re-authenticating");
+                    log("warn", "cached token expired — re-authenticating");
                     Tool::File::remove(token_directory, token_file);
                     authorize(token_directory, token_file, force_reauth);
                     return;
@@ -87,7 +87,7 @@ namespace Vital::Manager {
             });
             return;
         }
-        log("info", "authorization ~ awaiting");
+        log("info", "awaiting authorization...");
         authorize(token_directory, token_file, force_reauth);
     }
 
@@ -213,7 +213,7 @@ namespace Vital::Manager {
         if (activity.timestamp_end > 0) client_timestamps.SetEnd(activity.timestamp_end);
         client_activity.SetTimestamps(client_timestamps);
         client -> UpdateRichPresence(client_activity, [this](const discordpp::ClientResult& result) {
-            if (!result.Successful()) log("error", fmt::format("rpc ~ update failed | reason ~ {}", result.ToString()));
+            if (!result.Successful()) log("error", fmt::format("rpc update failed — {}", result.ToString()));
         });
     }
 
@@ -226,20 +226,20 @@ namespace Vital::Manager {
         client -> Authorize(args, [this, verifier, token_directory, token_file, force_reauth](discordpp::ClientResult result, std::string code, std::string redirectUri) {
             if (!result.Successful()) {
                 if (force_reauth) {
-                    log("warn", "authorization ~ rejected | action ~ retrying");
+                    log("warn", "authorization rejected — retrying");
                     authorize(token_directory, token_file, force_reauth);
                 }
                 else {
-                    log("warn", "authorization ~ rejected | action ~ presence only");
+                    log("warn", "authorization rejected — using presence only");
                     client -> Connect();
                 }
                 return;
             }
             client -> GetToken(application_id, code, verifier.Verifier(), redirectUri, [this, token_directory, token_file](discordpp::ClientResult result, std::string accessToken, std::string refreshToken, discordpp::AuthorizationTokenType tokenType, int32_t expiresIn, std::string scopes) {
-                    if (!result.Successful()) { log("error", fmt::format("token ~ exchange failed | reason ~ {}", result.ToString())); return; }
+                    if (!result.Successful()) { log("error", fmt::format("token exchange failed — {}", result.ToString())); return; }
                     Tool::File::write_text(token_directory, token_file, accessToken);
                     client -> UpdateToken(tokenType, accessToken, [this](discordpp::ClientResult result) {
-                        if (!result.Successful()) { log("error", fmt::format("token ~ update failed | reason ~ {}", result.ToString())); return; }
+                        if (!result.Successful()) { log("error", fmt::format("token update failed — {}", result.ToString())); return; }
                         client -> Connect();
                     });
                 }

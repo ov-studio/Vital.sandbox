@@ -94,33 +94,33 @@ namespace Vital::Manager {
     }
 
     bool Kit::Internal::verify_tree(const std::filesystem::path& root, const rapidjson::Document& checksum_doc, const std::string& remote_hash) {
-        if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { Manager::Kit::get_singleton() -> log("error", "verify ~ invalid checksum | reason ~ missing files"); return false; }
+        if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { Manager::Kit::get_singleton() -> log("error", "verification failed — invalid checksum, missing files"); return false; }
 
         std::unordered_set<std::string> listed;
         const auto& files = checksum_doc["files"];
         for (auto it = files.MemberBegin(); it != files.MemberEnd(); ++it) {
             const std::string rel = it -> name.GetString();
-            if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ malformed checksum | file ~ {}", rel)); return false; }
+            if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — malformed checksum for `{}`", rel)); return false; }
             std::filesystem::path full;
-            if (!resolve_entry(root, rel, full)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ unsafe path | file ~ {}", rel)); return false; }
+            if (!resolve_entry(root, rel, full)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — unsafe path `{}`", rel)); return false; }
             std::error_code ec;
-            if (!std::filesystem::is_regular_file(full, ec)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ file missing | file ~ {}", rel)); return false; }
-            if (to_lower(Tool::Crypto::hash_file("sha256", full.string())) != to_lower(it -> value["sha256"].GetString())) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ checksum mismatch | file ~ {}", rel)); return false; }
+            if (!std::filesystem::is_regular_file(full, ec)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — missing file `{}`", rel)); return false; }
+            if (to_lower(Tool::Crypto::hash_file("sha256", full.string())) != to_lower(it -> value["sha256"].GetString())) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — checksum mismatch for `{}`", rel)); return false; }
             listed.insert(std::filesystem::path(rel).lexically_normal().generic_string());
         }
 
         std::error_code ec;
         const std::filesystem::path checksum_file = root/"checksum.json";
-        if (!std::filesystem::is_regular_file(checksum_file, ec)) { Manager::Kit::get_singleton() -> log("error", "verify ~ checksum.json missing from archive"); return false; }
-        if (!remote_hash.empty() && to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != to_lower(remote_hash)) { Manager::Kit::get_singleton() -> log("error", "verify ~ checksum.json does not match release asset"); return false; }
+        if (!std::filesystem::is_regular_file(checksum_file, ec)) { Manager::Kit::get_singleton() -> log("error", "verification failed — `checksum.json` missing from archive"); return false; }
+        if (!remote_hash.empty() && to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != to_lower(remote_hash)) { Manager::Kit::get_singleton() -> log("error", "verification failed — `checksum.json` does not match release asset"); return false; }
         for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
             const auto status = std::filesystem::symlink_status(it -> path(), ec);
             if (ec) return false;
             if (std::filesystem::is_directory(status)) continue;
             const std::string rel = it -> path().lexically_relative(root).generic_string();
-            if (!std::filesystem::is_regular_file(status)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ non-regular file | file ~ {}", rel)); return false; }
+            if (!std::filesystem::is_regular_file(status)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — non-regular file `{}`", rel)); return false; }
             if (rel == "checksum.json") continue;
-            if (!listed.count(rel)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verify ~ unlisted file | file ~ {}", rel)); return false; }
+            if (!listed.count(rel)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — unlisted file `{}`", rel)); return false; }
         }
         if (ec) return false;
         return true;
@@ -227,7 +227,7 @@ namespace Vital::Manager {
     // Misc //
     bool Kit::download(const std::string& url, const std::string& dest_path) const {
         try { return Tool::HTTP::download(url, dest_path, Tool::HTTP::DEFAULT_MAX_DOWNLOAD, {}, 120); }
-        catch (const std::exception& e) { log("error", fmt::format("status ~ download failed | reason ~ {}", e.what())); return false; }
+        catch (const std::exception& e) { log("error", fmt::format("download failed — {}", e.what())); return false; }
     }
 
     bool Kit::extract(const std::string& zip_path, const std::string& dest_dir) const {
@@ -245,7 +245,7 @@ namespace Vital::Manager {
         if (ec) { zip_close(archive); return false; }
 
         auto fail = [&](const std::string& reason) -> bool {
-            log("error", fmt::format("status ~ extraction rejected | reason ~ {}", reason));
+            log("error", fmt::format("extraction rejected — {}", reason));
             zip_close(archive);
             std::error_code cleanup_ec;
             std::filesystem::remove_all(stage_dir, cleanup_ec);
@@ -322,16 +322,16 @@ namespace Vital::Manager {
         bool cache_fallback_allowed = false;
 
         if (tag.empty() || zip_url.empty()) {
-            log("error", "status ~ release fetch failed");
+            log("error", "release fetch failed");
             return std::filesystem::exists(kit_dir);
         }
-        log("sbox", fmt::format("release ~ {}", tag));
+        log("sbox", fmt::format("latest release is `{}`", tag));
 
         auto do_download = [&]() -> bool {
-            if (checksum_url.empty()) { log("error", "status ~ download aborted | reason ~ release has no checksum.json"); return false; }
+            if (checksum_url.empty()) { log("error", "download aborted — release has no `checksum.json`"); return false; }
             std::string remote_hash;
             auto checksum_doc = get_checksum(checksum_url, remote_hash);
-            if (checksum_doc.HasParseError() || !checksum_doc.IsObject()) { log("error", "status ~ download aborted | reason ~ checksum fetch failed"); return false; }
+            if (checksum_doc.HasParseError() || !checksum_doc.IsObject()) { log("error", "download aborted — checksum fetch failed"); return false; }
 
             const std::filesystem::path verify_dir = std::filesystem::path(kit_dir + ".verify");
             const std::filesystem::path old_dir = std::filesystem::path(kit_dir + ".old");
@@ -342,23 +342,23 @@ namespace Vital::Manager {
                 std::filesystem::remove_all(verify_dir, cleanup_ec);
             };
 
-            log("sbox", "status ~ downloading");
-            if (!download(zip_url, zip_path)) { log("error", "status ~ download failed"); cleanup(); return false; }
-            log("sbox", "status ~ extracting");
-            if (!extract(zip_path, verify_dir.string())) { log("error", "status ~ extraction failed"); cleanup(); return false; }
-            log("sbox", "status ~ verifying");
-            if (!Internal::verify_tree(verify_dir, checksum_doc, remote_hash)) { log("error", "status ~ verification failed | toolkit not installed"); cleanup(); return false; }
+            log("sbox", "downloading...");
+            if (!download(zip_url, zip_path)) { log("error", "download failed"); cleanup(); return false; }
+            log("sbox", "extracting...");
+            if (!extract(zip_path, verify_dir.string())) { log("error", "extraction failed"); cleanup(); return false; }
+            log("sbox", "verifying...");
+            if (!Internal::verify_tree(verify_dir, checksum_doc, remote_hash)) { log("error", "toolkit not installed — verification failed"); cleanup(); return false; }
 
             std::filesystem::remove_all(old_dir, ec);
             ec.clear();
             const bool had_previous = std::filesystem::exists(kit_dir);
             if (had_previous) {
                 std::filesystem::rename(kit_dir, old_dir, ec);
-                if (ec) { log("error", "status ~ promotion failed"); cleanup(); return false; }
+                if (ec) { log("error", "promotion failed"); cleanup(); return false; }
             }
             std::filesystem::rename(verify_dir, kit_dir, ec);
             if (ec) {
-                log("error", "status ~ promotion failed");
+                log("error", "promotion failed");
                 std::error_code restore_ec;
                 if (had_previous) std::filesystem::rename(old_dir, kit_dir, restore_ec);
                 cleanup();
@@ -374,21 +374,21 @@ namespace Vital::Manager {
                 content_cache.clear();
                 json_cache.clear();
             }
-            log("sbox", fmt::format("status ~ ready | version ~ {}", get_version()));
+            log("sbox", fmt::format("toolkit ready (version={})", get_version()));
             return true;
         };
 
         auto validate_files = [&](const rapidjson::Document& checksum_doc) -> bool {
-            if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { log("warn", "checksum ~ invalid | reason ~ missing files"); return false; }
+            if (!checksum_doc.IsObject() || !checksum_doc.HasMember("files") || !checksum_doc["files"].IsObject()) { log("warn", "invalid checksum — missing files"); return false; }
             const auto& files = checksum_doc["files"];
             const int total = static_cast<int>(files.MemberCount());
             int checked = 0;
             for (auto it = files.MemberBegin(); it != files.MemberEnd(); ++it) {
                 const std::string rel_path = it -> name.GetString();
-                if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { log("warn", fmt::format("checksum ~ malformed | file ~ {}", rel_path)); return false; }
+                if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { log("warn", fmt::format("malformed checksum for `{}`", rel_path)); return false; }
                 const std::string expected = Internal::to_lower(it -> value["sha256"].GetString());
-                if (!Tool::File::exists(kit_dir, rel_path)) { log("warn", fmt::format("file ~ missing | progress ~ {}/{} | path ~ {}", checked, total, rel_path)); return false; }
-                if (Internal::to_lower(Tool::Crypto::hash_file("sha256", fmt::format("{}/{}", kit_dir, rel_path))) != expected) { log("warn", fmt::format("checksum ~ mismatch | progress ~ {}/{} | file ~ {}", checked, total, rel_path)); return false; }
+                if (!Tool::File::exists(kit_dir, rel_path)) { log("warn", fmt::format("missing file `{}` ({}/{} checked)", rel_path, checked, total)); return false; }
+                if (Internal::to_lower(Tool::Crypto::hash_file("sha256", fmt::format("{}/{}", kit_dir, rel_path))) != expected) { log("warn", fmt::format("checksum mismatch for `{}` ({}/{} checked)", rel_path, checked, total)); return false; }
                 ++checked;
             }
 
@@ -397,16 +397,16 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(mutex);
                 v = Internal::get_version();
             }
-            log("sbox", fmt::format("status ~ cache valid | files ~ {}/{} | version ~ {}", checked, total, v));
+            log("sbox", fmt::format("cache is valid ({}/{} files, version={})", checked, total, v));
             return true;
         };
 
         auto needs_download = [&]() -> bool {
-            if (!std::filesystem::exists(kit_dir)) { log("warn", "status ~ cache missing"); return true; }
+            if (!std::filesystem::exists(kit_dir)) { log("warn", "cache missing"); return true; }
             std::string remote_hash;
             auto checksum_doc = get_checksum(checksum_url, remote_hash);
             if (checksum_doc.HasParseError() || !checksum_doc.IsObject()) { 
-                log("error", "checksum ~ fetch failed"); 
+                log("error", "checksum fetch failed"); 
                 cache_fallback_allowed = true; 
                 return true; 
             }
@@ -417,18 +417,18 @@ namespace Vital::Manager {
                 local_version = Internal::get_version();
             }
             if (local_version != tag) {
-                log("warn", fmt::format("version ~ mismatch | local ~ {} | remote ~ {}", local_version, tag));
+                log("warn", fmt::format("version mismatch (local={}, remote={})", local_version, tag));
                 cache_fallback_allowed = !local_version.empty();
                 return true;
             }
-            if (!remote_hash.empty() && Tool::Crypto::hash_file("sha256", fmt::format("{}/checksum.json", kit_dir)) != remote_hash) { log("warn", "checksum ~ tampered"); return true; }
+            if (!remote_hash.empty() && Tool::Crypto::hash_file("sha256", fmt::format("{}/checksum.json", kit_dir)) != remote_hash) { log("warn", "cached checksum was tampered with"); return true; }
             return !validate_files(checksum_doc);
         };
 
         if (!needs_download()) return true;
         if (do_download()) return true;
         if (cache_fallback_allowed && std::filesystem::exists(kit_dir)) {
-            log("warn", "status ~ update failed | reason ~ keeping existing cached toolkit");
+            log("warn", "update failed — keeping existing cached toolkit");
             return true;
         }
         return false;

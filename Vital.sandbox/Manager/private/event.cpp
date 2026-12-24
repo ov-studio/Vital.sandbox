@@ -29,28 +29,28 @@
 void setup() {
     #if defined(VSDK_Client)
     Vital::Tool::Event::bind("network:connect", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Connecting...");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "connecting...");
     });
     Vital::Tool::Event::bind("network:connect:fail", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Failed to connect");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "failed to connect");
     });
     Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Disconnected cleanly");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "disconnected cleanly");
     });
     #else
     Vital::Tool::Event::bind("network:host", [](Vital::Tool::Stack) {
         Vital::Manager::Masterlist::get_singleton() -> start(Vital::Engine::Core::get_singleton() -> get_server_config());
     });
     Vital::Tool::Event::bind("peer:join", [](Vital::Tool::Stack arguments) {
-        Vital::Tool::print("sbox", "Player joined: ", arguments.array[0].as<int32_t>());
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} joined", arguments.array[0].as<int32_t>()));
         Vital::Manager::Masterlist::get_singleton() -> refresh();
     });
     Vital::Tool::Event::bind("peer:leave", [](Vital::Tool::Stack arguments) {
-        Vital::Tool::print("sbox", "Player left: ", arguments.array[0].as<int32_t>());
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} left", arguments.array[0].as<int32_t>()));
         Vital::Manager::Masterlist::get_singleton() -> refresh();
     });
     Vital::Tool::Event::bind("network:close", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Server closed");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "server closed");
         Vital::Manager::Masterlist::get_singleton() -> stop();
     });
     #endif
@@ -101,7 +101,7 @@ void vsdk_initialize() {
     // Network //
     #if defined(VSDK_Client)
     Vital::Tool::Event::bind("network:connect:success", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Connected! My ID: ", Vital::Manager::Network::get_singleton() -> get_peer_id());
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("connected (peer {})", Vital::Manager::Network::get_singleton() -> get_peer_id()));
         Vital::Engine::Model::on_connected();
         #if defined(VSDK_Client)
         Vital::Engine::Core::get_singleton() -> get_environment();
@@ -110,7 +110,7 @@ void vsdk_initialize() {
     });
 
     Vital::Tool::Event::bind("network:server:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Lost connection to server");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "lost connection to server");
         Vital::Engine::Core::get_singleton() -> reset();
         if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
     });
@@ -120,7 +120,7 @@ void vsdk_initialize() {
     // this event, so leaving on purpose skipped every bit of cleanup that a
     // server-initiated drop got.
     Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::print("sbox", "Disconnected from server");
+        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "disconnected from server");
         Vital::Engine::Core::get_singleton() -> reset();
         if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
     });

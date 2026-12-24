@@ -604,20 +604,20 @@ namespace Vital::Manager {
         for (const auto& path : contents) {
             const std::string name = path.substr(path.find_last_of("/\\") + 1);
             if (!Resource::is_name(name)) { Manager::Resource::get_singleton() -> log("error", fmt::format("invalid resource name `{}` — skipping", name)); continue; }
-            if (resource_count[name] > 1) { Manager::Resource::get_singleton() -> log("error", fmt::format("duplicate resource found — skipping `{}`", name)); continue; }
+            if (resource_count[name] > 1) { Manager::Resource::get_singleton() -> log("error", fmt::format("duplicate resource `{}` — skipping", name)); continue; }
             if (!Tool::File::exists(Resource::get_resource_base(name), "manifest.yaml")) continue;
 
             std::string content;
-            if (!try_read(Resource::get_resource_base(name), "manifest.yaml", content)) { Manager::Resource::get_singleton() -> log("error", fmt::format("failed to read manifest for `{}` — skipping", name)); continue; }
+            if (!try_read(Resource::get_resource_base(name), "manifest.yaml", content)) { Manager::Resource::get_singleton() -> log("error", fmt::format("failed to read manifest of resource `{}` — skipping", name)); continue; }
             Tool::YAML manifest;
             try { manifest.parse(content); }
-            catch (const std::exception& e) { Manager::Resource::get_singleton() -> log("error", fmt::format("malformed yaml in manifest for `{}` — skipping\n> {}", name, e.what())); continue; }
+            catch (const std::exception& e) { Manager::Resource::get_singleton() -> log("error", fmt::format("malformed yaml in manifest of resource `{}` — skipping\n> Reason: {}", name, e.what())); continue; }
             Manifest resource;
             resource.ref = name;
             std::vector<std::string> errors;
             if (!Internal::parse_manifest(resource, manifest, Resource::get_resource_base(name), errors)) {
                 if (!errors.empty()) {
-                    std::string report = fmt::format("resource `{}` skipped:\n", name);
+                    std::string report = fmt::format("resource `{}` skipped\n", name);
                     report += fmt::format("> Errors ({}):\n", errors.size());
                     for (const auto& err : errors) report += fmt::format("> {}\n", err);
                     Manager::Resource::get_singleton() -> log("error", report);
@@ -800,7 +800,7 @@ namespace Vital::Manager {
                     std::vector<std::string> models;
                     std::vector<std::string> dependencies;
                     Internal::unpack_manifest(arguments, scripts, files, models, dependencies);
-                    log("sbox", fmt::format("client received resource start: `{}`", name));
+                    log("sbox", fmt::format("resource `{}` start received from server", name));
                     const bool has_run = arguments.object.count("run") > 0;
                     const int32_t run = has_run ? arguments.object.at("run").as<int32_t>() : 0;
                     Engine::Core::get_singleton() -> enqueue([name, scripts, files, models, dependencies, has_run, run]() {
@@ -813,7 +813,7 @@ namespace Vital::Manager {
                     });
                 }
                 else if (message == "resource:stop") {
-                    log("sbox", fmt::format("client received resource stop: `{}`", name));
+                    log("sbox", fmt::format("resource `{}` stop received from server", name));
                     Engine::Core::get_singleton() -> enqueue([name]() { Internal::stop(name); });
                 }
             });
@@ -943,7 +943,7 @@ namespace Vital::Manager {
     std::pair<std::string, std::string> Resource::get_resource_scoped_path(Vital::Sandbox::Machine* vm, std::string path) {
         if (!path.empty() && path[0] == ':') {
             const size_t slash = path.find('/');
-            if (slash == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid resource-scoped path — missing '/' after name");
+            if (slash == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid resource-scoped path — missing `/` after name");
             const std::string target = path.substr(1, slash - 1);
             get_resource_base(target, true);
             return { target, path.substr(slash + 1) };

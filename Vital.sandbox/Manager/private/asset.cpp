@@ -28,7 +28,7 @@ namespace Vital::Manager {
         #if !defined(VSDK_Client)
         http_server.set_port(7778);
         http_server.set_bind_address("0.0.0.0");
-        http_server.set_label("Asset.manager");
+        http_server.set_label(Name);
         #endif
     }
 
@@ -118,7 +118,7 @@ namespace Vital::Manager {
     //--------------------//
 
     void Asset::register_asset(const std::string& path, const std::string& group, bool silenced) {
-        if (!is_valid_asset_path(path)) { log("error", fmt::format("failed to register -> {} (invalid path)", path)); return; }
+        if (!is_valid_asset_path(path)) { log("error", fmt::format("failed to register asset `{}` — invalid path", path)); return; }
         {
             std::unique_lock lock(registered_assets_mutex);
             auto existing = registered_assets.find(path);
@@ -135,12 +135,12 @@ namespace Vital::Manager {
                 registered_assets[path] = { hash, group };
             }
             if (!silenced) {
-                std::string report = fmt::format("registered asset for group `{}`:\n", group.empty() ? "(none)" : group);
+                std::string report = fmt::format("registered asset for group `{}`\n", group.empty() ? "(none)" : group);
                 report += fmt::format("> `{}`", path);
                 log("sbox", report);
             }
         }
-        catch (...) { log("error", fmt::format("failed to register -> {}", path)); }
+        catch (...) { log("error", fmt::format("failed to register asset `{}`", path)); }
     }
 
     void Asset::register_assets(const std::vector<std::string>& paths, const std::string& group) {
@@ -151,7 +151,7 @@ namespace Vital::Manager {
             if (registered_assets.size() > before) registered.push_back(path);
         }
         if (registered.empty()) return;
-        std::string report = fmt::format("registered {} asset(s) for group `{}`:\n", registered.size(), group.empty() ? "(none)" : group);
+        std::string report = fmt::format("registered {} asset(s) for group `{}`\n", registered.size(), group.empty() ? "(none)" : group);
         for (const auto& path : registered) report += fmt::format("> `{}`\n", path);
         log("sbox", report);
     }
@@ -292,7 +292,7 @@ namespace Vital::Manager {
                 i++;
             }
             Manager::Network::get_singleton() -> send(msg, pid);
-            log("sbox", fmt::format("sent manifest ({} assets) to peer {}", (int)registered_assets.size(), pid));
+            log("sbox", fmt::format("sent manifest to peer {} ({} asset(s))", pid, (int)registered_assets.size()));
         }
     }
     #endif
@@ -329,7 +329,7 @@ namespace Vital::Manager {
         const int count = arguments.object.at("asset_count").as<int32_t>();
         const int http_port = arguments.object.count("http_port") ? arguments.object.at("http_port").as<int32_t>() : 7778;
         if (count < 0 || http_port <= 0 || http_port > 65535) {
-            log("error", fmt::format("manifest rejected — invalid asset count or port ({}, {})", count, http_port));
+            log("error", fmt::format("manifest rejected — invalid asset count or port (count={}, port={})", count, http_port));
             return;
         }
         try {
@@ -481,9 +481,9 @@ namespace Vital::Manager {
                         auto gen_it = dl -> gens.find(g);
                         if (gen_it != dl -> gens.end() && group_generations[g] == gen_it -> second) live.emplace_back(g, gen_it -> second);
                     }
-                    if (live.empty()) log("sbox", fmt::format("download cancelled — {}", path));
+                    if (live.empty()) log("sbox", fmt::format("download cancelled for `{}`", path));
                     else {
-                        log("sbox", fmt::format("download restarted — {}", path));
+                        log("sbox", fmt::format("download restarted for `{}`", path));
                         download_file(path, expected_hash, base_url, "");
                         auto next = active_downloads.find(path);
                         if (next != active_downloads.end()) {
@@ -494,7 +494,7 @@ namespace Vital::Manager {
                         }
                     }
                 }
-                else log("error", fmt::format("download failed — {}\n│ reason: {}", path, failure));
+                else log("error", fmt::format("download failed for `{}`\n> Reason: {}", path, failure));
                 pump_downloads();
             });
         });
@@ -516,7 +516,7 @@ namespace Vital::Manager {
         if (!group.empty()) it -> second -> groups.erase(group);
         if (it -> second -> groups.empty()) {
             it -> second -> cancelled.store(true);
-            log("sbox", fmt::format("cancelling — {}", path));
+            log("sbox", fmt::format("cancelling download of `{}`", path));
         }
     }
 
@@ -558,7 +558,7 @@ namespace Vital::Manager {
 
     void Asset::queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer) {
         spawn_queue[name].push_back({ placeholder, authority_peer });
-        log("sbox", fmt::format("queued placeholder spawn -> {} (pending {})",
+        log("sbox", fmt::format("queued placeholder spawn of `{}` ({} pending)",
             name, spawn_queue[name].size()));
         // Asset already in cache (common on resource restart) — hydrate now
         // instead of waiting for a load that will never re-fire flush.
@@ -576,7 +576,7 @@ namespace Vital::Manager {
             // Resource stopped/restarted since this flush was scheduled —
             // cache may already be unloaded; skip to avoid UAF / heap corruption.
             if (gen != spawn_generation) {
-                log("sbox", fmt::format("flush spawn queue for '{}' skipped — stale generation", loaded_name));
+                log("sbox", fmt::format("spawn queue flush for `{}` skipped — stale generation", loaded_name));
                 return;
             }
             int hydrated = 0;
@@ -586,7 +586,7 @@ namespace Vital::Manager {
                 placeholder -> hydrate(entry.authority_peer);
                 ++hydrated;
             }
-            log("sbox", fmt::format("flushed spawn queue for '{}' ({} hydrated)",
+            log("sbox", fmt::format("flushed spawn queue for `{}` ({} hydrated)",
                 loaded_name, hydrated));
         });
     }
@@ -612,7 +612,7 @@ namespace Vital::Manager {
             if (Engine::Model::is_model_loaded(name)) ready.push_back(name);
         }
         for (const auto& name : ready) flush_spawn_queue(name);
-        if (!ready.empty()) log("sbox", fmt::format("flush_ready_spawns — {} model name(s)", ready.size()));
+        if (!ready.empty()) log("sbox", fmt::format("flushing ready spawns ({} model(s))", ready.size()));
     }
     #endif
 }

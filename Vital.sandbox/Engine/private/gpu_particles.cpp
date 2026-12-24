@@ -259,7 +259,7 @@ namespace Vital::Engine {
         std::vector<godot::Ref<godot::Mesh>> collected;
         if (!component.empty()) {
             auto node = model -> get_mesh_node(model, component);
-            if (!node) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model -> get_model_name()));
+            if (!node) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model -> get_model_name()));
             if (node -> get_mesh().is_valid()) collected.push_back(node -> get_mesh());
         }
         else {
@@ -269,7 +269,7 @@ namespace Vital::Engine {
                 if (node && node -> get_mesh().is_valid()) collected.push_back(node -> get_mesh());
             }
         }
-        if (collected.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model '{}' has no meshes to use (not loaded yet?)", model -> get_model_name()));
+        if (collected.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model `{}` has no meshes to use (not loaded yet?)", model -> get_model_name()));
         if (trail_mode) set_trail(false, 0.0);
         meshes = collected;
         billboard = false;

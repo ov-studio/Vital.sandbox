@@ -296,14 +296,14 @@ namespace Vital::Manager {
         log("sbox", "checking for updates...");
         Tool::Thread::create([](Tool::Thread*) {
             auto fail = [](const std::string& message) {
-                log("error", fmt::format("update failed ~ {}", message));
+                log("error", fmt::format("update failed — {}", message));
                 applying.store(false);
             };
             const Status status = get_status();
             const Release& release = status.release;
             if (release.tag.empty() && status.kit_tag.empty()) return fail("could not reach GitHub");
             if (!status.sandbox_old && !status.kit_old) {
-                log("sbox", fmt::format("already up to date ~ {}", status.current));
+                log("sbox", fmt::format("already up to date (version={})", status.current));
                 applying.store(false);
                 return;
             }
@@ -315,14 +315,14 @@ namespace Vital::Manager {
 
                 const Pending pending = get_pending();
                 if (pending.tag != release.tag || pending.file != release.asset_name) {
-                    log("sbox", fmt::format("downloading {}...", release.tag));
+                    log("sbox", fmt::format("downloading `{}`...", release.tag));
                     try {
                         int step = 0;
                         download(release, [&](uint64_t received) {
                             const int now = release.size > 0 ? static_cast<int>(std::min<uint64_t>(received * 4 / release.size, 4)) : 0;
                             if (now <= step) return;
                             step = now;
-                            log("sbox", fmt::format("downloading {} ~ {}%", release.tag, step * 25));
+                            log("sbox", fmt::format("downloading `{}` ({}%)", release.tag, step * 25));
                         });
                     }
                     catch (const std::exception& ex) { return fail(ex.what()); }
@@ -330,7 +330,7 @@ namespace Vital::Manager {
                 log("sbox", "extracting update...");
                 if (!extract(file)) return fail("extraction failed, run `update` again");
             }
-            log("sbox", status.sandbox_old ? fmt::format("restarting into {}...", release.tag) : fmt::format("restarting to apply Vital.kit {}...", status.kit_tag));
+            log("sbox", status.sandbox_old ? fmt::format("restarting into `{}`...", release.tag) : fmt::format("restarting to apply Vital.kit `{}`...", status.kit_tag));
             if (!restart(file)) return fail("could not start the updater");
         });
     }
@@ -360,11 +360,11 @@ namespace Vital::Manager {
                 std::lock_guard<std::mutex> lock(mutex);
                 if (status.sandbox_old && announced_sandbox != status.release.tag) {
                     announced_sandbox = status.release.tag;
-                    sandbox_notice = fmt::format("new Vital.sandbox version available ~ {} (running {}), type `update` to install it: {}", status.release.tag, status.current, sandbox_releases);
+                    sandbox_notice = fmt::format("new Vital.sandbox version `{}` available — type `update` to install it (running `{}`): {}", status.release.tag, status.current, sandbox_releases);
                 }
                 if (status.kit_old && announced_kit != status.kit_tag) {
                     announced_kit = status.kit_tag;
-                    kit_notice = fmt::format("new Vital.kit version available ~ {} (running {}), it is applied on the next restart", status.kit_tag, status.kit_local);
+                    kit_notice = fmt::format("new Vital.kit version `{}` available — applied on next restart (running `{}`)", status.kit_tag, status.kit_local);
                 }
             }
             if (!sandbox_notice.empty()) log("warn", sandbox_notice);

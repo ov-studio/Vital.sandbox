@@ -173,7 +173,7 @@ namespace Vital::Engine {
             if (result[i] == '{') depth++;
             else if (result[i] == '}' && --depth == 0) { close = i; break; }
         }
-        if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "fragment() is missing its closing '}'");
+        if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "fragment() is missing its closing `}`");
 
         const std::string tail = (mode == Mode::Spatial) ? fmt::format("\nALBEDO = vsdk_result.rgb;{}\n", uses_alpha ? " ALPHA = vsdk_result.a;" : "") : std::string("\nCOLOR = vsdk_result;\n");
         result.insert(close, tail);
@@ -251,7 +251,7 @@ namespace Vital::Engine {
                 }
                 else if (c == ',' && depth == 1 && comma == std::string::npos) comma = k;
             }
-            if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT: missing closing ')'");
+            if (close == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT: missing closing `)`");
             if (comma == std::string::npos) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "VSDK_OUT expects (name, value)");
 
             Output_Call call;
@@ -260,8 +260,8 @@ namespace Vital::Engine {
             call.expr = trim_copy(src.substr(comma + 1, close - comma - 1));
             bool valid_name = !call.name.empty() && !std::isdigit(static_cast<unsigned char>(call.name[0]));
             for (char c : call.name) if (!is_ident_char(c)) valid_name = false;
-            if (!valid_name) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: invalid output name '{}'", call.name));
-            if (call.expr.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: output '{}' has no value", call.name));
+            if (!valid_name) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: invalid output name `{}`", call.name));
+            if (call.expr.empty()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("VSDK_OUT: output `{}` has no value", call.name));
 
             call.end = close + 1;
             size_t t = call.end;
@@ -509,7 +509,7 @@ namespace Vital::Engine {
             output.shader -> set_code(Tool::to_godot_string(Internal::build_source(raw, instance -> mode, name)));
             if (!Internal::validate_compiled(output.shader)) {
                 delete instance;
-                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("shader output '{}' failed to compile", name));
+                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("shader output `{}` failed to compile", name));
             }
             instance -> outputs.push_back(output);
         }

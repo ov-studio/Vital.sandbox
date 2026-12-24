@@ -229,30 +229,30 @@ namespace Vital::Tool::HTTP {
                 if (random_port) {
                     int bound_port = server -> bind_to_any_port(bind_address);
                     if (bound_port <= 0) {
-                        Tool::print("error", fmt::format("{}: HTTP server failed to bind to an available port", label));
+                        Tool::log("error", label, "HTTP server failed to bind — no available port");
                         return false;
                     }
                     port = bound_port;
                 }
                 else {
                     if (is_port_taken(port)) {
-                        Tool::print("error", fmt::format("{}: HTTP server failed to bind port {} — already in use", label, port));
+                        Tool::log("error", label, fmt::format("HTTP server failed to bind port {} — already in use", port));
                         return false;
                     }
                     if (!server -> bind_to_port(bind_address, port)) {
-                        Tool::print("error", fmt::format("{}: HTTP server failed to bind port {}", label, port));
+                        Tool::log("error", label, fmt::format("HTTP server failed to bind port {}", port));
                         return false;
                     }
                 }
 
                 running.store(true);
                 thread = std::thread([this]() {
-                    Tool::print("sbox", fmt::format("{}: HTTP server starting on port {}", label, port));
+                    Tool::log("sbox", label, fmt::format("HTTP server starting on port {}", port));
                     server -> listen_after_bind();
-                    Tool::print("sbox", fmt::format("{}: HTTP server stopped", label));
+                    Tool::log("sbox", label, "HTTP server stopped");
                 });
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                Tool::print("sbox", fmt::format("{}: HTTP server running on port {}", label, port));
+                Tool::log("sbox", label, fmt::format("HTTP server running on port {}", port));
                 return true;
             }
 

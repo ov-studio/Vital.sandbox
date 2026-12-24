@@ -129,19 +129,19 @@ namespace Vital::Engine {
 
     godot::MeshInstance3D* Model::assert_component(const std::string& component) {
         godot::MeshInstance3D* mesh = get_mesh_node(this, component);
-        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         return mesh;
     }
 
     std::pair<godot::MeshInstance3D*, int> Model::assert_material(const std::string& component, const std::string& material) {
         auto mesh = assert_component(component);
         int idx = Internal::get_material_index(mesh, material);
-        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in component `{}`", material, component));
         return { mesh, idx };
     }
 
     godot::Skeleton3D* Model::assert_skeleton() {
-        if (!skeleton) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("no skeleton found in model '{}'", model_name));
+        if (!skeleton) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("no skeleton found in model `{}`", model_name));
         return skeleton;
     }
 
@@ -155,21 +155,21 @@ namespace Vital::Engine {
 
     bool Model::apply_play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time) {
         if (!ensure_animation_layer(layer)) {
-            Tool::print("warn", fmt::format("Model::play_animation_layer — invalid layer index: {}", layer));
+            Tool::log("warn", "Model.engine", fmt::format("`play_animation_layer` ignored — invalid layer index {}", layer));
             return false;
         }
         if (!anim_player) {
-            Tool::print("warn", fmt::format("Model::apply_play_animation_layer — no AnimationPlayer yet on '{}' (placeholder={})", model_name, placeholder));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_play_animation_layer` skipped — no AnimationPlayer yet on model `{}` (placeholder={})", model_name, placeholder));
             return false;
         }
         auto player = anim_player;
         if (!player -> has_animation(Tool::to_godot_string(name))) {
-            Tool::print("warn", fmt::format("Animation '{}' not found in model '{}'", name, model_name));
+            Tool::log("warn", "Model.engine", fmt::format("animation `{}` not found in model `{}`", name, model_name));
             return false;
         }
         build_animation_tree();
         if (!anim_tree || blend_tree.is_null()) {
-            Tool::print("warn", fmt::format("Model::apply_play_animation_layer — anim tree not ready on '{}'", model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_play_animation_layer` skipped — anim tree not ready on model `{}`", model_name));
             return false;
         }
 
@@ -325,7 +325,7 @@ namespace Vital::Engine {
 
     bool Model::ensure_animation_layer(int layer) {
         if (layer < 0 || layer >= ANIM_LAYER_SOFT_MAX) {
-            Tool::print("warn", fmt::format("Model::ensure_animation_layer — invalid layer index: {} (soft max {})", layer, ANIM_LAYER_SOFT_MAX));
+            Tool::log("warn", "Model.engine", fmt::format("`ensure_animation_layer` ignored — invalid layer index {} (soft max {})", layer, ANIM_LAYER_SOFT_MAX));
             return false;
         }
 
@@ -653,7 +653,7 @@ namespace Vital::Engine {
 
     Model* Model::create(const std::string& name) {
         auto it = Internal::cache_loaded.find(name);
-        if (it == Internal::cache_loaded.end()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model '{}' isn't loaded yet", name));
+        if (it == Internal::cache_loaded.end()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model `{}` isn't loaded yet", name));
 
         #if defined(VSDK_Client)
             Model* object = memnew(Model);
@@ -661,7 +661,7 @@ namespace Vital::Engine {
             godot::Node* instance = it -> second -> instantiate();
             if (!instance) {
                 memdelete(object);
-                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("failed to instantiate model '{}'", name));
+                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("failed to instantiate model `{}`", name));
             }
             object -> add_child(instance);
             Engine::Core::get_singleton() -> add_child(object);
@@ -673,7 +673,7 @@ namespace Vital::Engine {
             godot::Node* instance = it -> second -> instantiate();
             if (!instance) {
                 memdelete(object);
-                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("failed to instantiate model '{}'", name));
+                throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("failed to instantiate model `{}`", name));
             }
             object -> set_model_name(name);
             object -> add_child(instance);
@@ -719,12 +719,12 @@ namespace Vital::Engine {
         if (!placeholder) return;
         auto it = Internal::cache_loaded.find(model_name);
         if (it == Internal::cache_loaded.end() || it -> second.is_null()) {
-            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`hydrate` failed — model `{}` not in cache", model_name));
             return;
         }
         godot::Node* instance = it -> second -> instantiate();
         if (!instance) {
-            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`hydrate` failed — cannot instantiate model `{}`", model_name));
             return;
         }
 
@@ -836,7 +836,7 @@ namespace Vital::Engine {
     bool Model::apply_component_visible(const std::string& component, bool state) {
         if (placeholder) {
             if (Tool::contains_wildcard(component)) {
-                Tool::print("warn", fmt::format("Model::apply_component_visible — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
+                Tool::log("warn", "Model.engine", fmt::format("`apply_component_visible` dropped wildcard `{}` — model `{}` still loading", component, model_name));
                 return false;
             }
             if (!state) component_hidden.insert(component);
@@ -854,7 +854,7 @@ namespace Vital::Engine {
         };
     
         if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, exec)) {
-            Tool::print("warn", fmt::format("Model::apply_component_visible — component '{}' not found in model '{}'", component, model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_component_visible` failed — component `{}` not found in model `{}`", component, model_name));
             return false;
         }
         return true;
@@ -863,7 +863,7 @@ namespace Vital::Engine {
     bool Model::apply_component_rendered(const std::string& component, bool state) {
         if (placeholder) {
             if (Tool::contains_wildcard(component)) {
-                Tool::print("warn", fmt::format("Model::apply_component_rendered — wildcard '{}' sync dropped: model '{}' still loading", component, model_name));
+                Tool::log("warn", "Model.engine", fmt::format("`apply_component_rendered` dropped wildcard `{}` — model `{}` still loading", component, model_name));
                 return false;
             }
             if (!state) component_detached.insert(component);
@@ -908,7 +908,7 @@ namespace Vital::Engine {
                 return true;
             }
             if (!exec(component)) {
-                Tool::print("warn", fmt::format("Model::apply_component_rendered — component '{}' not found in model '{}'", component, model_name));
+                Tool::log("warn", "Model.engine", fmt::format("`apply_component_rendered` failed — component `{}` not found in model `{}`", component, model_name));
                 return false;
             }
             return true;
@@ -923,7 +923,7 @@ namespace Vital::Engine {
         }
         godot::MeshInstance3D* mesh = get_component(component);
         if (!mesh) {
-            Tool::print("warn", fmt::format("Model::apply_component_transform — component '{}' not found in model '{}'", component, model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_component_transform` failed — component `{}` not found in model `{}`", component, model_name));
             return false;
         }
         
@@ -936,7 +936,7 @@ namespace Vital::Engine {
         if (!godot::Math::is_finite(value)) return false;
         if (placeholder) {
             if (Tool::contains_wildcard(blend_shape)) {
-                Tool::print("warn", fmt::format("Model::apply_blendshape_value — wildcard '{}' sync dropped: model '{}' still loading", blend_shape, model_name));
+                Tool::log("warn", "Model.engine", fmt::format("`apply_blendshape_value` dropped wildcard `{}` — model `{}` still loading", blend_shape, model_name));
                 return false;
             }
             blendshape_values[component][blend_shape] = value;
@@ -944,7 +944,7 @@ namespace Vital::Engine {
         }
         godot::MeshInstance3D* mesh = get_component(component);
         if (!mesh) {
-            Tool::print("warn", fmt::format("Model::apply_blendshape_value — component '{}' not found in model '{}'", component, model_name));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_blendshape_value` failed — component `{}` not found in model `{}`", component, model_name));
             return false;
         }
 
@@ -958,7 +958,7 @@ namespace Vital::Engine {
         };
         
         if (!Internal::apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) {
-            Tool::print("warn", fmt::format("Model::apply_blendshape_value — blendshape '{}' not found in component '{}'", blend_shape, component));
+            Tool::log("warn", "Model.engine", fmt::format("`apply_blendshape_value` failed — blendshape `{}` not found in component `{}`", blend_shape, component));
             return false;
         }
         return true;
@@ -990,12 +990,12 @@ namespace Vital::Engine {
                 count++;
                 return true;
             };
-            if (!Internal::apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, comp_name));
+            if (!Internal::apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in component `{}`", material, comp_name));
             return true;
         };
 
-        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, apply_to_component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
-        if (wildcard_component && !Tool::contains_wildcard(material) && count == 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in any component matching '{}' of model '{}'", material, component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, apply_to_component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
+        if (wildcard_component && !Tool::contains_wildcard(material) && count == 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in any component matching `{}` of model `{}`", material, component, model_name));
         return count;
     }
 
@@ -1090,7 +1090,7 @@ namespace Vital::Engine {
     #if defined(VSDK_Client)
     bool Model::is_component_wireframe(const std::string& component) {
         godot::MeshInstance3D* mesh = get_component(component);
-        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         return mesh -> get_material_overlay().ptr() == Internal::get_wireframe_material().ptr();
     }
 
@@ -1194,7 +1194,7 @@ namespace Vital::Engine {
 
     float Model::get_component_lod_bias(const std::string& component) {
         godot::MeshInstance3D* mesh = get_component(component);
-        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         return mesh -> get_lod_bias();
     }
 
@@ -1230,7 +1230,7 @@ namespace Vital::Engine {
     float Model::get_blendshape_value(const std::string& component, const std::string& blend_shape) {
         auto mesh = assert_component(component);
         int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(blend_shape));
-        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape '{}' not found in component '{}'", blend_shape, component));
+        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape `{}` not found in component `{}`", blend_shape, component));
         return mesh -> get_blend_shape_value(idx);
     }
 
@@ -1247,7 +1247,7 @@ namespace Vital::Engine {
     godot::Vector3 Model::get_bone_position(const std::string& bone) {
         auto skel = assert_skeleton();
         int idx = skel -> find_bone(Tool::to_godot_string(bone));
-        if (idx == -1) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("bone '{}' not found in model '{}'", bone, model_name));
+        if (idx == -1) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("bone `{}` not found in model `{}`", bone, model_name));
         return skel -> get_global_transform().xform(skel -> get_bone_global_pose(idx).origin);
     }
 
@@ -1298,7 +1298,7 @@ namespace Vital::Engine {
             return true;
         };
 
-        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         #if !defined(VSDK_Client)
         if (broadcast) broadcast_component_visible(component, state);
         #endif
@@ -1327,7 +1327,7 @@ namespace Vital::Engine {
                     if (Tool::match_wildcard(component, name)) exec(name);
             }
             else {
-                if (!detached_components.count(component) && !get_mesh_node(this, component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+                if (!detached_components.count(component) && !get_mesh_node(this, component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
                 exec(component);
             }
         }
@@ -1348,7 +1348,7 @@ namespace Vital::Engine {
                     if (Tool::match_wildcard(component, name)) exec(name);
             }
             else {
-                if (!exec(component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+                if (!exec(component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
             }
         }
 
@@ -1367,7 +1367,7 @@ namespace Vital::Engine {
             return true;
         };
 
-        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         return true;
     }
 
@@ -1382,7 +1382,7 @@ namespace Vital::Engine {
             return true;
         };
 
-        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component `{}` not found in model `{}`", component, model_name));
         return true;
     }
 
@@ -1417,7 +1417,7 @@ namespace Vital::Engine {
             return true;
         };
 
-        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in component `{}`", material, component));
         return true;
     }
 
@@ -1430,7 +1430,7 @@ namespace Vital::Engine {
             });
         };
 
-        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in component `{}`", material, component));
         return true;
     }
 
@@ -1443,7 +1443,7 @@ namespace Vital::Engine {
             });
         };
 
-        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material `{}` not found in component `{}`", material, component));
         return true;
     }
 
@@ -1462,7 +1462,7 @@ namespace Vital::Engine {
             return true;
         };
 
-        if (!Internal::apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape '{}' not found in component '{}'", blend_shape, component));
+        if (!Internal::apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape `{}` not found in component `{}`", blend_shape, component));
         if (broadcast) broadcast_blendshape_value(component, blend_shape, value);
         return true;
     }

@@ -536,7 +536,7 @@ namespace Vital::Sandbox::API {
                 vm_args(vm, id, "(key, direction, exec)")
                     .require_enum(1, key_registry)
                     .require(2, &Machine::is_string)
-                    .validate(2, [](Machine* vm, int idx) { return is_valid_direction(vm -> get_string(idx)); }, "direction must be either 'up' or 'down'")
+                    .validate(2, [](Machine* vm, int idx) { return is_valid_direction(vm -> get_string(idx)); }, "direction must be either `up` or `down`")
                     .require(3, &Machine::is_function);
 
                 auto code = vm -> get_int(1);
@@ -555,7 +555,7 @@ namespace Vital::Sandbox::API {
                 vm_args(vm, id, "(key, direction, exec)")
                     .require_enum(1, key_registry)
                     .require(2, &Machine::is_string)
-                    .validate(2, [](Machine* vm, int idx) { return is_valid_direction(vm -> get_string(idx)); }, "direction must be either 'up' or 'down'")
+                    .validate(2, [](Machine* vm, int idx) { return is_valid_direction(vm -> get_string(idx)); }, "direction must be either `up` or `down`")
                     .require(3, &Machine::is_function);
 
                 auto code = vm -> get_int(1);

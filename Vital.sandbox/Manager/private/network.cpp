@@ -184,7 +184,7 @@ namespace Vital::Manager {
                     if (server_is_dev) server_major = -1;
                     const int client_major = Tool::Version::SDK.get_network_major();
                     if ((server_major >= 0 || server_is_dev) && server_major != client_major) {
-                        Manager::Network::get_singleton() -> log("sbox", fmt::format("server version mismatch — refused {}:{}  (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
+                        Manager::Network::get_singleton() -> log("sbox", fmt::format("server version mismatch — refused `{}:{}` (server sdk={}, client sdk={})", ip, port, server_sdk, Tool::Version::SDK.to_string()));
                         status.object["server_sdk"] = Tool::Stack_Value(server_sdk);
                         status.object["client_sdk"] = Tool::Stack_Value(Tool::Version::SDK.to_string());
                         Internal::emit_connect_fail("version-mismatch", status);
@@ -199,11 +199,11 @@ namespace Vital::Manager {
                         Manager::Network::get_singleton() -> server_logo_url = doc["logo"].GetString();
                         Internal::pending_logo = Internal::fetch_logo(doc["logo"].GetString());
                     }
-                    Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check ok (sdk={})", server_sdk));
+                    Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check passed (sdk={})", server_sdk));
                 }
             }
-            catch (const std::exception& e) { Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed ({}): {}", info_url, e.what())); }
-            catch (...) { Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed ({}): unknown error", info_url)); }
+            catch (const std::exception& e) { Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed for `{}` — {}", info_url, e.what())); }
+            catch (...) { Manager::Network::get_singleton() -> log("sbox", fmt::format("version pre-check failed for `{}` — unknown error", info_url)); }
         }
 
         Internal::disconnect_from_server();
@@ -214,7 +214,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> peer.instantiate();
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
         if (err != godot::OK) {
-            Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to connect to {}:{}", ip, port));
+            Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to connect to `{}:{}`", ip, port));
             Manager::Network::get_singleton() -> peer.unref();
             Internal::emit_connect_fail("connect-error", status);
             return false;
@@ -235,7 +235,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> reconnect_ip = ip;
         Manager::Network::get_singleton() -> reconnect_port = port;
         Manager::Network::get_singleton() -> reconnect_http_port = http_port;
-        Manager::Network::get_singleton() -> log("sbox", fmt::format("connecting to {}:{}", ip, port));
+        Manager::Network::get_singleton() -> log("sbox", fmt::format("connecting to `{}:{}`", ip, port));
         Tool::Event::emit("network:connect", {});
         return true;
     }
@@ -248,7 +248,7 @@ namespace Vital::Manager {
             return false;
         }
 
-        Manager::Network::get_singleton() -> log("sbox", fmt::format("reconnecting to {}:{}", Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port));
+        Manager::Network::get_singleton() -> log("sbox", fmt::format("reconnecting to `{}:{}`", Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port));
         return Internal::connect_to_server(Manager::Network::get_singleton() -> reconnect_ip, Manager::Network::get_singleton() -> reconnect_port, Manager::Network::get_singleton() -> reconnect_http_port);
     }
 
@@ -283,8 +283,8 @@ namespace Vital::Manager {
             godot::Ref<godot::UDPServer> probe;
             probe.instantiate();
             if (probe -> listen(net_port) != godot::OK) {
-                Manager::Network::get_singleton() -> log("error", fmt::format("Port {} is already in use", net_port));
-                Manager::Network::get_singleton() -> log("error", "Shutting down in 2.5 seconds...");
+                Manager::Network::get_singleton() -> log("error", fmt::format("failed to host — port {} is already in use", net_port));
+                Manager::Network::get_singleton() -> log("error", "shutting down in 2.5 seconds...");
                 std::this_thread::sleep_for(std::chrono::milliseconds(2500));
                 std::exit(1);
             }
@@ -336,7 +336,7 @@ namespace Vital::Manager {
         }
         
         Manager::Network::get_singleton() -> log("sbox", fmt::format(
-            "Server is live!\n"
+            "server is live\n"
             "> IP — `{}`\n"
             "> Port — `{}`",
             Manager::Network::get_singleton() -> get_server_ip(),
@@ -365,7 +365,7 @@ namespace Vital::Manager {
     void Network::Internal::disconnect_peer(int peer_id, const std::string& reason) {
         Tool::assert_main_thread("Network::Internal::disconnect_peer");
         if (!Manager::Network::get_singleton() -> is_peer_valid(peer_id)) { 
-            Tool::print("warn", fmt::format("Peer `{}` is not connected", peer_id)); 
+            Manager::Network::get_singleton() -> log("warn", fmt::format("peer {} is not connected", peer_id)); 
             return; 
         }
         
@@ -409,7 +409,7 @@ namespace Vital::Manager {
             if (Manager::Network::get_singleton() -> fps_limit == limit) return;
             Manager::Network::get_singleton() -> fps_limit = limit;
             if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
-            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit -> {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
+            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit set to {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
     }
 }
@@ -452,7 +452,7 @@ namespace Vital::Manager {
     bool Network::setup_authentication() {
         auto sm = Internal::get_scene_multiplayer();
         if (!sm || !node) {
-            log("error", "authentication unavailable - multiplayer API is not a SceneMultiplayer");
+            log("error", "authentication unavailable — multiplayer API is not a SceneMultiplayer");
             return false;
         }
 
@@ -914,13 +914,13 @@ namespace Vital::Manager {
         sync_config.snap_threshold = snap_threshold;
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         for (auto m : sync_models) m -> interp_step = sync_interval;
-        log("sbox", fmt::format("sync config confirmed by server -> {} Hz, delay_max={:.0f}ms, jitter={:.2f}x, snap={:.1f}u", rate, buffer_delay_max * 1000.0f, jitter_margin, snap_threshold));
+        log("sbox", fmt::format("sync config confirmed by server — {} Hz, delay_max={:.0f}ms, jitter={:.2f}x, snap={:.1f}u", rate, buffer_delay_max * 1000.0f, jitter_margin, snap_threshold));
     }
 
     void Network::apply_server_fps_limit(int limit) {
         fps_limit_server = std::max(limit, 0);
         apply_fps_limit();
-        log("sbox", fmt::format("fps limit set by server -> {}", fps_limit_server > 0 ? fmt::format("{} FPS", fps_limit_server) : "unlimited"));
+        log("sbox", fmt::format("fps limit set by server to {}", fps_limit_server > 0 ? fmt::format("{} FPS", fps_limit_server) : "unlimited"));
     }
 
     void Network::connect_to_server(const std::string& ip, int port, int http_port) {
@@ -979,7 +979,7 @@ namespace Vital::Manager {
         buf.resize(cursor);
         Engine::ISyncable::write_frame_header(buf, 0, (uint32_t)(cursor - 8));
         if (node) node -> rpc_id(peer_id, "on_sync_state", buf);
-        log("sbox", fmt::format("state dump -> peer {}  ({} models, {} bytes)", peer_id, count, buf.size()));
+        log("sbox", fmt::format("sent state dump to peer {} ({} models, {} bytes)", peer_id, count, buf.size()));
     }
     #endif
 
@@ -1215,7 +1215,7 @@ namespace Vital::Manager {
 
     #else
     void Network::assert_peer(int peer_id) const {
-        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer '{}' is not connected", peer_id));
+        if (!is_peer_valid(peer_id)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("peer `{}` is not connected", peer_id));
     }
 
     void Network::report_violation(int peer_id, const std::string& category, const std::string& reason, uint32_t net_id) {
@@ -1234,7 +1234,7 @@ namespace Vital::Manager {
             count = rate.pending;
             rate.pending = 0;
         }
-        log("warn", fmt::format("peer {} anticheat: {}:{} (net_id={}, x{})", peer_id, category, reason, net_id, count));
+        log("warn", fmt::format("anticheat violation from peer {} — `{}:{}` (net_id={}, x{})", peer_id, category, reason, net_id, count));
 
         Engine::Core::get_singleton() -> enqueue([peer_id, category, reason, net_id, count]() {
             Manager::Sandbox::get_singleton() -> signal("anticheat:" + category, Tool::Stack_Value((int32_t)peer_id), Tool::Stack_Value(reason), Tool::Stack_Value((int32_t)net_id), Tool::Stack_Value((int32_t)count));
@@ -1252,18 +1252,18 @@ namespace Vital::Manager {
             int client_major = -1;
             std::string fingerprint;
             if (id > 0 && data.size() > 0 && data[0] != Internal::AUTH_VERSION) {
-                log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client auth protocol {}, server {} - sdk {})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
+                log("warn", fmt::format("rejected authentication from peer {} — version mismatch (client auth protocol={}, server auth protocol={}, server sdk={})", id, static_cast<int>(data[0]), static_cast<int>(Internal::AUTH_VERSION), Tool::Version::SDK.to_string()));
                 sm -> disconnect_peer(id);
                 return;
             }
             if (id <= 0 || !Internal::parse_auth_payload(data, client_major, fingerprint)) {
-                log("warn", fmt::format("authentication rejected <- peer {} (malformed data)", id));
+                log("warn", fmt::format("rejected authentication from peer {} — malformed data", id));
                 sm -> disconnect_peer(id);
                 return;
             }
             const int server_major = static_cast<uint8_t>(Tool::Version::SDK.get_network_major());
             if (client_major != server_major) {
-                log("warn", fmt::format("authentication rejected <- peer {} (version mismatch: client sdk major {}, server sdk {})", id, client_major, Tool::Version::SDK.to_string()));
+                log("warn", fmt::format("rejected authentication from peer {} — version mismatch (client sdk major={}, server sdk={})", id, client_major, Tool::Version::SDK.to_string()));
                 sm -> disconnect_peer(id);
                 return;
             }
@@ -1283,7 +1283,7 @@ namespace Vital::Manager {
                 auto& rate = auth_rate[ip];
                 if (rate.count == 0 || now - rate.start > rate_window) { rate.start = now; rate.count = 0; }
                 if (++rate.count > rate_max) {
-                    log("warn", fmt::format("authentication rejected <- peer {} (too many connections from {})", id, ip));
+                    log("warn", fmt::format("rejected authentication from peer {} — too many connections from `{}`", id, ip));
                     sm -> disconnect_peer(id);
                     return;
                 }
@@ -1336,7 +1336,7 @@ namespace Vital::Manager {
     }
 
     void Network::on_peer_authentication_failed(int id) {
-        log("warn", fmt::format("authentication failed / timed out <- peer {}", id));
+        log("warn", fmt::format("authentication failed or timed out for peer {}", id));
     }
 
     #if defined(VSDK_Client)
@@ -1377,7 +1377,7 @@ namespace Vital::Manager {
         if (kicked) {
             status.object["kicked"] = Tool::Stack_Value(true);
             status.object["reason"] = Tool::Stack_Value(kick_reason);
-            log("sbox", kick_reason.empty() ? std::string("kicked by the server") : fmt::format("kicked by the server: {}", kick_reason));
+            log("sbox", kick_reason.empty() ? std::string("kicked by the server") : fmt::format("kicked by the server — {}", kick_reason));
         }
         kicked = false;
         kick_reason.clear();
@@ -1388,7 +1388,7 @@ namespace Vital::Manager {
     #else
     void Network::on_peer_connected(int id) {
         Internal::apply_peer_timeout(Internal::enet_peer_for(peer, id));
-        log("sbox", fmt::format("peer connecting -> {} (authenticated)", id));
+        log("sbox", fmt::format("peer {} connecting (authenticated)", id));
         if (node) node -> rpc_id(id, "on_sync_config", get_sync_config().rate, get_server_config().get_sync_buffer_delay_max(), get_server_config().get_sync_jitter_margin(), get_server_config().get_sync_snap_threshold());
         if (node) node -> rpc_id(id, "on_sync_fps_limit", fps_limit);
         flush_pending_syncables();
@@ -1561,7 +1561,7 @@ namespace Vital::Manager {
         if (node) node -> rpc("on_wake_sync");
         connected_peers.insert(id);
         admitted_count = static_cast<int>(connected_peers.size());
-        log("sbox", fmt::format("peer admitted <- peer {}", id));
+        log("sbox", fmt::format("peer {} admitted", id));
         Manager::Sandbox::get_singleton() -> signal("peer:join", Tool::Stack_Value((int32_t)id));
     }
 
@@ -1576,7 +1576,7 @@ namespace Vital::Manager {
                 else ++it;
             }
         }
-        log("sbox", fmt::format("peer left -> {}  remaining: {}", id, (int)connected_peers.size()));
+        log("sbox", fmt::format("peer {} left ({} remaining)", id, (int)connected_peers.size()));
 
         if (was_admitted) {
             {
@@ -1586,7 +1586,7 @@ namespace Vital::Manager {
                         entity -> sync_authority = 1;
                         entity -> sync_sleeping = false;
                         if (node) node -> rpc("on_set_authority", (int)entity -> get_net_id(), 1);
-                        log("sbox", fmt::format("auto-revoke: net_id={} -> server (peer {} disconnected)",
+                        log("sbox", fmt::format("authority of net_id={} reverted to server — peer {} disconnected",
                         entity -> get_net_id(), id));
                     }
                 }

@@ -622,7 +622,7 @@ namespace Vital::Engine {
     // Helpers //
     void GTAO::Internal::report(const std::string& message, bool error) {
         Engine::Core::get_singleton() -> enqueue([message, error]() { 
-            Tool::print(error ? "error" : "sbox", message); 
+            Tool::log(error ? "error" : "sbox", "GTAO.engine", message); 
         });
     }
 
@@ -634,7 +634,7 @@ namespace Vital::Engine {
         godot::Ref<godot::RDShaderSPIRV> spirv = rd -> shader_compile_spirv_from_source(src, true);
         auto error = spirv -> get_stage_compile_error(godot::RenderingDevice::SHADER_STAGE_COMPUTE);
         if (!error.is_empty()) {
-            report(std::string("[GTAO] failed to compile '") + name + "': " + std::string(error.utf8().get_data()), true);
+            report(std::string("failed to compile shader `") + name + "` — " + std::string(error.utf8().get_data()), true);
             return false;
         }
 
@@ -718,7 +718,7 @@ namespace Vital::Engine {
         }
         godot::StringName normals_context = "forward_clustered", normals_name = "normal_roughness";
         if (!buffers -> has_texture(normals_context, normals_name)) {
-            if (!warned_normals) { warned_normals = true; Internal::report("[GTAO] normal buffer unavailable, effect skipped", true); }
+            if (!warned_normals) { warned_normals = true; Internal::report("effect skipped — normal buffer unavailable", true); }
             return;
         }
         godot::StringName context = Internal::CONTEXT;
@@ -819,7 +819,7 @@ namespace Vital::Engine {
             for (auto& u : uniforms) typed.push_back(u);
             godot::RID set = godot::UniformSetCacheRD::get_cache(shader, 0, typed);
             if (!rd -> uniform_set_is_valid(set)) {
-                if (!warned_set) { warned_set = true; Internal::report(std::string("[GTAO] uniform set invalid for pass '") + label + "'", true); }
+                if (!warned_set) { warned_set = true; Internal::report(std::string("invalid uniform set for pass `") + label + "`", true); }
                 return;
             }
             rd -> compute_list_bind_compute_pipeline(list, pipeline);

@@ -738,7 +738,7 @@ namespace Vital::Sandbox {
             bool call(int arguments, int returns = LUA_MULTRET, bool protected_call = true, bool throw_error = false) {
                 Tool::assert_main_thread("Machine::call");
                 if (!lua_checkstack(state, 16)) { 
-                    Tool::print(std::string(Tool::Log::error::label), "lua stack overflow in Machine::call"); 
+                    Tool::log("error", "Machine.sandbox", "lua stack overflow in `Machine::call`"); 
                     return false; 
                 }
                 bool result = pcall(arguments, returns);

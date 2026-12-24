@@ -123,7 +123,7 @@ namespace Vital::Sandbox::API {
         #if !defined(VSDK_Client)
         static void verify_peer(const std::string& caller, int peer_id, bool required) {
             if (peer_id <= 0) {
-                if (required) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("'options.peer' is required for remote {} on server", caller));
+                if (required) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("`options.peer` is required for remote {} on server", caller));
                 return;
             }
             Manager::Network::get_singleton() -> assert_peer(peer_id);
@@ -776,7 +776,7 @@ namespace Vital::Sandbox::API {
                     // A peer that isn't connected is skipped: the promise is rejected right away instead of throwing,
                     // so awaiting scripts get a failed result and keep running.
                     if (opts.peer_id > 0 && !Manager::Network::get_singleton() -> is_peer_valid(opts.peer_id)) {
-                        Tool::print("warn", fmt::format("event.emit_callback: peer '{}' is not connected, skipped", opts.peer_id));
+                        Tool::log("warn", "Event.api", fmt::format("`event.emit_callback` skipped — peer {} is not connected", opts.peer_id));
                         auto rejected = API::Promise::make(vm);
                         API::Promise::settle(rejected, API::Promise::State::Rejected, vm, 0, 0);
                         push_promise(vm, rejected);

@@ -404,7 +404,7 @@ namespace Vital::Sandbox::API {
                 if (!self -> shader -> has_output(name)) {
                     std::string known;
                     for (const auto& output : self -> shader -> get_output_names()) known += (known.empty() ? "" : ", ") + output;
-                    throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("shader has no output '{}' (declared: {})", name, known.empty() ? "none" : known));
+                    throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("shader has no output `{}` (declared: {})", name, known.empty() ? "none" : known));
                 }
 
                 Vital::Engine::Rendertarget* target = nullptr;

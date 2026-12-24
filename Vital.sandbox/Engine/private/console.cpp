@@ -617,7 +617,7 @@ namespace Vital::Engine {
                 #if defined(VSDK_Client)
                 if (entry.HasMember("require_connection") && entry["require_connection"].IsBool() && entry["require_connection"].GetBool()) {
                     if (!Manager::Network::get_singleton() -> is_connected()) {
-                        print("warn", fmt::format("Command `{}` requires an active server connection", cmd));
+                        log("warn", fmt::format("command `{}` requires an active server connection", cmd));
                         return false;
                     }
                 }
@@ -626,7 +626,7 @@ namespace Vital::Engine {
                 int required = 0;
                 for (char c : syntax) if (c == '<') required++;
                 if ((int)tokens.size() - 1 >= required) return true;
-                print("error", fmt::format("Command syntax:\n> `{}` {}", cmd, syntax));
+                log("error", fmt::format("invalid command syntax\n> Syntax: `{}` {}", cmd, syntax));
                 return false;
             }
             return true;
@@ -718,7 +718,7 @@ namespace Vital::Engine {
     }
 
     void Console::clear(bool signal) {
-        if (signal) return print("sbox", "Console cleared successfully!");
+        if (signal) return log("sbox", "console cleared");
         
         #if defined(VSDK_Client)
             if (!is_ready()) return;

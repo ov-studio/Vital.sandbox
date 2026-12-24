@@ -58,13 +58,13 @@ namespace Vital::Config {
                         yaml.parse(content);
                     }
                     catch (const std::exception& e) {
-                        Tool::print("error", "Server: Malformed YAML — ", e.what());
+                        Tool::log("error", "Server.config", fmt::format("malformed yaml in `{}` — {}", config_path, e.what()));
                         return false;
                     }
                     loaded = true;
                     return true;
                 }();
-                Tool::print(loaded ? "sbox" : "warn", fetch_info());
+                Tool::log(loaded ? "sbox" : "warn", "Server.config", fmt::format("{}\n{}", loaded ? "loaded `config.yaml`" : "`config.yaml` not loaded — using defaults", fetch_info()));
                 return result;
             }
 

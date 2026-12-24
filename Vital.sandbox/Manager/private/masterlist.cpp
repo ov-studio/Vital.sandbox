@@ -47,12 +47,12 @@ namespace Vital::Manager {
                 for (const auto& tag : reply["ignoredTags"].GetArray()) {
                     if (tag.IsString()) ignored += (ignored.empty() ? "" : ", ") + std::string(tag.GetString());
                 }
-                log("warn", fmt::format("unknown server tags ignored — {} (valid tags: https://vital-sandbox.com/docs/server/config#server)", ignored));
+                log("warn", fmt::format("ignored unknown server tags `{}` (valid tags: https://vital-sandbox.com/docs/server/config#server)", ignored));
             }
         }
         catch (const std::exception& e) {
             if (std::string(e.what()).find("409") != std::string::npos) {
-                log("warn", "masterlist token already in use by another running server — not listing this server (each server needs its own token)");
+                log("warn", "server not listed — masterlist token already in use by another running server (each server needs its own token)");
                 halt();
                 return false;
             }
@@ -100,7 +100,7 @@ namespace Vital::Manager {
         if (state) return;
         if (!config.get_masterlist_enabled()) return;
         if (config.get_masterlist_token().empty()) {
-            log("warn", "masterlist enabled but token missing in config.yaml — skipping");
+            log("warn", "masterlist skipped — enabled but token missing in `config.yaml`");
             return;
         }
 
