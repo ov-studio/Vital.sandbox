@@ -201,7 +201,7 @@ namespace Vital::Engine {
             static void unload_resource_models(const std::string& resource);
             static Model* create(const std::string& name);
             void destroy();
-            void destroy_sync() override { this -> queue_free(); }
+            void destroy_sync() override;
             #if defined(VSDK_Client)
             void hydrate(int authority_peer);
             #endif
@@ -239,23 +239,23 @@ namespace Vital::Engine {
 
 
             // Getters //
-            Type get_sync_type() const override { return Type::Model; }
-            std::string get_sync_name() const override { return model_name; }
-            godot::Node3D* get_sync_node() override { return this; }
+            Type get_sync_type() const override;
+            std::string get_sync_name() const override;
+            godot::Node3D* get_sync_node() override;
             static godot::Ref<godot::PackedScene> get_scene(const std::string& name);
             static godot::MeshInstance3D* get_mesh_node(godot::Node* node, const std::string& path);
             std::string get_model_name();
             uint32_t get_net_id() const;
             std::vector<std::string> get_components(bool include_all = false);
-            godot::MeshInstance3D* get_component_node(const std::string& component) { return assert_component(component); }
+            godot::MeshInstance3D* get_component_node(const std::string& component);
             float get_component_lod_bias(const std::string& component);
-            const std::unordered_set<std::string>& get_components_hidden() const { return component_hidden; }
-            const std::unordered_set<std::string>& get_components_detached() const { return component_detached; }
-            const std::unordered_map<std::string, godot::Transform3D>& get_component_transforms() const { return component_transforms; }
+            const std::unordered_set<std::string>& get_components_hidden() const;
+            const std::unordered_set<std::string>& get_components_detached() const;
+            const std::unordered_map<std::string, godot::Transform3D>& get_component_transforms() const;
             std::vector<std::string> get_materials(const std::string& component);
             std::vector<std::string> get_blendshapes(const std::string& component);
             float get_blendshape_value(const std::string& component, const std::string& blend_shape);
-            const std::unordered_map<std::string, std::unordered_map<std::string, float>>& get_blendshape_values() const { return blendshape_values; }
+            const std::unordered_map<std::string, std::unordered_map<std::string, float>>& get_blendshape_values() const;
             std::vector<std::string> get_bones();
             godot::Vector3 get_bone_position(const std::string& bone);
             std::vector<std::string> get_animations();
