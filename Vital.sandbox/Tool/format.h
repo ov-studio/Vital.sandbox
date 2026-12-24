@@ -41,8 +41,7 @@ namespace Vital::Tool::Format {
     inline bool is_supported_extension(const std::vector<Descriptor<F>>& registry, const std::string& path) {
         const size_t dot = path.rfind('.');
         if (dot == std::string::npos) return false;
-        std::string ext = path.substr(dot + 1);
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        const std::string ext = Tool::to_lower(path.substr(dot + 1));
         for (const auto& desc : registry) {
             if (desc.extension == ext) return true;
         }
