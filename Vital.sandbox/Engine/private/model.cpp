@@ -524,7 +524,7 @@ namespace Vital::Engine {
         switch (Tool::Format::get_format(format_registry, Format::UNKNOWN, buffer)) {
             case Format::GLB: {
                 godot::Ref<godot::GLTFDocument> document = memnew(godot::GLTFDocument);
-                godot::Ref<godot::GLTFState>    state    = memnew(godot::GLTFState);
+                godot::Ref<godot::GLTFState> state = memnew(godot::GLTFState);
                 #if !defined(VSDK_Client)
                 state -> set("handle_binary_image_mode", 0);
                 #endif
