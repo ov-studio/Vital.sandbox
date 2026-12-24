@@ -193,16 +193,6 @@ namespace Vital::Sandbox {
                 return vm_instance_registry.count(*ud) > 0;
             }
 
-            template<typename T = void>
-            static std::string get_userdata_type(Machine* vm, int idx = 1) {
-                auto state = vm -> get_state();
-                if (!lua_isuserdata(state, idx) || !lua_getmetatable(state, idx)) return "";
-                lua_getfield(state, -1, "__name");
-                const char* name = lua_tostring(state, -1);
-                lua_pop(state, 2);
-                return name ? name : "";
-            }
-
             template<typename T>
             static std::shared_ptr<T> get_userdata_object(Machine* vm, int idx = 1) {
                 auto ud = get_userdata_ptr(vm, idx);
