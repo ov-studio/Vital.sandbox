@@ -76,14 +76,11 @@ namespace Vital::Sandbox::API {
         inline static constexpr int remote_sweep_interval_ms = 5000;
         inline static int dispatch_depth = 0;
         inline static std::unordered_map<std::string, Event_Entry> buffer;
-        inline static std::mutex buffer_mutex;
+        inline static std::mutex mutex;
         inline static std::unordered_map<uint32_t, Pending_Remote> pending_remote;
-        inline static std::mutex pending_remote_mutex;
         inline static std::atomic<uint32_t> serial_counter { 0 };
         inline static std::unordered_map<int, Reply_Callback> reply_callbacks;
-        inline static std::mutex reply_callbacks_mutex;
         inline static std::unordered_map<std::string, std::vector<Tool::Stack>> pending_resource_remote;
-        inline static std::mutex pending_resource_remote_mutex;
 
         static void read_config(Machine* vm, int idx, Handler& handler) {
             if ((vm -> get_count() < idx) || !vm -> is_table(idx)) return;
@@ -194,7 +191,7 @@ namespace Vital::Sandbox::API {
                 if (collect_all) payload.object["__collect_all"] = Tool::Stack_Value(true);
                 promise = API::Promise::make(vm);
                 {
-                    std::lock_guard lock(pending_remote_mutex);
+                    std::lock_guard lock(mutex);
                     #if defined(VSDK_Client)
                     int expected_peer = 1;
                     #else
@@ -216,7 +213,7 @@ namespace Vital::Sandbox::API {
         static void sweep_pending_remote() {
             std::vector<std::shared_ptr<API::Promise::Instance>> timed_out;
             {
-                std::lock_guard lock(pending_remote_mutex);
+                std::lock_guard lock(mutex);
                 auto now = std::chrono::steady_clock::now();
                 for (auto it = pending_remote.begin(); it != pending_remote.end(); ) {
                     if (now - it -> second.created > std::chrono::milliseconds(remote_timeout_ms)) {
@@ -236,7 +233,7 @@ namespace Vital::Sandbox::API {
         }
 
         static void bump_subscription(const std::string& name, int ref, std::vector<int>& exhausted) {
-            std::lock_guard lock(buffer_mutex);
+            std::lock_guard lock(mutex);
             auto it = buffer.find(name);
             if (it == buffer.end()) return;
             for (auto& [vref, vh] : it -> second.handlers) {
@@ -249,7 +246,7 @@ namespace Vital::Sandbox::API {
 
         static void sweep_exhausted(Machine* vm, const std::string& name, const std::vector<int>& dead_refs) {
             if (dead_refs.empty()) return;
-            std::lock_guard lock(buffer_mutex);
+            std::lock_guard lock(mutex);
             auto it = buffer.find(name);
             if (it == buffer.end()) return;
             for (auto vit = it -> second.handlers.begin(); vit != it -> second.handlers.end(); ) {
@@ -448,7 +445,7 @@ namespace Vital::Sandbox::API {
                     continue;
                 }
                 {
-                    std::lock_guard lock(reply_callbacks_mutex);
+                    std::lock_guard lock(mutex);
                     reply_callbacks[promise -> id] = [agg_state, slot](Machine* root_vm, const Tool::Stack& results) {
                         agg_state -> results[slot] = results.array;
                         if (++agg_state -> done == agg_state -> total) settle_aggregate(agg_state);
@@ -461,7 +458,7 @@ namespace Vital::Sandbox::API {
 
         static void register_reply_callback(std::shared_ptr<API::Promise::Instance> promise, Reply_Callback cb) {
             {
-                std::lock_guard lock(reply_callbacks_mutex);
+                std::lock_guard lock(mutex);
                 reply_callbacks[promise -> id] = std::move(cb);
             }
             promise -> waiting.push_back(-1);
@@ -475,7 +472,7 @@ namespace Vital::Sandbox::API {
                 if (!to_serial(reply_ptr -> as<double>(), serial) || !get_sender(payload, sender)) return;
                 std::shared_ptr<API::Promise::Instance> promise;
                 {
-                    std::lock_guard lock(pending_remote_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = pending_remote.find(serial);
                     // Only the peer the request was sent to may settle it
                     if (it != pending_remote.end() && it -> second.peer == sender) {
@@ -507,7 +504,7 @@ namespace Vital::Sandbox::API {
                 if (src_ptr && src_ptr -> is<std::string>()) {
                     std::string src = src_ptr -> as<std::string>();
                     if (!Manager::Resource::get_singleton() -> is_running(src)) {
-                        std::lock_guard lock(pending_resource_remote_mutex);
+                        std::lock_guard lock(mutex);
                         pending_resource_remote[src].push_back(payload);
                         return;
                     }
@@ -531,7 +528,7 @@ namespace Vital::Sandbox::API {
             bool collect_all = wants_reply && collect_ptr && collect_ptr -> is<bool>() && collect_ptr -> as<bool>();
             std::vector<std::pair<int, Handler>> snapshot;
             {
-                std::lock_guard lock(buffer_mutex);
+                std::lock_guard lock(mutex);
                 auto it = buffer.find(name);
                 if (it != buffer.end()) snapshot = it -> second.handlers;
             }
@@ -595,7 +592,7 @@ namespace Vital::Sandbox::API {
                 auto promise = args.array[0].as_ptr<API::Promise::Instance>();
                 Reply_Callback cb;
                 {
-                    std::lock_guard lock(reply_callbacks_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = reply_callbacks.find(promise -> id);
                     if (it == reply_callbacks.end()) return;
                     cb = std::move(it -> second);
@@ -620,7 +617,7 @@ namespace Vital::Sandbox::API {
                 std::string resource_name = args.array[0].as<std::string>();
                 std::vector<Tool::Stack> queued;
                 {
-                    std::lock_guard lock(pending_resource_remote_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = pending_resource_remote.find(resource_name);
                     if (it != pending_resource_remote.end()) {
                         queued = std::move(it -> second);
@@ -639,12 +636,12 @@ namespace Vital::Sandbox::API {
             Tool::Event::bind("resource:stop", [](Tool::Stack args) {
                 if (args.array.empty() || !args.array[0].is<std::string>()) return;
                 std::string resource_name = args.array[0].as<std::string>();
-                std::lock_guard lock(pending_resource_remote_mutex);
+                std::lock_guard lock(mutex);
                 pending_resource_remote.erase(resource_name);
             });
 
             Tool::Event::bind("environment:free", [](Tool::Stack) {
-                std::lock_guard lock(pending_resource_remote_mutex);
+                std::lock_guard lock(mutex);
                 pending_resource_remote.clear();
             });
             #endif
@@ -660,7 +657,7 @@ namespace Vital::Sandbox::API {
                 std::string name = args.array[0].as<std::string>();
                 std::vector<std::pair<int, Handler>> snapshot;
                 {
-                    std::lock_guard lock(buffer_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = buffer.find(name);
                     if (it != buffer.end()) snapshot = it -> second.handlers;
                 }
@@ -685,7 +682,7 @@ namespace Vital::Sandbox::API {
                 handler.env = vm -> get_environment_id();
                 read_config(vm, 3, handler);
                 {
-                    std::lock_guard lock(buffer_mutex);
+                    std::lock_guard lock(mutex);
                     insert_ordered(buffer[name], handler.exec_ref, handler);
                 }
                 vm -> push_value(true);
@@ -701,7 +698,7 @@ namespace Vital::Sandbox::API {
                 bool removed = false;
                 int lookup_ref = vm -> set_raw_reference(2);
                 {
-                    std::lock_guard lock(buffer_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = buffer.find(name);
                     if (it != buffer.end()) {
                         auto& vec = it -> second.handlers;
@@ -740,7 +737,7 @@ namespace Vital::Sandbox::API {
                 else {
                     std::vector<std::pair<int, Handler>> snapshot;
                     {
-                        std::lock_guard lock(buffer_mutex);
+                        std::lock_guard lock(mutex);
                         auto it = buffer.find(name);
                         if (it != buffer.end()) snapshot = it -> second.handlers;
                     }
@@ -795,7 +792,7 @@ namespace Vital::Sandbox::API {
 
                 std::vector<std::pair<int, Handler>> snapshot;
                 {
-                    std::lock_guard lock(buffer_mutex);
+                    std::lock_guard lock(mutex);
                     auto it = buffer.find(name);
                     if (it != buffer.end()) snapshot = it -> second.handlers;
                 }
@@ -817,7 +814,7 @@ namespace Vital::Sandbox::API {
 
             std::vector<int> refs_to_delete;
             {
-                std::lock_guard lock(buffer_mutex);
+                std::lock_guard lock(mutex);
                 for (auto eit = buffer.begin(); eit != buffer.end(); ) {
                     auto& vec = eit -> second.handlers;
                     for (auto vit = vec.begin(); vit != vec.end(); ) {
