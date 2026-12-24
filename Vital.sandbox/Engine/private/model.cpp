@@ -1068,20 +1068,6 @@ namespace Vital::Engine {
     }
     #endif
 
-    void Model::when_loaded(const std::string& name, std::function<void()> exec) {
-        if (is_model_loaded(name)) { exec(); return; }
-        Internal::load_waiters[name].push_back(std::move(exec));
-    }
-
-    void Model::on_connected() {
-        Manager::Asset::get_singleton() -> clear();
-        cleanup_spawned();
-        Internal::cache_loaded.clear();
-        Internal::cache_hashes.clear();
-        shape_cache.clear();
-        Internal::load_waiters.clear();
-        next_net_id = 1;
-    }
 
     void Model::cleanup_spawned() {
         for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
@@ -1521,5 +1507,22 @@ namespace Vital::Engine {
         apply_set_animation_layer_filter(layer, enabled, bone_paths);
         if (needs_broadcast(fmt::format("filter:{}", layer), changed, sync)) broadcast_animation_layer_filter(layer, enabled, bone_paths);
         return true;
+    }
+
+
+    // Events //
+    void Model::on_connected() {
+        Manager::Asset::get_singleton() -> clear();
+        cleanup_spawned();
+        Internal::cache_loaded.clear();
+        Internal::cache_hashes.clear();
+        shape_cache.clear();
+        Internal::load_waiters.clear();
+        next_net_id = 1;
+    }
+
+    void Model::on_loaded(const std::string& name, std::function<void()> exec) {
+        if (is_model_loaded(name)) { exec(); return; }
+        Internal::load_waiters[name].push_back(std::move(exec));
     }
 }
