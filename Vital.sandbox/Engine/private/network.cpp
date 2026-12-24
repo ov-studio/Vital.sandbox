@@ -638,10 +638,7 @@ namespace Vital::Engine {
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             if (!model -> apply_component_transform(Tool::to_std_string(component), transform)) return;
-            for (int pid : Manager::Network::get_singleton() -> get_connected_peers()) {
-                if (pid == sender) continue;
-                Manager::Network::rpc_id(false, pid, "on_sync_component_transform", net_id, component, transform);
-            }
+            Manager::Network::rpc_except(sender, "on_sync_component_transform", net_id, component, transform);
         #endif
     }
 
@@ -666,10 +663,7 @@ namespace Vital::Engine {
             auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
             if (!model) return;
             if (!model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value)) return;
-            for (int pid : Manager::Network::get_singleton() -> get_connected_peers()) {
-                if (pid == sender) continue;
-                Manager::Network::rpc_id(false, pid, "on_sync_blendshape", net_id, component, blend_shape, value);
-            }
+            Manager::Network::rpc_except(sender, "on_sync_blendshape", net_id, component, blend_shape, value);
         #endif
     }
 
