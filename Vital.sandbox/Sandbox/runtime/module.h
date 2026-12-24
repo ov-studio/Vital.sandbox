@@ -114,13 +114,12 @@ namespace Vital::Sandbox {
             }
 
             template<typename T>
-            static void bind_method(Machine* vm, const std::string& name, std::function<int(Machine*, std::shared_ptr<T>, const std::string&)> exec) {
-                using exec_type = std::function<int(Machine*, std::shared_ptr<T>, const std::string&)>;
-                push_owned<exec_type>(vm -> get_state(), std::move(exec));
+            static void bind_method(Machine* vm, const std::string& name, vm_method<T> exec) {
+                push_owned<vm_method<T>>(vm -> get_state(), std::move(exec));
                 push_owned<std::string>(vm -> get_state(), scope_id(T::Owner::base_scope));
                 push_owned<std::string>(vm -> get_state(), fmt::format("self<{}>:{}", scope_id(T::Owner::base_scope), name));
                 lua_pushcclosure(vm -> get_state(), [](vm_state* state) -> int {
-                    auto fn = static_cast<exec_type*>(lua_touserdata(state, lua_upvalueindex(1)));
+                    auto fn = static_cast<vm_method<T>*>(lua_touserdata(state, lua_upvalueindex(1)));
                     auto type = static_cast<std::string*>(lua_touserdata(state, lua_upvalueindex(2)));
                     auto id = static_cast<std::string*>(lua_touserdata(state, lua_upvalueindex(3)));
                     auto vm = Machine::fetch_machine(state);

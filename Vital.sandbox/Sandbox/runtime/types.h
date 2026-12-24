@@ -28,7 +28,8 @@ namespace Vital::Sandbox {
     using vm_machines = std::unordered_map<vm_state*, Machine*>;
     using vm_refs = std::unordered_map<std::string, int>;
     using vm_bind = std::function<int(Machine*, const std::string&)>;
-    using vm_method = std::function<int(Machine*, void*, const std::string&)>;
+    template<typename T>
+    using vm_method = std::function<int(Machine*, std::shared_ptr<T>, const std::string&)>;
 
     struct vm_api {
         std::function<void(Machine*)> init;

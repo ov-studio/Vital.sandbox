@@ -75,7 +75,7 @@ namespace Vital::Sandbox::API {
         // owned by someone else. A replicated change (`sync = true`) is checked as usual, so it errors when not owned.
         // The server is always authorized and always replicates, so it ignores the flag.
         template<typename Instance>
-        static void bind_method(Machine* vm, const std::string& name, int sync_index, std::function<int(Machine*, std::shared_ptr<Instance>, const std::string&)> exec) {
+        static void bind_method(Machine* vm, const std::string& name, int sync_index, vm_method<Instance> exec) {
             vm_module::bind_method<Instance>(vm, name, [sync_index, exec = std::move(exec)](Machine* vm, std::shared_ptr<Instance> self, const std::string& id) -> int {
                 auto sync = sync_index < 0 || !vm -> is_bool(sync_index) || vm -> get_bool(sync_index);
                 if (sync) require_authority(self -> get_node());
@@ -84,7 +84,7 @@ namespace Vital::Sandbox::API {
         }
 
         template<typename Instance>
-        static void bind_method(Machine* vm, const std::string& name, std::function<int(Machine*, std::shared_ptr<Instance>, const std::string&)> exec) {
+        static void bind_method(Machine* vm, const std::string& name, vm_method<Instance> exec) {
             bind_method<Instance>(vm, name, -1, std::move(exec));
         }
 
