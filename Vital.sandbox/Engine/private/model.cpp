@@ -27,7 +27,7 @@
 // TODO: Improve
 namespace Vital::Engine {
     // Helpers //
-    godot::Ref<godot::Material> Model::get_occluder_material() {
+    godot::Ref<godot::Material> Model::Internal::get_occluder_material() {
         static godot::Ref<godot::ShaderMaterial> occluder;
         if (!occluder.is_valid()) {
             godot::Ref<godot::Shader> shader;
@@ -44,8 +44,8 @@ namespace Vital::Engine {
     }
 
     #if defined(VSDK_Client)
-    godot::Ref<godot::ShaderMaterial> Model::get_wireframe_material() {
-        if (!wireframe_material.is_valid()) {
+    godot::Ref<godot::ShaderMaterial> Model::Internal::get_wireframe_material() {
+        if (!Internal::wireframe_material.is_valid()) {
             godot::Ref<godot::Shader> shader;
             shader.instantiate();
             shader -> set_code(
@@ -54,20 +54,14 @@ namespace Vital::Engine {
                 "uniform vec4 color : source_color = vec4(0.0, 1.0, 0.4, 1.0);\n"
                 "void fragment() { ALBEDO = color.rgb; }\n"
             );
-            wireframe_material.instantiate();
-            wireframe_material -> set_shader(shader);
+            Internal::wireframe_material.instantiate();
+            Internal::wireframe_material -> set_shader(shader);
         }
-        return wireframe_material;
+        return Internal::wireframe_material;
     }
     #endif
 
-    godot::MeshInstance3D* Model::get_component(const std::string& component) {
-        if (auto mesh = get_mesh_node(this, component)) return mesh;
-        auto it = detached_components.find(component);
-        return it != detached_components.end() ? it -> second : nullptr;
-    }
-
-    int Model::get_material_index(godot::MeshInstance3D* mesh, const std::string& material) {
+    int Model::Internal::get_material_index(godot::MeshInstance3D* mesh, const std::string& material) {
         godot::ArrayMesh* array_mesh = godot::Object::cast_to<godot::ArrayMesh>(mesh -> get_mesh().ptr());
         if (!array_mesh) return -1;
         for (int i = 0; i < array_mesh -> get_surface_count(); i++) {
@@ -76,34 +70,8 @@ namespace Vital::Engine {
         return -1;
     }
 
-    godot::MeshInstance3D* Model::assert_component(const std::string& component) {
-        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
-        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
-        return mesh;
-    }
-
-    std::pair<godot::MeshInstance3D*, int> Model::assert_material(const std::string& component, const std::string& material) {
-        auto mesh = assert_component(component);
-        int idx = get_material_index(mesh, material);
-        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
-        return { mesh, idx };
-    }
-
-    godot::Skeleton3D* Model::assert_skeleton() {
-        if (!skeleton) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("no skeleton found in model '{}'", model_name));
-        return skeleton;
-    }
-
-    void Model::assert_material_feature(int feature) {
-        if (feature < 0 || feature >= godot::BaseMaterial3D::FEATURE_MAX) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid material feature");
-    }
-
-    void Model::assert_material_flag(int flag) {
-        if (flag < 0 || flag >= godot::BaseMaterial3D::FLAG_MAX) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid material flag");
-    }
-
     #if defined(VSDK_Client)
-    godot::Array Model::build_lod_skin_pose(const godot::Ref<godot::GLTFState>& state, int skin_index) {
+    godot::Array Model::Internal::build_lod_skin_pose(const godot::Ref<godot::GLTFState>& state, int skin_index) {
         godot::Array pose;
         auto skins = state -> get_skins();
         if (skin_index < 0 || skin_index >= skins.size()) return pose;
@@ -153,100 +121,36 @@ namespace Vital::Engine {
     }
     #endif
 
-    bool Model::ensure_animation_layer(int layer) {
-        if (layer < 0 || layer >= ANIM_LAYER_SOFT_MAX) {
-            Tool::print("warn", fmt::format("Model::ensure_animation_layer — invalid layer index: {} (soft max {})", layer, ANIM_LAYER_SOFT_MAX));
-            return false;
-        }
-        const bool need_grow = (int)anim_layers.size() <= layer;
-        if (need_grow) {
-            const int old_count = (int)anim_layers.size();
-            anim_layers.resize(layer + 1);
-            if (old_count == 0 && !anim_layers.empty()) {
-                anim_layers[0].weight = 1.0f;
-                anim_layers[0].weight_target = 1.0f;
-            }
-        }
-        if (!anim_player) return true;
-
-        if (!need_grow && anim_tree && blend_tree.is_valid()) return true;
-
-        {
-            auto player = anim_player;
-            if (!anim_tree) {
-                anim_tree = memnew(godot::AnimationTree);
-                anim_tree -> set_name(Tool::to_godot_string("@anim_blend_tree"));
-                add_child(anim_tree);
-                anim_tree -> set_animation_player(anim_tree -> get_path_to(player));
-            }
-            blend_tree = godot::Ref<godot::AnimationNodeBlendTree>(memnew(godot::AnimationNodeBlendTree));
-            anim_tree -> set_tree_root(blend_tree);
-
-            const int count = (int)anim_layers.size();
-            for (int i = 0; i < count; i++) {
-                godot::Ref<godot::AnimationNodeAnimation> anim_node(memnew(godot::AnimationNodeAnimation));
-                godot::Ref<godot::AnimationNodeTimeScale> scale_node(memnew(godot::AnimationNodeTimeScale));
-                godot::String anim_name  = Tool::to_godot_string(fmt::format("anim_{}", i));
-                godot::String scale_name = Tool::to_godot_string(fmt::format("scale_{}", i));
-                blend_tree -> add_node(anim_name, anim_node);
-                blend_tree -> add_node(scale_name, scale_node);
-                blend_tree -> connect_node(scale_name, 0, anim_name);
-                if (!anim_layers[i].current_anim.empty()) anim_node -> set_animation(Tool::to_godot_string(anim_layers[i].current_anim));
-
-                float restored_speed = anim_layers[i].speed;
-                float restored_mag = restored_speed < 0.0f ? -restored_speed : restored_speed;
-                if (restored_mag < 0.0001f) restored_mag = 1.0f;
-                anim_node -> set_play_mode(restored_speed < 0.0f ? godot::AnimationNodeAnimation::PLAY_MODE_BACKWARD : godot::AnimationNodeAnimation::PLAY_MODE_FORWARD);
-                anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/scale_{}/scale", i)), restored_mag);
-            }
-
-            godot::String chain = Tool::to_godot_string("scale_0");
-            for (int i = 1; i < count; i++) {
-                godot::Ref<godot::AnimationNodeBlend2> blend_node(memnew(godot::AnimationNodeBlend2));
-                godot::String blend_name = Tool::to_godot_string(fmt::format("blend_{}", i));
-                godot::String scale_name = Tool::to_godot_string(fmt::format("scale_{}", i));
-                blend_tree -> add_node(blend_name, blend_node);
-                blend_tree -> connect_node(blend_name, 0, chain);
-                blend_tree -> connect_node(blend_name, 1, scale_name);
-                anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/blend_{}/blend_amount", i)), anim_layers[i].weight);
-                chain = blend_name;
-            }
-            blend_tree -> connect_node(Tool::to_godot_string("output"), 0, chain);
-
-            if (!anim_layers.empty()) {
-                anim_layers[0].weight = 1.0f;
-                anim_layers[0].weight_target = 1.0f;
-            }
-            anim_tree -> set_active(true);
-            for (int i = 1; i < count; i++) {
-                if (anim_layers[i].filter_enabled) apply_set_animation_layer_filter(i, true, anim_layers[i].filter_bones);
-            }
-        }
-        return true;
+    godot::MeshInstance3D* Model::get_component(const std::string& component) {
+        if (auto mesh = get_mesh_node(this, component)) return mesh;
+        auto it = detached_components.find(component);
+        return it != detached_components.end() ? it -> second : nullptr;
     }
 
-    void Model::build_animation_tree() {
-        if (anim_layers.empty()) anim_layers.resize(1);
-        ensure_animation_layer(0);
+    godot::MeshInstance3D* Model::assert_component(const std::string& component) {
+        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
+        if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        return mesh;
     }
 
-    void Model::update_animation_layers(float delta) {
-        for (int i = 1; i < (int)anim_layers.size(); i++) {
-            auto& layer = anim_layers[i];
-            if (layer.one_shot && !layer.current_anim.empty() && layer.weight_target > 0.0f) {
-                layer.one_shot_remaining -= delta;
-                if (layer.one_shot_remaining <= 0.0f) {
-                    layer.one_shot = false;
-                    apply_stop_animation_layer(i, 0.25f);
-                    layer.current_anim.clear();
-                }
-            }
-            if (layer.weight == layer.weight_target) continue;
-            float step = layer.weight_rate * delta;
-            if (layer.weight < layer.weight_target) layer.weight = std::min(layer.weight_target, layer.weight + step);
-            else layer.weight = std::max(layer.weight_target, layer.weight - step);
-            if (anim_tree) anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/blend_{}/blend_amount", i)), layer.weight);
-        }
+    std::pair<godot::MeshInstance3D*, int> Model::assert_material(const std::string& component, const std::string& material) {
+        auto mesh = assert_component(component);
+        int idx = Internal::get_material_index(mesh, material);
+        if (idx < 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        return { mesh, idx };
+    }
+
+    godot::Skeleton3D* Model::assert_skeleton() {
+        if (!skeleton) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("no skeleton found in model '{}'", model_name));
+        return skeleton;
+    }
+
+    void Model::assert_material_feature(int feature) {
+        if (feature < 0 || feature >= godot::BaseMaterial3D::FEATURE_MAX) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid material feature");
+    }
+
+    void Model::assert_material_flag(int flag) {
+        if (flag < 0 || flag >= godot::BaseMaterial3D::FLAG_MAX) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid material flag");
     }
 
     bool Model::apply_play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time) {
@@ -367,7 +271,7 @@ namespace Vital::Engine {
         anim_layers[layer].filter_bones = enabled ? bone_paths : std::vector<std::string>{};
 
         if (!anim_player) return;
-        if (!skeleton) get_child_of_type(this, skeleton);
+        if (!skeleton) Internal::get_child_of_type(this, skeleton);
         if (!anim_tree || blend_tree.is_null()) build_animation_tree();
         if (blend_tree.is_null()) return;
 
@@ -424,11 +328,107 @@ namespace Vital::Engine {
         #endif
     }
 
+    bool Model::ensure_animation_layer(int layer) {
+        if (layer < 0 || layer >= ANIM_LAYER_SOFT_MAX) {
+            Tool::print("warn", fmt::format("Model::ensure_animation_layer — invalid layer index: {} (soft max {})", layer, ANIM_LAYER_SOFT_MAX));
+            return false;
+        }
+        const bool need_grow = (int)anim_layers.size() <= layer;
+        if (need_grow) {
+            const int old_count = (int)anim_layers.size();
+            anim_layers.resize(layer + 1);
+            if (old_count == 0 && !anim_layers.empty()) {
+                anim_layers[0].weight = 1.0f;
+                anim_layers[0].weight_target = 1.0f;
+            }
+        }
+        if (!anim_player) return true;
+
+        if (!need_grow && anim_tree && blend_tree.is_valid()) return true;
+
+        {
+            auto player = anim_player;
+            if (!anim_tree) {
+                anim_tree = memnew(godot::AnimationTree);
+                anim_tree -> set_name(Tool::to_godot_string("@anim_blend_tree"));
+                add_child(anim_tree);
+                anim_tree -> set_animation_player(anim_tree -> get_path_to(player));
+            }
+            blend_tree = godot::Ref<godot::AnimationNodeBlendTree>(memnew(godot::AnimationNodeBlendTree));
+            anim_tree -> set_tree_root(blend_tree);
+
+            const int count = (int)anim_layers.size();
+            for (int i = 0; i < count; i++) {
+                godot::Ref<godot::AnimationNodeAnimation> anim_node(memnew(godot::AnimationNodeAnimation));
+                godot::Ref<godot::AnimationNodeTimeScale> scale_node(memnew(godot::AnimationNodeTimeScale));
+                godot::String anim_name  = Tool::to_godot_string(fmt::format("anim_{}", i));
+                godot::String scale_name = Tool::to_godot_string(fmt::format("scale_{}", i));
+                blend_tree -> add_node(anim_name, anim_node);
+                blend_tree -> add_node(scale_name, scale_node);
+                blend_tree -> connect_node(scale_name, 0, anim_name);
+                if (!anim_layers[i].current_anim.empty()) anim_node -> set_animation(Tool::to_godot_string(anim_layers[i].current_anim));
+
+                float restored_speed = anim_layers[i].speed;
+                float restored_mag = restored_speed < 0.0f ? -restored_speed : restored_speed;
+                if (restored_mag < 0.0001f) restored_mag = 1.0f;
+                anim_node -> set_play_mode(restored_speed < 0.0f ? godot::AnimationNodeAnimation::PLAY_MODE_BACKWARD : godot::AnimationNodeAnimation::PLAY_MODE_FORWARD);
+                anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/scale_{}/scale", i)), restored_mag);
+            }
+
+            godot::String chain = Tool::to_godot_string("scale_0");
+            for (int i = 1; i < count; i++) {
+                godot::Ref<godot::AnimationNodeBlend2> blend_node(memnew(godot::AnimationNodeBlend2));
+                godot::String blend_name = Tool::to_godot_string(fmt::format("blend_{}", i));
+                godot::String scale_name = Tool::to_godot_string(fmt::format("scale_{}", i));
+                blend_tree -> add_node(blend_name, blend_node);
+                blend_tree -> connect_node(blend_name, 0, chain);
+                blend_tree -> connect_node(blend_name, 1, scale_name);
+                anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/blend_{}/blend_amount", i)), anim_layers[i].weight);
+                chain = blend_name;
+            }
+            blend_tree -> connect_node(Tool::to_godot_string("output"), 0, chain);
+
+            if (!anim_layers.empty()) {
+                anim_layers[0].weight = 1.0f;
+                anim_layers[0].weight_target = 1.0f;
+            }
+            anim_tree -> set_active(true);
+            for (int i = 1; i < count; i++) {
+                if (anim_layers[i].filter_enabled) apply_set_animation_layer_filter(i, true, anim_layers[i].filter_bones);
+            }
+        }
+        return true;
+    }
+
+    void Model::build_animation_tree() {
+        if (anim_layers.empty()) anim_layers.resize(1);
+        ensure_animation_layer(0);
+    }
+
+    void Model::update_animation_layers(float delta) {
+        for (int i = 1; i < (int)anim_layers.size(); i++) {
+            auto& layer = anim_layers[i];
+            if (layer.one_shot && !layer.current_anim.empty() && layer.weight_target > 0.0f) {
+                layer.one_shot_remaining -= delta;
+                if (layer.one_shot_remaining <= 0.0f) {
+                    layer.one_shot = false;
+                    apply_stop_animation_layer(i, 0.25f);
+                    layer.current_anim.clear();
+                }
+            }
+            if (layer.weight == layer.weight_target) continue;
+            float step = layer.weight_rate * delta;
+            if (layer.weight < layer.weight_target) layer.weight = std::min(layer.weight_target, layer.weight + step);
+            else layer.weight = std::max(layer.weight_target, layer.weight - step);
+            if (anim_tree) anim_tree -> set(Tool::to_godot_string(fmt::format("parameters/blend_{}/blend_amount", i)), layer.weight);
+        }
+    }
+
     bool Model::detach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh) {
         if (!mesh) return false;
         godot::Node* parent = mesh -> get_parent();
         if (!parent) return false;
-        Detached_Origin origin;
+        Internal::Detached_Origin origin;
         origin.parent_id = parent -> get_instance_id();
         origin.index = mesh -> get_index();
         mesh -> set_physics_process(false);
@@ -456,7 +456,7 @@ namespace Vital::Engine {
     }
 
     bool Model::needs_broadcast(const std::string& key, bool changed, bool sync) {
-        if (!resolve_sync(sync)) {
+        if (!Internal::resolve_sync(sync)) {
             if (changed) unsynced_keys.insert(key);
             return false;
         }
@@ -467,8 +467,8 @@ namespace Vital::Engine {
     // Hooks //
     void Model::_ready() {
         if (placeholder) return;
-        get_child_of_type(this, skeleton);
-        get_child_of_type(this, anim_player);
+        Internal::get_child_of_type(this, skeleton);
+        Internal::get_child_of_type(this, anim_player);
         sync_authority = pending_authority;
         sync_last_position = get_global_position();
         sync_last_rotation = get_rotation_degrees();
@@ -476,7 +476,7 @@ namespace Vital::Engine {
         sync_accum = 0.0f;
         reset_sync_state();
         #if defined(VSDK_Client)
-        if (wireframe_all) set_component_wireframe("*", true);
+        if (Internal::wireframe_all) set_component_wireframe("*", true);
         #endif
     }
 
@@ -505,12 +505,12 @@ namespace Vital::Engine {
     bool Model::load(const std::string& name, const std::string& base, const std::string& path) {
         const std::string file_hash = Tool::File::hash(base, path);
         if (is_model_loaded(name)) {
-            auto hit = cache_hashes.find(name);
-            if (hit != cache_hashes.end() && hit -> second == file_hash) return true;
+            auto hit = Internal::cache_hashes.find(name);
+            if (hit != Internal::cache_hashes.end() && hit -> second == file_hash) return true;
             unload(name);
         }
         if (!load_from_buffer(name, Tool::File::read_binary(base, path))) return false;
-        cache_hashes[name] = file_hash;
+        Internal::cache_hashes[name] = file_hash;
         return true;
     }
 
@@ -549,7 +549,7 @@ namespace Vital::Engine {
                         auto skinned = mesh_skin.find(i);
                         if (skinned != mesh_skin.end()) {
                             auto cached = skin_pose_cache.find(skinned -> second);
-                            if (cached == skin_pose_cache.end()) cached = skin_pose_cache.emplace(skinned -> second, build_lod_skin_pose(state, skinned -> second)).first;
+                            if (cached == skin_pose_cache.end()) cached = skin_pose_cache.emplace(skinned -> second, Internal::build_lod_skin_pose(state, skinned -> second)).first;
                             skin_pose = cached -> second;
                         }
                         importer_mesh -> generate_lods(LOD_NORMAL_MERGE_ANGLE, LOD_NORMAL_SPLIT_ANGLE, skin_pose);
@@ -572,26 +572,59 @@ namespace Vital::Engine {
         }
 
         if (scene.is_null()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "unsupported or invalid model format");
-        cache_loaded[name] = scene;
+        Internal::cache_loaded[name] = scene;
         #if defined(VSDK_Client)
         Manager::Asset::get_singleton() -> flush_spawn_queue(name);
         Engine::Core::get_singleton() -> enqueue([name]() {
-            auto it = load_waiters.find(name);
-            if (it == load_waiters.end()) return;
+            auto it = Internal::load_waiters.find(name);
+            if (it == Internal::load_waiters.end()) return;
             auto waiting = std::move(it -> second);
-            load_waiters.erase(it);
+            Internal::load_waiters.erase(it);
             for (auto& exec : waiting) exec();
         });
         #endif
         return true;
     }
 
+    void Model::load_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        const std::string base = Manager::Resource::get_resource_base(resource);
+        std::vector<std::string> loaded, failed;
+        for (const auto& file : files) {
+            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            const std::string mn = fmt::format(":{}/{}", resource, file);
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
+            try {
+                const bool was_loaded = is_model_loaded(mn);
+                const std::string before = was_loaded ? Internal::cache_hashes[mn] : "";
+                load(mn, base, file);
+                if (!was_loaded || Internal::cache_hashes[mn] != before) loaded.push_back(mn);
+                #if defined(VSDK_Client)
+                Manager::Asset::get_singleton() -> flush_spawn_queue(mn);
+                #endif
+            }
+            catch (...) { failed.push_back(file); }
+        }
+        if (!loaded.empty()) {
+            std::string report = fmt::format("resource `{}` registered {} model asset(s):\n", resource, loaded.size());
+            for (const auto& n : loaded) report += fmt::format("> `{}`\n", n);
+            Manager::Resource::get_singleton() -> log("sbox", report);
+        }
+        if (!failed.empty()) {
+            std::string report = fmt::format("resource `{}` failed to load {} model asset(s):\n", resource, failed.size());
+            for (const auto& n : failed) report += fmt::format("> `{}`\n", n);
+            Manager::Resource::get_singleton() -> log("error", report);
+        }
+        #if defined(VSDK_Client)
+        Manager::Asset::get_singleton() -> flush_ready_spawns();
+        #endif
+    }
+
     bool Model::unload(const std::string& name) {
-        auto it = cache_loaded.find(name);
-        if (it == cache_loaded.end()) return false;
-        cache_loaded.erase(it);
-        cache_hashes.erase(name);
-        load_waiters.erase(name);
+        auto it = Internal::cache_loaded.find(name);
+        if (it == Internal::cache_loaded.end()) return false;
+        Internal::cache_loaded.erase(it);
+        Internal::cache_hashes.erase(name);
+        Internal::load_waiters.erase(name);
         for (auto sit = shape_cache.begin(); sit != shape_cache.end(); ) {
             if (sit -> first.compare(0, name.size() + 1, name + "|") == 0) sit = shape_cache.erase(sit);
             else ++sit;
@@ -599,14 +632,27 @@ namespace Vital::Engine {
         return true;
     }
 
-    void Model::when_loaded(const std::string& name, std::function<void()> exec) {
-        if (is_model_loaded(name)) { exec(); return; }
-        load_waiters[name].push_back(std::move(exec));
+    void Model::unload_resource_models(const std::string& resource) {
+        const std::string prefix = fmt::format(":{}/", resource);
+        std::vector<std::string> to_unload;
+        for (const auto& [name, _] : Internal::cache_loaded) {
+            if (name.rfind(prefix, 0) == 0) to_unload.push_back(name);
+        }
+        for (const auto& name : to_unload) {
+            try { unload(name); } catch (...) {}
+            #if defined(VSDK_Client)
+            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
+            #endif
+        }
+        #if defined(VSDK_Client)
+        Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(prefix);
+        #endif
+        if (!to_unload.empty()) Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
     }
 
     Model* Model::create(const std::string& name) {
-        auto it = cache_loaded.find(name);
-        if (it == cache_loaded.end()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model '{}' isn't loaded yet", name));
+        auto it = Internal::cache_loaded.find(name);
+        if (it == Internal::cache_loaded.end()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("model '{}' isn't loaded yet", name));
 
         #if defined(VSDK_Client)
             Model* object = memnew(Model);
@@ -665,197 +711,6 @@ namespace Vital::Engine {
         this -> queue_free();
     }
 
-    #if defined(VSDK_Client)
-    void Model::hydrate(int authority_peer) {
-        if (!placeholder) return;
-        auto it = cache_loaded.find(model_name);
-        if (it == cache_loaded.end() || it -> second.is_null()) {
-            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
-            return;
-        }
-        godot::Node* instance = it -> second -> instantiate();
-        if (!instance) {
-            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
-            return;
-        }
-
-        placeholder = false;
-        pending_authority = authority_peer;
-        add_child(instance);
-        get_child_of_type(this, skeleton);
-        get_child_of_type(this, anim_player);
-        if (anim_player && (!anim_tree || blend_tree.is_null()) && !anim_layers.empty()) ensure_animation_layer(std::max(0, (int)anim_layers.size() - 1));
-
-        for (const auto& name : component_hidden) {
-            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
-            if (mesh) mesh -> set_visible(false);
-        }
-        for (const auto& name : component_detached) {
-            if (detached_components.count(name)) continue;
-            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
-            if (!mesh) continue;
-            detach_component_mesh(name, mesh);
-        }
-
-        for (const auto& [name, transform] : component_transforms) {
-            godot::MeshInstance3D* mesh = get_component(name);
-            if (mesh) mesh -> set_transform(transform);
-        }
-
-        for (const auto& [component, shapes] : blendshape_values) {
-            godot::MeshInstance3D* mesh = get_component(component);
-            if (!mesh) continue;
-            for (const auto& [name, value] : shapes) {
-                int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(name));
-                if (idx >= 0) mesh -> set_blend_shape_value(idx, value);
-            }
-        }
-
-        if (wireframe_all) set_component_wireframe("*", true);
-
-        sync_authority = authority_peer;
-        sync_last_position  = get_global_position();
-        sync_last_rotation  = get_rotation_degrees();
-        if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
-        Engine::World::set_node_visible(this, true);
-        Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
-    }
-    #endif
-
-    void Model::cleanup_spawned() {
-        for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
-            godot::Node* child = Engine::Core::get_singleton() -> get_child(i);
-            if (godot::Object::cast_to<Model>(child)) child -> queue_free();
-        }
-    }
-
-    void Model::on_connected() {
-        Manager::Asset::get_singleton() -> clear();
-        cleanup_spawned();
-        cache_loaded.clear();
-        cache_hashes.clear();
-        shape_cache.clear();
-        load_waiters.clear();
-        next_net_id = 1;
-    }
-
-    std::vector<std::string> Model::filter_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        std::vector<std::string> validated;
-        for (const auto& file : files) {
-            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
-            validated.push_back(file);
-        }
-        return validated;
-    }
-
-    void Model::load_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        const std::string base = Manager::Resource::get_resource_base(resource);
-        std::vector<std::string> loaded, failed;
-        for (const auto& file : files) {
-            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            const std::string mn = fmt::format(":{}/{}", resource, file);
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
-            try {
-                const bool was_loaded = is_model_loaded(mn);
-                const std::string before = was_loaded ? cache_hashes[mn] : "";
-                load(mn, base, file);
-                if (!was_loaded || cache_hashes[mn] != before) loaded.push_back(mn);
-                #if defined(VSDK_Client)
-                Manager::Asset::get_singleton() -> flush_spawn_queue(mn);
-                #endif
-            }
-            catch (...) { failed.push_back(file); }
-        }
-        if (!loaded.empty()) {
-            std::string report = fmt::format("resource `{}` registered {} model asset(s):\n", resource, loaded.size());
-            for (const auto& n : loaded) report += fmt::format("> `{}`\n", n);
-            Manager::Resource::get_singleton() -> log("sbox", report);
-        }
-        if (!failed.empty()) {
-            std::string report = fmt::format("resource `{}` failed to load {} model asset(s):\n", resource, failed.size());
-            for (const auto& n : failed) report += fmt::format("> `{}`\n", n);
-            Manager::Resource::get_singleton() -> log("error", report);
-        }
-        #if defined(VSDK_Client)
-        Manager::Asset::get_singleton() -> flush_ready_spawns();
-        #endif
-    }
-
-    void Model::sync_resource_models(const std::string& resource, const std::vector<std::string>& files) {
-        const std::string prefix = fmt::format(":{}/", resource);
-        std::unordered_set<std::string> keep;
-        keep.reserve(files.size());
-        for (const auto& file : files) {
-            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            keep.insert(fmt::format(":{}/{}", resource, file));
-        }
-        std::vector<std::string> to_unload;
-        for (const auto& [name, _] : cache_loaded) {
-            if (name.rfind(prefix, 0) != 0) continue;
-            if (!keep.count(name)) to_unload.push_back(name);
-        }
-        for (const auto& name : to_unload) {
-            unload(name);
-            #if defined(VSDK_Client)
-            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
-            #endif
-        }
-        if (!to_unload.empty()) {
-            Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
-        }
-        load_resource_models(resource, files);
-    }
-
-    void Model::unload_resource_models(const std::string& resource) {
-        const std::string prefix = fmt::format(":{}/", resource);
-        std::vector<std::string> to_unload;
-        for (const auto& [name, _] : cache_loaded) {
-            if (name.rfind(prefix, 0) == 0) to_unload.push_back(name);
-        }
-        for (const auto& name : to_unload) {
-            try { unload(name); } catch (...) {}
-            #if defined(VSDK_Client)
-            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
-            #endif
-        }
-        #if defined(VSDK_Client)
-        Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(prefix);
-        #endif
-        if (!to_unload.empty()) Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
-    }
-
-    void Model::collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path) {
-        if (!node) return;
-        for (int i = 0; i < node -> get_child_count(); i++) {
-            godot::Node* child = node -> get_child(i);
-            std::string child_name = Tool::to_std_string(child -> get_name());
-            bool is_generated = !child_name.empty() && child_name[0] == '@';
-            std::string child_path = (current_path.empty() || is_generated) ? (is_generated ? "" : child_name) : fmt::format("{}/{}", current_path, child_name);
-            if (!is_generated && godot::Object::cast_to<godot::MeshInstance3D>(child)) out.push_back(child_path);
-            collect_mesh_nodes(child, out, child_path);
-        }
-    }
-
-    bool Model::play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time, bool sync) {
-        if (!apply_play_animation_layer(layer, name, loop, speed, weight, blend_time)) return false;
-        if (resolve_sync(sync)) broadcast_animation_layer(0, layer, name, loop, speed, weight, blend_time);
-        return true;
-    }
-
-    void Model::stop_animation_layer(int layer, float blend_time, bool sync) {
-        apply_stop_animation_layer(layer, blend_time);
-        if (resolve_sync(sync)) broadcast_animation_layer(1, layer, "", true, 1.0f, 0.0f, blend_time);
-    }
-
-    void Model::sync_component_transform(const std::string& component, bool sync) {
-        auto transform = assert_component(component) -> get_transform();
-        auto it = component_transforms.find(component);
-        bool changed = it == component_transforms.end() || !it -> second.is_equal_approx(transform);
-        component_transforms[component] = transform;
-        if (needs_broadcast(fmt::format("transform:{}", component), changed, sync)) broadcast_component_transform(component, transform);
-    }
-
     void Model::apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
 
@@ -889,7 +744,7 @@ namespace Vital::Engine {
             else        component_hidden.erase(name);
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(); }, exec)) {
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, exec)) {
             Tool::print("warn", fmt::format("Model::apply_component_visible — component '{}' not found in model '{}'", component, model_name));
             return false;
         }
@@ -988,7 +843,7 @@ namespace Vital::Engine {
             recorded[name] = value;
             return true;
         };
-        if (!apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) {
+        if (!Internal::apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) {
             Tool::print("warn", fmt::format("Model::apply_blendshape_value — blendshape '{}' not found in component '{}'", blend_shape, component));
             return false;
         }
@@ -1009,7 +864,7 @@ namespace Vital::Engine {
             if (!mesh) return false;
 
             auto apply_to_surface = [&](const std::string& mat_name) -> bool {
-                int idx = get_material_index(mesh, mat_name);
+                int idx = Internal::get_material_index(mesh, mat_name);
                 if (idx < 0) return false;
                 if (!factory) {
                     mesh -> set_surface_override_material(idx, godot::Ref<godot::Material>());
@@ -1023,11 +878,11 @@ namespace Vital::Engine {
                 return true;
             };
 
-            if (!apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, comp_name));
+            if (!Internal::apply_wildcard(material, [&]{ return get_materials(comp_name); }, apply_to_surface) && !wildcard_component) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, comp_name));
             return true;
         };
 
-        if (!apply_wildcard(component, [&]{ return get_components(); }, apply_to_component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, apply_to_component)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         if (wildcard_component && !Tool::contains_wildcard(material) && count == 0) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in any component matching '{}' of model '{}'", material, component, model_name));
         return count;
     }
@@ -1036,9 +891,9 @@ namespace Vital::Engine {
         if (!proxy_material.is_valid() || layer_bit < 0 || layer_bit > 31) return false;
         godot::MeshInstance3D* mesh = get_mesh_node(this, component);
         if (!mesh || !mesh -> get_mesh().is_valid()) return false;
-        const int idx = get_material_index(mesh, material);
+        const int idx = Internal::get_material_index(mesh, material);
         if (idx < 0) return false;
-        auto occluder = get_occluder_material();
+        auto occluder = Internal::get_occluder_material();
 
         godot::MeshInstance3D* proxy = nullptr;
         for (int i = 0; i < mesh -> get_child_count(); i++) {
@@ -1065,46 +920,6 @@ namespace Vital::Engine {
         }
         proxy -> set_surface_override_material(idx, proxy_material);
         return true;
-    }
-
-    void Model::clear_material_proxies(const std::string& component, const std::string& material) {
-        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
-        if (!mesh) return;
-        const int idx = get_material_index(mesh, material);
-        if (idx < 0) return;
-        auto occluder = get_occluder_material();
-
-        for (int i = mesh -> get_child_count() - 1; i >= 0; i--) {
-            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
-            if (!proxy || !proxy -> has_meta("vsdk_proxy")) continue;
-            proxy -> set_surface_override_material(idx, occluder);
-
-            bool used = false;
-            const int surfaces = proxy -> get_mesh().is_valid() ? proxy -> get_mesh() -> get_surface_count() : 0;
-            for (int surface = 0; surface < surfaces && !used; surface++) used = proxy -> get_surface_override_material(surface) != occluder;
-            if (used) continue;
-
-            const godot::ObjectID proxy_id(proxy -> get_instance_id());
-            proxy_pairs.erase(std::remove_if(proxy_pairs.begin(), proxy_pairs.end(),
-                [&](const std::pair<godot::ObjectID, godot::ObjectID>& pair) { return static_cast<uint64_t>(pair.second) == static_cast<uint64_t>(proxy_id); }), proxy_pairs.end());
-            mesh -> remove_child(proxy);
-            proxy -> queue_free();
-        }
-    }
-
-    // Blendshape values are per MeshInstance3D, so mirror them onto the proxies
-    void Model::sync_material_proxies() {
-        for (auto it = proxy_pairs.begin(); it != proxy_pairs.end();) {
-            auto mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
-            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
-            if (!mesh || !proxy) { it = proxy_pairs.erase(it); continue; }
-            const int count = mesh -> get_blend_shape_count();
-            for (int i = 0; i < count && i < proxy -> get_blend_shape_count(); i++) {
-                const float value = mesh -> get_blend_shape_value(i);
-                if (proxy -> get_blend_shape_value(i) != value) proxy -> set_blend_shape_value(i, value);
-            }
-            ++it;
-        }
     }
 
     void Model::broadcast_component_visible(const std::string& component, bool state) {
@@ -1137,10 +952,195 @@ namespace Vital::Engine {
         #endif
     }
 
+    void Model::sync_component_transform(const std::string& component, bool sync) {
+        auto transform = assert_component(component) -> get_transform();
+        auto it = component_transforms.find(component);
+        bool changed = it == component_transforms.end() || !it -> second.is_equal_approx(transform);
+        component_transforms[component] = transform;
+        if (needs_broadcast(fmt::format("transform:{}", component), changed, sync)) broadcast_component_transform(component, transform);
+    }
+
+    void Model::sync_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        const std::string prefix = fmt::format(":{}/", resource);
+        std::unordered_set<std::string> keep;
+        keep.reserve(files.size());
+        for (const auto& file : files) {
+            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            keep.insert(fmt::format(":{}/{}", resource, file));
+        }
+        std::vector<std::string> to_unload;
+        for (const auto& [name, _] : Internal::cache_loaded) {
+            if (name.rfind(prefix, 0) != 0) continue;
+            if (!keep.count(name)) to_unload.push_back(name);
+        }
+        for (const auto& name : to_unload) {
+            unload(name);
+            #if defined(VSDK_Client)
+            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
+            #endif
+        }
+        if (!to_unload.empty()) {
+            Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
+        }
+        load_resource_models(resource, files);
+    }
+
+    // Blendshape values are per MeshInstance3D, so mirror them onto the proxies
+    void Model::sync_material_proxies() {
+        for (auto it = proxy_pairs.begin(); it != proxy_pairs.end();) {
+            auto mesh = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> first));
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(godot::ObjectDB::get_instance(it -> second));
+            if (!mesh || !proxy) { it = proxy_pairs.erase(it); continue; }
+            const int count = mesh -> get_blend_shape_count();
+            for (int i = 0; i < count && i < proxy -> get_blend_shape_count(); i++) {
+                const float value = mesh -> get_blend_shape_value(i);
+                if (proxy -> get_blend_shape_value(i) != value) proxy -> set_blend_shape_value(i, value);
+            }
+            ++it;
+        }
+    }
+
+    bool Model::play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time, bool sync) {
+        if (!apply_play_animation_layer(layer, name, loop, speed, weight, blend_time)) return false;
+        if (Internal::resolve_sync(sync)) broadcast_animation_layer(0, layer, name, loop, speed, weight, blend_time);
+        return true;
+    }
+
+    void Model::stop_animation_layer(int layer, float blend_time, bool sync) {
+        apply_stop_animation_layer(layer, blend_time);
+        if (Internal::resolve_sync(sync)) broadcast_animation_layer(1, layer, "", true, 1.0f, 0.0f, blend_time);
+    }
+
+    #if defined(VSDK_Client)
+    void Model::hydrate(int authority_peer) {
+        if (!placeholder) return;
+        auto it = Internal::cache_loaded.find(model_name);
+        if (it == Internal::cache_loaded.end() || it -> second.is_null()) {
+            Tool::print("warn", fmt::format("Model::hydrate — model not in cache: {}", model_name));
+            return;
+        }
+        godot::Node* instance = it -> second -> instantiate();
+        if (!instance) {
+            Tool::print("warn", fmt::format("Model::hydrate — failed to instantiate: {}", model_name));
+            return;
+        }
+
+        placeholder = false;
+        pending_authority = authority_peer;
+        add_child(instance);
+        Internal::get_child_of_type(this, skeleton);
+        Internal::get_child_of_type(this, anim_player);
+        if (anim_player && (!anim_tree || blend_tree.is_null()) && !anim_layers.empty()) ensure_animation_layer(std::max(0, (int)anim_layers.size() - 1));
+
+        for (const auto& name : component_hidden) {
+            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
+            if (mesh) mesh -> set_visible(false);
+        }
+        for (const auto& name : component_detached) {
+            if (detached_components.count(name)) continue;
+            godot::MeshInstance3D* mesh = get_mesh_node(this, name);
+            if (!mesh) continue;
+            detach_component_mesh(name, mesh);
+        }
+
+        for (const auto& [name, transform] : component_transforms) {
+            godot::MeshInstance3D* mesh = get_component(name);
+            if (mesh) mesh -> set_transform(transform);
+        }
+
+        for (const auto& [component, shapes] : blendshape_values) {
+            godot::MeshInstance3D* mesh = get_component(component);
+            if (!mesh) continue;
+            for (const auto& [name, value] : shapes) {
+                int idx = mesh -> find_blend_shape_by_name(Tool::to_godot_string(name));
+                if (idx >= 0) mesh -> set_blend_shape_value(idx, value);
+            }
+        }
+
+        if (Internal::wireframe_all) set_component_wireframe("*", true);
+
+        sync_authority = authority_peer;
+        sync_last_position  = get_global_position();
+        sync_last_rotation  = get_rotation_degrees();
+        if (!sync_registered) Manager::Network::get_singleton() -> enqueue_syncable_registration(this);
+        Engine::World::set_node_visible(this, true);
+        Tool::Event::emit("entity:spawn", Tool::Stack({this, true}));
+    }
+    #endif
+
+    void Model::when_loaded(const std::string& name, std::function<void()> exec) {
+        if (is_model_loaded(name)) { exec(); return; }
+        Internal::load_waiters[name].push_back(std::move(exec));
+    }
+
+    void Model::on_connected() {
+        Manager::Asset::get_singleton() -> clear();
+        cleanup_spawned();
+        Internal::cache_loaded.clear();
+        Internal::cache_hashes.clear();
+        shape_cache.clear();
+        Internal::load_waiters.clear();
+        next_net_id = 1;
+    }
+
+    void Model::cleanup_spawned() {
+        for (int i = Engine::Core::get_singleton() -> get_child_count() - 1; i >= 0; i--) {
+            godot::Node* child = Engine::Core::get_singleton() -> get_child(i);
+            if (godot::Object::cast_to<Model>(child)) child -> queue_free();
+        }
+    }
+
+    void Model::clear_material_proxies(const std::string& component, const std::string& material) {
+        godot::MeshInstance3D* mesh = get_mesh_node(this, component);
+        if (!mesh) return;
+        const int idx = Internal::get_material_index(mesh, material);
+        if (idx < 0) return;
+        auto occluder = Internal::get_occluder_material();
+
+        for (int i = mesh -> get_child_count() - 1; i >= 0; i--) {
+            auto proxy = godot::Object::cast_to<godot::MeshInstance3D>(mesh -> get_child(i));
+            if (!proxy || !proxy -> has_meta("vsdk_proxy")) continue;
+            proxy -> set_surface_override_material(idx, occluder);
+
+            bool used = false;
+            const int surfaces = proxy -> get_mesh().is_valid() ? proxy -> get_mesh() -> get_surface_count() : 0;
+            for (int surface = 0; surface < surfaces && !used; surface++) used = proxy -> get_surface_override_material(surface) != occluder;
+            if (used) continue;
+
+            const godot::ObjectID proxy_id(proxy -> get_instance_id());
+            proxy_pairs.erase(std::remove_if(proxy_pairs.begin(), proxy_pairs.end(),
+                [&](const std::pair<godot::ObjectID, godot::ObjectID>& pair) { return static_cast<uint64_t>(pair.second) == static_cast<uint64_t>(proxy_id); }), proxy_pairs.end());
+            mesh -> remove_child(proxy);
+            proxy -> queue_free();
+        }
+    }
+
+    void Model::collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path) {
+        if (!node) return;
+        for (int i = 0; i < node -> get_child_count(); i++) {
+            godot::Node* child = node -> get_child(i);
+            std::string child_name = Tool::to_std_string(child -> get_name());
+            bool is_generated = !child_name.empty() && child_name[0] == '@';
+            std::string child_path = (current_path.empty() || is_generated) ? (is_generated ? "" : child_name) : fmt::format("{}/{}", current_path, child_name);
+            if (!is_generated && godot::Object::cast_to<godot::MeshInstance3D>(child)) out.push_back(child_path);
+            collect_mesh_nodes(child, out, child_path);
+        }
+    }
+
+    std::vector<std::string> Model::filter_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        std::vector<std::string> validated;
+        for (const auto& file : files) {
+            if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
+            validated.push_back(file);
+        }
+        return validated;
+    }
+
 
     // Checkers //
     bool Model::is_model_loaded(const std::string& name) {
-        return cache_loaded.find(name) != cache_loaded.end();
+        return Internal::cache_loaded.find(name) != Internal::cache_loaded.end();
     }
 
     bool Model::is_sync_active() const {
@@ -1164,11 +1164,11 @@ namespace Vital::Engine {
     bool Model::is_component_wireframe(const std::string& component) {
         godot::MeshInstance3D* mesh = get_component(component);
         if (!mesh) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
-        return mesh -> get_material_overlay().ptr() == get_wireframe_material().ptr();
+        return mesh -> get_material_overlay().ptr() == Internal::get_wireframe_material().ptr();
     }
 
     bool Model::is_wireframe_all() {
-        return wireframe_all;
+        return Internal::wireframe_all;
     }
     #endif
 
@@ -1202,8 +1202,8 @@ namespace Vital::Engine {
 
     // Getters //
     godot::Ref<godot::PackedScene> Model::get_scene(const std::string& name) {
-        auto it = cache_loaded.find(name);
-        return it == cache_loaded.end() ? godot::Ref<godot::PackedScene>() : it -> second;
+        auto it = Internal::cache_loaded.find(name);
+        return it == Internal::cache_loaded.end() ? godot::Ref<godot::PackedScene>() : it -> second;
     }
 
     godot::MeshInstance3D* Model::get_mesh_node(godot::Node* node, const std::string& path) {
@@ -1339,7 +1339,7 @@ namespace Vital::Engine {
             else        component_hidden.erase(name);
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         #if !defined(VSDK_Client)
         if (broadcast) broadcast_component_visible(component, state);
         #endif
@@ -1405,13 +1405,13 @@ namespace Vital::Engine {
             mesh -> set_lod_bias(bias);
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         return true;
     }
 
     #if defined(VSDK_Client)
     bool Model::set_component_wireframe(const std::string& component, bool state) {
-        const auto material = get_wireframe_material();
+        const auto material = Internal::get_wireframe_material();
         auto exec = [&](const std::string& name) -> bool {
             godot::MeshInstance3D* mesh = get_component(name);
             if (!mesh) return false;
@@ -1419,12 +1419,12 @@ namespace Vital::Engine {
             else if (mesh -> get_material_overlay().ptr() == material.ptr()) mesh -> set_material_overlay(godot::Ref<godot::Material>());
             return true;
         };
-        if (!apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
+        if (!Internal::apply_wildcard(component, [&]{ return get_components(true); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model_name));
         return true;
     }
 
     void Model::set_wireframe_all(bool state) {
-        wireframe_all = state;
+        Internal::wireframe_all = state;
         godot::Window* root = Engine::Core::get_scene_root();
         if (!root) return;
         std::function<void(godot::Node*)> apply = [&](godot::Node* node) {
@@ -1440,7 +1440,7 @@ namespace Vital::Engine {
     bool Model::set_material_visible(const std::string& component, const std::string& material, bool state) {
         auto mesh = assert_component(component);
         auto exec = [&](const std::string& name) -> bool {
-            int idx = get_material_index(mesh, name);
+            int idx = Internal::get_material_index(mesh, name);
             if (idx < 0) return false;
             if (!state) {
                 godot::Ref<godot::StandardMaterial3D> invisible(memnew(godot::StandardMaterial3D));
@@ -1452,7 +1452,7 @@ namespace Vital::Engine {
             else mesh -> set_surface_override_material(idx, godot::Ref<godot::Material>());
             return true;
         };
-        if (!apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
         return true;
     }
 
@@ -1460,11 +1460,11 @@ namespace Vital::Engine {
         assert_material_feature(feature);
         auto mesh = assert_component(component);
         auto exec = [&](const std::string& name) -> bool {
-            return apply_standard_material(mesh, get_material_index(mesh, name), [&](godot::Ref<godot::StandardMaterial3D> mat) {
+            return Internal::apply_standard_material(mesh, Internal::get_material_index(mesh, name), [&](godot::Ref<godot::StandardMaterial3D> mat) {
                 mat -> set_feature(static_cast<godot::BaseMaterial3D::Feature>(feature), state);
             });
         };
-        if (!apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
         return true;
     }
 
@@ -1472,11 +1472,11 @@ namespace Vital::Engine {
         assert_material_flag(flag);
         auto mesh = assert_component(component);
         auto exec = [&](const std::string& name) -> bool {
-            return apply_standard_material(mesh, get_material_index(mesh, name), [&](godot::Ref<godot::StandardMaterial3D> mat) {
+            return Internal::apply_standard_material(mesh, Internal::get_material_index(mesh, name), [&](godot::Ref<godot::StandardMaterial3D> mat) {
                 mat -> set_flag(static_cast<godot::BaseMaterial3D::Flags>(flag), state);
             });
         };
-        if (!apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
+        if (!Internal::apply_wildcard(material, [&]{ return get_materials(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("material '{}' not found in component '{}'", material, component));
         return true;
     }
 
@@ -1494,7 +1494,7 @@ namespace Vital::Engine {
             if (needs_broadcast(fmt::format("blendshape:{}:{}", component, name), changed, sync)) broadcast = true;
             return true;
         };
-        if (!apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape '{}' not found in component '{}'", blend_shape, component));
+        if (!Internal::apply_wildcard(blend_shape, [&]{ return get_blendshapes(component); }, exec)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("blendshape '{}' not found in component '{}'", blend_shape, component));
         if (broadcast) broadcast_blendshape_value(component, blend_shape, value);
         return true;
     }
