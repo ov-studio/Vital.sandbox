@@ -22,11 +22,6 @@
 
 namespace Vital::Manager {
     // Helpers //
-    std::string Kit::Internal::to_lower(std::string value) {
-        for (auto& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        return value;
-    }
-
     const std::string& Kit::Internal::get_version() {
         if (!Manager::Kit::get_singleton() -> version.empty()) return Manager::Kit::get_singleton() -> version;
         const std::string checksum_path = fmt::format("{}/{}/checksum.json", std::string(toolkit_base), std::string(toolkit_name));
@@ -105,14 +100,14 @@ namespace Vital::Manager {
             if (!resolve_entry(root, rel, full)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — unsafe path `{}`", rel)); return false; }
             std::error_code ec;
             if (!std::filesystem::is_regular_file(full, ec)) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — missing file `{}`", rel)); return false; }
-            if (to_lower(Tool::Crypto::hash_file("sha256", full.string())) != to_lower(it -> value["sha256"].GetString())) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — checksum mismatch for `{}`", rel)); return false; }
+            if (Tool::to_lower(Tool::Crypto::hash_file("sha256", full.string())) != Tool::to_lower(it -> value["sha256"].GetString())) { Manager::Kit::get_singleton() -> log("error", fmt::format("verification failed — checksum mismatch for `{}`", rel)); return false; }
             listed.insert(std::filesystem::path(rel).lexically_normal().generic_string());
         }
 
         std::error_code ec;
         const std::filesystem::path checksum_file = root/"checksum.json";
         if (!std::filesystem::is_regular_file(checksum_file, ec)) { Manager::Kit::get_singleton() -> log("error", "verification failed — `checksum.json` missing from archive"); return false; }
-        if (!remote_hash.empty() && to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != to_lower(remote_hash)) { Manager::Kit::get_singleton() -> log("error", "verification failed — `checksum.json` does not match release asset"); return false; }
+        if (!remote_hash.empty() && Tool::to_lower(Tool::Crypto::hash_file("sha256", checksum_file.string())) != Tool::to_lower(remote_hash)) { Manager::Kit::get_singleton() -> log("error", "verification failed — `checksum.json` does not match release asset"); return false; }
         for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
             const auto status = std::filesystem::symlink_status(it -> path(), ec);
             if (ec) return false;
@@ -386,9 +381,9 @@ namespace Vital::Manager {
             for (auto it = files.MemberBegin(); it != files.MemberEnd(); ++it) {
                 const std::string rel_path = it -> name.GetString();
                 if (!it -> value.IsObject() || !it -> value.HasMember("sha256") || !it -> value["sha256"].IsString()) { log("warn", fmt::format("malformed checksum for `{}`", rel_path)); return false; }
-                const std::string expected = Internal::to_lower(it -> value["sha256"].GetString());
+                const std::string expected = Tool::to_lower(it -> value["sha256"].GetString());
                 if (!Tool::File::exists(kit_dir, rel_path)) { log("warn", fmt::format("missing file `{}` ({}/{} checked)", rel_path, checked, total)); return false; }
-                if (Internal::to_lower(Tool::Crypto::hash_file("sha256", fmt::format("{}/{}", kit_dir, rel_path))) != expected) { log("warn", fmt::format("checksum mismatch for `{}` ({}/{} checked)", rel_path, checked, total)); return false; }
+                if (Tool::to_lower(Tool::Crypto::hash_file("sha256", fmt::format("{}/{}", kit_dir, rel_path))) != expected) { log("warn", fmt::format("checksum mismatch for `{}` ({}/{} checked)", rel_path, checked, total)); return false; }
                 ++checked;
             }
 
