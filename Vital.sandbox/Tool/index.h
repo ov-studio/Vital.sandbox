@@ -40,6 +40,11 @@ namespace Vital::Tool {
         return std::to_string(value);
     }
 
+    inline std::string to_lower(std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return value;
+    }
+    
     inline std::vector<std::string> to_std_vector(const godot::PackedStringArray& input) {
         std::vector<std::string> result;
         result.reserve(input.size());
