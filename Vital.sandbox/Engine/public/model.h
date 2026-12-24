@@ -222,8 +222,6 @@ namespace Vital::Engine {
             #if defined(VSDK_Client)
             void hydrate(int authority_peer);
             #endif
-            static void when_loaded(const std::string& name, std::function<void()> exec);
-            static void on_connected();
             static void cleanup_spawned();
             void clear_material_proxies(const std::string& component, const std::string& material);
             void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
@@ -288,5 +286,10 @@ namespace Vital::Engine {
             void set_animation_layer_speed(int layer, float speed, bool sync = true);
             bool set_animation_layer_weight(int layer, float weight, float blend_time = 0.0f, bool sync = true);
             bool set_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths = {}, bool sync = true);
+
+
+            // Events //
+            static void on_connected();
+            static void on_loaded(const std::string& name, std::function<void()> exec);
     };
 }
