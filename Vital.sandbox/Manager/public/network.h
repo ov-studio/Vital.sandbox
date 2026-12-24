@@ -50,7 +50,7 @@ namespace Vital::Manager {
                     static constexpr double AUTH_TIMEOUT                = 5.0;
 
 
-                    // State //
+                    // Members //
                     #if defined(VSDK_Client)
                     static inline std::string pending_logo;
                     static inline bool custom_icon = false;
