@@ -175,12 +175,12 @@ namespace Vital::Engine {
         reliable["call_local"] = false;
         reliable["channel"] = 0;
         rpc_config("on_receive", reliable);
-        rpc_config("on_sync_anim_layer", reliable);
-        rpc_config("on_sync_anim_layer_filter", reliable);
         rpc_config("on_sync_dimension", reliable);
         rpc_config("on_sync_interior", reliable);
         rpc_config("on_sync_component_transform", reliable);
         rpc_config("on_sync_blendshape", reliable);
+        rpc_config("on_sync_anim_layer", reliable);
+        rpc_config("on_sync_anim_layer_filter", reliable);
 
         godot::Dictionary server_reliable = reliable.duplicate();
         server_reliable["rpc_mode"] = (int)godot::MultiplayerAPI::RPC_MODE_AUTHORITY;
@@ -190,13 +190,13 @@ namespace Vital::Engine {
         rpc_config("on_sync_config", server_reliable);
         rpc_config("on_sync_fps_limit", server_reliable);
         rpc_config("on_set_authority", server_reliable);
-        rpc_config("on_sync_shape", server_reliable);
         rpc_config("on_reparent_entity", server_reliable);
         rpc_config("on_spawn_wheel", server_reliable);
-        rpc_config("on_sync_wheel_config", server_reliable);
-        rpc_config("on_sync_wheel_transform", server_reliable);
         rpc_config("on_sync_component_visible", server_reliable);
         rpc_config("on_sync_component_render", server_reliable);
+        rpc_config("on_sync_shape", server_reliable);
+        rpc_config("on_sync_wheel_config", server_reliable);
+        rpc_config("on_sync_wheel_transform", server_reliable);
         rpc_config("on_force_transform", server_reliable);
         rpc_config("on_wake_sync", server_reliable);
         rpc_config("on_kick", server_reliable);
@@ -580,123 +580,6 @@ namespace Vital::Engine {
         Internal::sync_world(net_id, interior, false);
     }
 
-    void Network::on_sync_shape(int net_id, godot::String shape_type, godot::Array params) {
-        #if defined(VSDK_Client)
-            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-            if (!entity) {
-                Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
-                return;
-            }
-
-            apply_shape((uint32_t)net_id, shape_type, params);
-        #endif
-    }
-
-    void Network::on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value) {
-        #if defined(VSDK_Client)
-            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
-            if (!vehicle) return;
-            auto wheel = Internal::find_wheel(vehicle, wheel_id);
-            if (!wheel) return;
-
-            std::string k = Tool::to_std_string(key);
-            if      (k == "radius")                 wheel -> set_radius((float)value);
-            else if (k == "suspension_rest_length") wheel -> set_suspension_rest_length((float)value);
-            else if (k == "suspension_travel")      wheel -> set_suspension_travel((float)value);
-            else if (k == "suspension_stiffness")   wheel -> set_suspension_stiffness((float)value);
-            else if (k == "suspension_max_force")   wheel -> set_suspension_max_force((float)value);
-            else if (k == "damping_compression")    wheel -> set_damping_compression((float)value);
-            else if (k == "damping_relaxation")     wheel -> set_damping_relaxation((float)value);
-            else if (k == "use_as_traction")        wheel -> set_use_as_traction((bool)value);
-            else if (k == "use_as_steering")        wheel -> set_use_as_steering((bool)value);
-            else if (k == "friction_slip")          wheel -> set_friction_slip((float)value);
-            else if (k == "roll_influence")         wheel -> set_roll_influence((float)value);
-            else Tool::print("warn", fmt::format("on_sync_wheel_config: unknown key: {}", Tool::to_std_string(key)));
-        #endif
-    }
-
-    void Network::on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation) {
-        #if defined(VSDK_Client)
-            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
-            if (!vehicle) return;
-            auto wheel = Internal::find_wheel(vehicle, wheel_id);
-            if (!wheel) return;
-
-            wheel -> set_position(position);
-            wheel -> set_rotation(rotation);
-            wheel -> refresh();
-        #endif
-    }
-
-    void Network::on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        #if defined(VSDK_Client)
-            if (Internal::rpc_sender() != 1) return;
-            if (!entity) {
-                Manager::Network::get_singleton() -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
-                return;
-            }
-
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
-            if (!model) return;
-            std::string std_name = Tool::to_std_string(name);
-            switch (mode) {
-                case 0: model -> apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
-                case 1: model -> apply_stop_animation_layer(layer, blend_time); break;
-                case 2: model -> apply_set_animation_layer_weight(layer, weight, blend_time); break;
-                case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
-                default: Tool::print("warn", fmt::format("on_sync_anim_layer: unknown mode={}", mode)); break;
-            }
-        #else
-            if (!entity) return;
-            int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::print("warn", fmt::format("on_sync_anim_layer: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
-                return;
-            }
-            
-            Manager::Network::rpc(false, "on_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
-        #endif
-    }
-
-    void Network::on_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones) {
-        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
-        #if defined(VSDK_Client)
-            if (Internal::rpc_sender() != 1) return;
-            if (!entity) {
-                std::vector<std::string> paths;
-                paths.reserve(bones.size());
-                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
-                return;
-            }
-
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
-            if (!model) return;
-            std::vector<std::string> paths;
-            paths.reserve(bones.size());
-            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-            model -> apply_set_animation_layer_filter(layer, enabled, paths);
-        #else
-            if (!entity) return;
-            int sender = Internal::rpc_sender();
-            if (sender != 0 && sender != entity -> get_sync_authority()) {
-                Tool::print("warn", fmt::format("on_sync_anim_layer_filter: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
-                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
-                return;
-            }
-
-            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) {
-                std::vector<std::string> paths;
-                paths.reserve(bones.size());
-                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
-                model -> apply_set_animation_layer_filter(layer, enabled, paths);
-            }
-            Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
-        #endif
-    }
-
     void Network::on_sync_component_visible(int net_id, godot::String component, bool state) {
         #if !defined(VSDK_Client)
             Manager::Network::rpc(false, "on_sync_component_visible", net_id, component, state);
@@ -790,6 +673,123 @@ namespace Vital::Engine {
                 if (pid == sender) continue;
                 Manager::Network::rpc_id(false, pid, "on_sync_blendshape", net_id, component, blend_shape, value);
             }
+        #endif
+    }
+
+    void Network::on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time) {
+        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+        #if defined(VSDK_Client)
+            if (Internal::rpc_sender() != 1) return;
+            if (!entity) {
+                Manager::Network::get_singleton() -> defer_anim_layer_sync((uint32_t)net_id, layer, mode, name, loop, speed, weight, blend_time);
+                return;
+            }
+
+            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            if (!model) return;
+            std::string std_name = Tool::to_std_string(name);
+            switch (mode) {
+                case 0: model -> apply_play_animation_layer(layer, std_name, loop, speed, weight, blend_time); break;
+                case 1: model -> apply_stop_animation_layer(layer, blend_time); break;
+                case 2: model -> apply_set_animation_layer_weight(layer, weight, blend_time); break;
+                case 3: model -> apply_set_animation_layer_speed(layer, speed); break;
+                default: Tool::print("warn", fmt::format("on_sync_anim_layer: unknown mode={}", mode)); break;
+            }
+        #else
+            if (!entity) return;
+            int sender = Internal::rpc_sender();
+            if (sender != 0 && sender != entity -> get_sync_authority()) {
+                Tool::print("warn", fmt::format("on_sync_anim_layer: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
+                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
+                return;
+            }
+            
+            Manager::Network::rpc(false, "on_sync_anim_layer", net_id, layer, mode, name, loop, speed, weight, blend_time);
+        #endif
+    }
+
+    void Network::on_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones) {
+        Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+        #if defined(VSDK_Client)
+            if (Internal::rpc_sender() != 1) return;
+            if (!entity) {
+                std::vector<std::string> paths;
+                paths.reserve(bones.size());
+                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
+                Manager::Network::get_singleton() -> defer_anim_layer_filter_sync((uint32_t)net_id, layer, enabled, paths);
+                return;
+            }
+
+            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            if (!model) return;
+            std::vector<std::string> paths;
+            paths.reserve(bones.size());
+            for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
+            model -> apply_set_animation_layer_filter(layer, enabled, paths);
+        #else
+            if (!entity) return;
+            int sender = Internal::rpc_sender();
+            if (sender != 0 && sender != entity -> get_sync_authority()) {
+                Tool::print("warn", fmt::format("on_sync_anim_layer_filter: rejected — sender {} is not the sync authority for net_id={}", sender, net_id));
+                Manager::Network::get_singleton() -> report_violation(sender, "animation", "unauthorized", (uint32_t)net_id);
+                return;
+            }
+
+            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) {
+                std::vector<std::string> paths;
+                paths.reserve(bones.size());
+                for (int i = 0; i < bones.size(); ++i) paths.push_back(Tool::to_std_string(bones[i]));
+                model -> apply_set_animation_layer_filter(layer, enabled, paths);
+            }
+            Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
+        #endif
+    }
+
+    void Network::on_sync_shape(int net_id, godot::String shape_type, godot::Array params) {
+        #if defined(VSDK_Client)
+            Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
+            if (!entity) {
+                Manager::Network::get_singleton() -> defer_shape_sync((uint32_t)net_id, shape_type, params);
+                return;
+            }
+
+            apply_shape((uint32_t)net_id, shape_type, params);
+        #endif
+    }
+
+    void Network::on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value) {
+        #if defined(VSDK_Client)
+            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
+            if (!vehicle) return;
+            auto wheel = Internal::find_wheel(vehicle, wheel_id);
+            if (!wheel) return;
+
+            std::string k = Tool::to_std_string(key);
+            if      (k == "radius")                 wheel -> set_radius((float)value);
+            else if (k == "suspension_rest_length") wheel -> set_suspension_rest_length((float)value);
+            else if (k == "suspension_travel")      wheel -> set_suspension_travel((float)value);
+            else if (k == "suspension_stiffness")   wheel -> set_suspension_stiffness((float)value);
+            else if (k == "suspension_max_force")   wheel -> set_suspension_max_force((float)value);
+            else if (k == "damping_compression")    wheel -> set_damping_compression((float)value);
+            else if (k == "damping_relaxation")     wheel -> set_damping_relaxation((float)value);
+            else if (k == "use_as_traction")        wheel -> set_use_as_traction((bool)value);
+            else if (k == "use_as_steering")        wheel -> set_use_as_steering((bool)value);
+            else if (k == "friction_slip")          wheel -> set_friction_slip((float)value);
+            else if (k == "roll_influence")         wheel -> set_roll_influence((float)value);
+            else Tool::print("warn", fmt::format("on_sync_wheel_config: unknown key: {}", Tool::to_std_string(key)));
+        #endif
+    }
+
+    void Network::on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation) {
+        #if defined(VSDK_Client)
+            auto vehicle = Internal::find_vehicle_node((uint32_t)net_id);
+            if (!vehicle) return;
+            auto wheel = Internal::find_wheel(vehicle, wheel_id);
+            if (!wheel) return;
+
+            wheel -> set_position(position);
+            wheel -> set_rotation(rotation);
+            wheel -> refresh();
         #endif
     }
 }

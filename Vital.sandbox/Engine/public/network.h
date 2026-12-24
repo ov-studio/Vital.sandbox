@@ -81,15 +81,15 @@ namespace Vital::Engine {
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_client", "data"), &Network::on_sync_client);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_dimension", "net_id", "dimension"), &Network::on_sync_dimension);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_interior", "net_id", "interior"), &Network::on_sync_interior);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_shape", "net_id", "shape_type", "params"), &Network::on_sync_shape);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_wheel_config", "net_id", "wheel_id", "key", "value"), &Network::on_sync_wheel_config);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_wheel_transform", "net_id", "wheel_id", "position", "rotation"), &Network::on_sync_wheel_transform);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_anim_layer", "net_id", "layer", "mode", "name", "loop", "speed", "weight", "blend_time"), &Network::on_sync_anim_layer);
-                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_anim_layer_filter", "net_id", "layer", "enabled", "bones"), &Network::on_sync_anim_layer_filter);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_visible", "net_id", "component", "state"), &Network::on_sync_component_visible);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_render", "net_id", "component", "state"), &Network::on_sync_component_render);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_component_transform", "net_id", "component", "transform"), &Network::on_sync_component_transform);
                 godot::ClassDB::bind_method(godot::D_METHOD("on_sync_blendshape", "net_id", "component", "blend_shape", "value"), &Network::on_sync_blendshape);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_anim_layer", "net_id", "layer", "mode", "name", "loop", "speed", "weight", "blend_time"), &Network::on_sync_anim_layer);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_anim_layer_filter", "net_id", "layer", "enabled", "bones"), &Network::on_sync_anim_layer_filter);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_shape", "net_id", "shape_type", "params"), &Network::on_sync_shape);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_wheel_config", "net_id", "wheel_id", "key", "value"), &Network::on_sync_wheel_config);
+                godot::ClassDB::bind_method(godot::D_METHOD("on_sync_wheel_transform", "net_id", "wheel_id", "position", "rotation"), &Network::on_sync_wheel_transform);
             }
         public:
             // Managers //
@@ -130,14 +130,14 @@ namespace Vital::Engine {
             void on_sync_client(godot::PackedByteArray data);
             void on_sync_dimension(int net_id, int dimension);
             void on_sync_interior(int net_id, int interior);
-            void on_sync_shape(int net_id, godot::String shape_type, godot::Array params);
-            void on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
-            void on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
-            void on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time);
-            void on_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones);
             void on_sync_component_visible(int net_id, godot::String component, bool state);
             void on_sync_component_render(int net_id, godot::String component, bool state);
             void on_sync_component_transform(int net_id, godot::String component, godot::Transform3D transform);
             void on_sync_blendshape(int net_id, godot::String component, godot::String blend_shape, float value);
+            void on_sync_anim_layer(int net_id, int layer, int mode, godot::String name, bool loop, float speed, float weight, float blend_time);
+            void on_sync_anim_layer_filter(int net_id, int layer, bool enabled, godot::PackedStringArray bones);
+            void on_sync_shape(int net_id, godot::String shape_type, godot::Array params);
+            void on_sync_wheel_config(int net_id, int wheel_id, godot::String key, godot::Variant value);
+            void on_sync_wheel_transform(int net_id, int wheel_id, godot::Vector3 position, godot::Vector3 rotation);
     };
 }
