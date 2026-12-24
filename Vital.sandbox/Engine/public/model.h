@@ -49,26 +49,94 @@ namespace Vital::Engine {
             using Models = std::unordered_map<std::string, godot::Ref<godot::PackedScene>>;
             using Surface_Material_Factory = std::function<godot::Ref<godot::Material>(godot::Ref<godot::Material>)>;
 
-    
+
             // Members //
             inline static std::unordered_map<std::string, godot::Ref<godot::Shape3D>> shape_cache;
         private:
-            struct Anim_Layer_State {
-                std::string current_anim;
-                float speed = 1.0f;
-                bool loop = true;
-                float weight = 0.0f;
-                float weight_target = 0.0f;
-                float weight_rate = 0.0f;
-                bool one_shot = false;
-                float one_shot_remaining = 0.0f;
-                bool filter_enabled = false;
-                std::vector<std::string> filter_bones;
-            };
+            // Internals //
+            struct Internal {
+                // Types //
+                struct Anim_Layer_State {
+                    std::string current_anim;
+                    float speed = 1.0f;
+                    bool loop = true;
+                    float weight = 0.0f;
+                    float weight_target = 0.0f;
+                    float weight_rate = 0.0f;
+                    bool one_shot = false;
+                    float one_shot_remaining = 0.0f;
+                    bool filter_enabled = false;
+                    std::vector<std::string> filter_bones;
+                };
 
-            struct Detached_Origin {
-                uint64_t parent_id = 0;
-                int index = -1;
+                struct Detached_Origin {
+                    uint64_t parent_id = 0;
+                    int index = -1;
+                };
+
+
+                // Members //
+                #if defined(VSDK_Client)
+                inline static bool wireframe_all = false;
+                inline static godot::Ref<godot::ShaderMaterial> wireframe_material;
+                #endif
+                inline static Models cache_loaded;
+                inline static std::unordered_map<std::string, std::string> cache_hashes;
+                inline static std::unordered_map<std::string, std::vector<std::function<void()>>> load_waiters;
+
+
+                // Helpers //
+                static godot::Ref<godot::Material> get_occluder_material();
+                #if defined(VSDK_Client)
+                static godot::Ref<godot::ShaderMaterial> get_wireframe_material();
+                #endif
+                static int get_material_index(godot::MeshInstance3D* mesh, const std::string& material);
+                #if defined(VSDK_Client)
+                static godot::Array build_lod_skin_pose(const godot::Ref<godot::GLTFState>& state, int skin_index);
+                #endif
+
+                template<typename T>
+                static T* get_child_of_type(godot::Node* node, T*& cache) {
+                    if (!node || cache) return cache;
+                    if (auto result = godot::Object::cast_to<T>(node)) { cache = result; return cache; }
+                    for (int i = 0; i < node -> get_child_count(); i++) {
+                        if (get_child_of_type(node -> get_child(i), cache)) break;
+                    }
+                    return cache;
+                }
+
+                template<typename F>
+                static bool apply_standard_material(godot::MeshInstance3D* mesh, int idx, F&& exec) {
+                    if (idx < 0) return false;
+                    godot::Ref<godot::Material> mat = mesh -> get_active_material(idx);
+                    godot::Ref<godot::StandardMaterial3D> std_mat = godot::Object::cast_to<godot::StandardMaterial3D>(mat.ptr());
+                    if (!std_mat.is_valid()) {
+                        if (mat.is_valid()) return false;
+                        std_mat = godot::Ref<godot::StandardMaterial3D>(memnew(godot::StandardMaterial3D));
+                        mesh -> set_surface_override_material(idx, std_mat);
+                    }
+                    exec(std_mat);
+                    return true;
+                }
+
+                template<typename C, typename F>
+                static bool apply_wildcard(const std::string& pattern, C&& condition, F&& exec) {
+                    if (Tool::contains_wildcard(pattern)) {
+                        for (const auto& name : condition()) {
+                            if (Tool::match_wildcard(pattern, name)) exec(name);
+                        }
+                        return true;
+                    }
+                    return exec(pattern);
+                }
+
+                static constexpr bool resolve_sync(bool sync) {
+                    #if !defined(VSDK_Client)
+                    return true;
+                    #else
+                    return sync;
+                    #endif
+                }
             };
 
 
@@ -80,24 +148,15 @@ namespace Vital::Engine {
             godot::AnimationPlayer* anim_player = nullptr;
             godot::AnimationTree* anim_tree = nullptr;
             godot::Ref<godot::AnimationNodeBlendTree> blend_tree;
-            std::vector<Anim_Layer_State> anim_layers;
+            std::vector<Internal::Anim_Layer_State> anim_layers;
             std::vector<std::pair<godot::ObjectID, godot::ObjectID>> proxy_pairs;
             std::unordered_set<std::string> unsynced_keys;
             std::unordered_set<std::string> component_hidden;
             std::unordered_set<std::string> component_detached;
             std::unordered_map<std::string, godot::Transform3D> component_transforms;
             std::unordered_map<std::string, godot::MeshInstance3D*> detached_components;
-            std::unordered_map<std::string, Detached_Origin> detached_origins;
+            std::unordered_map<std::string, Internal::Detached_Origin> detached_origins;
             std::unordered_map<std::string, std::unordered_map<std::string, float>> blendshape_values;
-
-            #if defined(VSDK_Client)
-            inline static bool wireframe_all = false;
-            inline static godot::Ref<godot::ShaderMaterial> wireframe_material;
-            #endif
-
-            inline static Models cache_loaded;
-            inline static std::unordered_map<std::string, std::string> cache_hashes;
-            inline static std::unordered_map<std::string, std::vector<std::function<void()>>> load_waiters;
 
 
             // Instantiators //
@@ -108,34 +167,12 @@ namespace Vital::Engine {
 
 
             // Helpers //
-            static godot::Ref<godot::Material> get_occluder_material();
-            #if defined(VSDK_Client)
-            static godot::Ref<godot::ShaderMaterial> get_wireframe_material();
-            #endif
-
-            template<typename T>
-            T* get_child_of_type(godot::Node* node, T*& cache) {
-                if (!node || cache) return cache;
-                if (auto result = godot::Object::cast_to<T>(node)) { cache = result; return cache; }
-                for (int i = 0; i < node -> get_child_count(); i++) {
-                    if (get_child_of_type(node -> get_child(i), cache)) break;
-                }
-                return cache;
-            }
-
             godot::MeshInstance3D* get_component(const std::string& component);
-            int get_material_index(godot::MeshInstance3D* mesh, const std::string& material);
             godot::MeshInstance3D* assert_component(const std::string& component);
             std::pair<godot::MeshInstance3D*, int> assert_material(const std::string& component, const std::string& material);
             godot::Skeleton3D* assert_skeleton();
             void assert_material_feature(int feature);
             void assert_material_flag(int flag);
-            #if defined(VSDK_Client)
-            static godot::Array build_lod_skin_pose(const godot::Ref<godot::GLTFState>& state, int skin_index);
-            #endif
-            bool ensure_animation_layer(int layer);
-            void build_animation_tree();
-            void update_animation_layers(float delta);
             bool apply_play_animation_layer(int layer, const std::string& name, bool loop, float speed, float weight, float blend_time);
             void apply_stop_animation_layer(int layer, float blend_time);
             bool apply_set_animation_layer_weight(int layer, float weight, float blend_time);
@@ -143,42 +180,11 @@ namespace Vital::Engine {
             void apply_set_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths);
             void broadcast_animation_layer(int mode, int layer, const std::string& name, bool loop, float speed, float weight, float blend_time);
             void broadcast_animation_layer_filter(int layer, bool enabled, const std::vector<std::string>& bone_paths);
+            bool ensure_animation_layer(int layer);
+            void build_animation_tree();
+            void update_animation_layers(float delta);
             bool detach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh);
             void reattach_component_mesh(const std::string& name, godot::MeshInstance3D* mesh);
-
-            template<typename F>
-            bool apply_standard_material(godot::MeshInstance3D* mesh, int idx, F&& exec) {
-                if (idx < 0) return false;
-                godot::Ref<godot::Material> mat = mesh -> get_active_material(idx);
-                godot::Ref<godot::StandardMaterial3D> std_mat = godot::Object::cast_to<godot::StandardMaterial3D>(mat.ptr());
-                if (!std_mat.is_valid()) {
-                    if (mat.is_valid()) return false;
-                    std_mat = godot::Ref<godot::StandardMaterial3D>(memnew(godot::StandardMaterial3D));
-                    mesh -> set_surface_override_material(idx, std_mat);
-                }
-                exec(std_mat);
-                return true;
-            }
-
-            template<typename C, typename F>
-            bool apply_wildcard(const std::string& pattern, C&& condition, F&& exec) {
-                if (Tool::contains_wildcard(pattern)) {
-                    for (const auto& name : condition()) {
-                        if (Tool::match_wildcard(pattern, name)) exec(name);
-                    }
-                    return true;
-                }
-                return exec(pattern);
-            }
-
-            static constexpr bool resolve_sync(bool sync) {
-                #if !defined(VSDK_Client)
-                    return true;
-                #else
-                    return sync;
-                #endif
-            }
-
             bool needs_broadcast(const std::string& key, bool changed, bool sync);
         public:
             // Hooks //
@@ -190,24 +196,12 @@ namespace Vital::Engine {
             // Managers //
             static bool load(const std::string& name, const std::string& base, const std::string& path);
             static bool load_from_buffer(const std::string& name, const godot::PackedByteArray& buffer);
+            static void load_resource_models(const std::string& resource, const std::vector<std::string>& files);
             static bool unload(const std::string& name);
-            static void when_loaded(const std::string& name, std::function<void()> exec);
+            static void unload_resource_models(const std::string& resource);
             static Model* create(const std::string& name);
             void destroy();
             void destroy_sync() override { this -> queue_free(); }
-            #if defined(VSDK_Client)
-            void hydrate(int authority_peer);
-            #endif
-            static void cleanup_spawned();
-            static void on_connected();
-            static std::vector<std::string> filter_resource_models(const std::string& resource, const std::vector<std::string>& files);
-            static void load_resource_models(const std::string& resource, const std::vector<std::string>& files);
-            static void sync_resource_models(const std::string& resource, const std::vector<std::string>& files);
-            static void unload_resource_models(const std::string& resource);
-            void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
-            bool play_animation_layer(int layer, const std::string& name, bool loop = true, float speed = 1.0f, float weight = 1.0f, float blend_time = 0.25f, bool sync = true);
-            void stop_animation_layer(int layer, float blend_time = 0.25f, bool sync = true);
-            void sync_component_transform(const std::string& component, bool sync = true);
             void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override;
             bool apply_component_visible(const std::string& component, bool state);
             bool apply_component_rendered(const std::string& component, bool state);
@@ -216,12 +210,24 @@ namespace Vital::Engine {
             int apply_material_shader(const std::string& component, const std::string& material, godot::Ref<godot::ShaderMaterial> shader_material);
             int apply_material_shader(const std::string& component, const std::string& material, const Surface_Material_Factory& factory);
             bool apply_material_proxy(const std::string& component, const std::string& material, int layer_bit, godot::Ref<godot::Material> proxy_material);
-            void clear_material_proxies(const std::string& component, const std::string& material);
-            void sync_material_proxies();
             void broadcast_component_visible(const std::string& component, bool state);
             void broadcast_component_rendered(const std::string& component, bool state);
             void broadcast_component_transform(const std::string& component, const godot::Transform3D& transform);
             void broadcast_blendshape_value(const std::string& component, const std::string& blend_shape, float value);
+            void sync_component_transform(const std::string& component, bool sync = true);
+            static void sync_resource_models(const std::string& resource, const std::vector<std::string>& files);
+            void sync_material_proxies();
+            bool play_animation_layer(int layer, const std::string& name, bool loop = true, float speed = 1.0f, float weight = 1.0f, float blend_time = 0.25f, bool sync = true);
+            void stop_animation_layer(int layer, float blend_time = 0.25f, bool sync = true);
+            #if defined(VSDK_Client)
+            void hydrate(int authority_peer);
+            #endif
+            static void when_loaded(const std::string& name, std::function<void()> exec);
+            static void on_connected();
+            static void cleanup_spawned();
+            void clear_material_proxies(const std::string& component, const std::string& material);
+            void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
+            static std::vector<std::string> filter_resource_models(const std::string& resource, const std::vector<std::string>& files);
 
 
             // Checkers //
