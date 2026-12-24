@@ -225,7 +225,7 @@ namespace Vital::Sandbox {
             static void release_userdata_ptr(void**& userdata) {
                 if (!userdata) return;
                 *userdata = nullptr;
-                userdata  = nullptr;
+                userdata = nullptr;
             }
 
             static void collect_entities(Machine* vm, const std::string& type, int& count, bool streamed = false) {
