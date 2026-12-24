@@ -273,7 +273,7 @@ namespace Vital::Engine {
         if (!skeleton) Internal::get_child_of_type(this, skeleton);
         if (!anim_tree || blend_tree.is_null()) build_animation_tree();
         if (blend_tree.is_null()) return;
-        
+
         auto node = blend_tree -> get_node(Tool::to_godot_string(fmt::format("blend_{}", layer)));
         auto blend = godot::Object::cast_to<godot::AnimationNodeBlend2>(node.ptr());
         if (!blend) return;
