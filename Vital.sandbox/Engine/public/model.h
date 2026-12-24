@@ -206,6 +206,9 @@ namespace Vital::Engine {
             void hydrate(int authority_peer);
             #endif
             static void cleanup_spawned();
+            void sync_component_transform(const std::string& component, bool sync = true);
+            static void sync_resource_models(const std::string& resource, const std::vector<std::string>& files);
+            void sync_material_proxies();
             void apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) override;
             bool apply_component_visible(const std::string& component, bool state);
             bool apply_component_rendered(const std::string& component, bool state);
@@ -218,9 +221,6 @@ namespace Vital::Engine {
             void broadcast_component_rendered(const std::string& component, bool state);
             void broadcast_component_transform(const std::string& component, const godot::Transform3D& transform);
             void broadcast_blendshape_value(const std::string& component, const std::string& blend_shape, float value);
-            void sync_component_transform(const std::string& component, bool sync = true);
-            static void sync_resource_models(const std::string& resource, const std::vector<std::string>& files);
-            void sync_material_proxies();
 
 
             // Checkers //
