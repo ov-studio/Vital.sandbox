@@ -39,6 +39,22 @@ namespace Vital::Engine {
         return tree ? tree -> get_multiplayer() -> get_remote_sender_id() : 0;
     }
 
+    #if !defined(VSDK_Client)
+    bool Network::Internal::reject_unauthorized(Engine::ISyncable* entity, int sender, int net_id, const char* method, const char* category) {
+        if (sender == 0 || sender == entity -> get_sync_authority()) return false;
+        Tool::log("warn", "Network.engine", fmt::format("`{}` rejected — peer {} is not the sync authority (net_id={})", method, sender, net_id));
+        Manager::Network::get_singleton() -> report_violation(sender, category, "unauthorized", (uint32_t)net_id);
+        return true;
+    }
+    #endif
+
+    std::vector<std::string> Network::Internal::to_std_vector(const godot::PackedStringArray& values) {
+        std::vector<std::string> result;
+        result.reserve(values.size());
+        for (int i = 0; i < values.size(); ++i) result.push_back(Tool::to_std_string(values[i]));
+        return result;
+    }
+
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
