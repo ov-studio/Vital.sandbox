@@ -548,10 +548,7 @@ namespace Vital::Manager {
 
     void Asset::queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer) {
         spawn_queue[name].push_back({ placeholder, authority_peer });
-        log("sbox", fmt::format("queued placeholder spawn of `{}` ({} pending)",
-            name, spawn_queue[name].size()));
-        // Asset already in cache (common on resource restart) — hydrate now
-        // instead of waiting for a load that will never re-fire flush.
+        log("sbox", fmt::format("queued placeholder spawn of `{}` ({} pending)", name, spawn_queue[name].size()));
         if (Engine::Model::is_model_loaded(name)) flush_spawn_queue(name);
     }
 
@@ -563,8 +560,6 @@ namespace Vital::Manager {
         spawn_queue.erase(it);
         const uint32_t gen = spawn_generation;
         Engine::Core::get_singleton() -> enqueue([this, loaded_name, gen, pending = std::move(pending)]() mutable {
-            // Resource stopped/restarted since this flush was scheduled —
-            // cache may already be unloaded; skip to avoid UAF / heap corruption.
             if (gen != spawn_generation) {
                 log("sbox", fmt::format("spawn queue flush for `{}` skipped — stale generation", loaded_name));
                 return;
@@ -576,8 +571,7 @@ namespace Vital::Manager {
                 placeholder -> hydrate(entry.authority_peer);
                 ++hydrated;
             }
-            log("sbox", fmt::format("flushed spawn queue for `{}` ({} hydrated)",
-                loaded_name, hydrated));
+            log("sbox", fmt::format("flushed spawn queue for `{}` ({} hydrated)", loaded_name, hydrated));
         });
     }
 
