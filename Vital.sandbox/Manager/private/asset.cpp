@@ -357,7 +357,7 @@ namespace Vital::Manager {
         // We only count assets that actually need resolution (not already downloading).
         std::unordered_map<std::string, int> batch_counts;
         for (int i = 0; i < count; i++) {
-            const std::string path  = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
+            const std::string path = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
             const std::string group = arguments.object.count(fmt::format("asset_group_{}", i)) ? arguments.object.at(fmt::format("asset_group_{}", i)).as<std::string>() : "";
             if (group.empty()) continue;
             batch_counts[group]++;
@@ -372,8 +372,8 @@ namespace Vital::Manager {
         int to_download = 0;
 
         for (int i = 0; i < count; i++) {
-            const std::string path  = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
-            const std::string hash  = arguments.object.at(fmt::format("asset_hash_{}", i)).as<std::string>();
+            const std::string path = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
+            const std::string hash = arguments.object.at(fmt::format("asset_hash_{}", i)).as<std::string>();
             const std::string group = arguments.object.count(fmt::format("asset_group_{}", i)) ? arguments.object.at(fmt::format("asset_group_{}", i)).as<std::string>() : "";
 
             auto active = active_downloads.find(path);
