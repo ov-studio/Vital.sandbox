@@ -40,7 +40,7 @@ func _ready() -> void:
 	var report := build_report(lua_results, gd_results)
 	DirAccess.make_dir_recursive_absolute(base_dir.path_join("output"))
 	write_result_json(result_path, report)
-	print("Wrote " + result_path)
+	print("Benchmark: wrote results to `%s`" % result_path)
 
 	shutdown_and_quit()
 
@@ -51,7 +51,7 @@ func wait_for_lua_start() -> void:
 		while not _lua_started and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame
 		if not _lua_started:
-			push_warning("Timed out waiting for \"%s\"" % LUA_START_EVENT)
+			push_warning("Benchmark: timed out waiting for `%s`" % LUA_START_EVENT)
 
 
 func wait_for_lua_results() -> Array:
@@ -60,7 +60,7 @@ func wait_for_lua_results() -> Array:
 		while not _lua_done and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame
 		if not _lua_done:
-			push_warning("Timed out waiting for \"%s\"" % LUA_COMPLETE_EVENT)
+			push_warning("Benchmark: timed out waiting for `%s`" % LUA_COMPLETE_EVENT)
 
 	if not _lua_done or not _lua_payload.has("array"):
 		return []
@@ -113,7 +113,7 @@ func shutdown_and_quit() -> void:
 
 func run_gdscript_benchmark(script_path: String) -> Array:
 	if not FileAccess.file_exists(script_path):
-		push_error("GDScript benchmark not found at: " + script_path)
+		push_error("Benchmark: GDScript benchmark `%s` not found" % script_path)
 		return []
 
 	var src       := FileAccess.get_file_as_string(script_path)
@@ -121,7 +121,7 @@ func run_gdscript_benchmark(script_path: String) -> Array:
 	gd_script.source_code = src
 	var err := gd_script.reload()
 	if err != OK:
-		push_error("Failed to compile %s (error %d)" % [script_path, err])
+		push_error("Benchmark: failed to compile `%s` (error=%d)" % [script_path, err])
 		return []
 
 	var instance = gd_script.new()
@@ -201,7 +201,7 @@ func build_report(lua_results: Array, gd_results: Array) -> Dictionary:
 func write_result_json(path: String, report: Dictionary) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not write " + path + " (error %d)" % FileAccess.get_open_error())
+		push_error("Benchmark: failed to write `%s` (error=%d)" % [path, FileAccess.get_open_error()])
 		return
 	file.store_string(JSON.stringify(report, "  "))
 	file.close()
