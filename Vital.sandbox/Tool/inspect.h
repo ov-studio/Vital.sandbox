@@ -23,8 +23,7 @@
 namespace Vital::Tool::Inspect {
     inline std::string normalize(std::string s) {
         s.erase(std::remove_if(s.begin(), s.end(), [](unsigned char c) { return std::isspace(c); }), s.end());
-        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
-        return s;
+        return Tool::to_lower(std::move(s));
     }
 
     inline std::string hash(const std::string& s) {
