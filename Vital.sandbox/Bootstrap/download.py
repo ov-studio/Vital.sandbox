@@ -31,8 +31,5 @@ def _Extract(path, destination, open_fn):
         shutil.move(os.path.join(root_dir, item), os.path.join(destination, item))
     shutil.rmtree(temp_dir)
 
-def Extract_Tar(path, destination):
-    _Extract(path, destination, tarfile.open)
-
 def Extract_Zip(path, destination):
     _Extract(path, destination, lambda p: zipfile.ZipFile(p, "r"))
