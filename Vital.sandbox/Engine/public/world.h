@@ -82,6 +82,8 @@ namespace Vital::Engine {
             static void apply(godot::Node* node);
             static void refresh();
             static void reset();
+            static void assign_dimension(godot::Node* node, int dimension);
+            static void assign_interior(godot::Node* node, int interior);
 
 
             // Checkers //
@@ -101,9 +103,7 @@ namespace Vital::Engine {
 
             // Setters //
             static void set_dimension(godot::Node* node, int dimension);
-            static void assign_dimension(godot::Node* node, int dimension);
             static void set_interior(godot::Node* node, int interior);
-            static void assign_interior(godot::Node* node, int interior);
             static void set_camera_dimension(godot::Node* camera, int dimension);
             static void set_camera_interior(godot::Node* camera, int interior);
             static void set_node_visible(godot::Node3D* node, bool visible);
