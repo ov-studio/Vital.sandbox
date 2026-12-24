@@ -84,7 +84,6 @@ namespace Vital::Engine {
                 static std::vector<Output_Call> find_output_calls(const std::string& src);
                 static bool is_ident_char(char c);
                 static std::string trim_copy(const std::string& value);
-                static std::string to_lower(std::string value);
                 static int texture_slot_for_uniform(const std::string& raw);
                 static godot::Variant color_to_variant(const godot::Color& color, int type);
                 static godot::MeshInstance3D* get_postprocess_quad(const Shader* instance);
