@@ -351,12 +351,12 @@ namespace Vital::Manager {
 
     // Lifecycle //
     uint32_t Resource::Internal::lifecycle_bump(const std::string& name) {
-        std::lock_guard<std::mutex> lock(lifecycle_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         return ++resource_lifecycle_gen[name];
     }
 
     uint32_t Resource::Internal::lifecycle_get(const std::string& name) {
-        std::lock_guard<std::mutex> lock(lifecycle_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         auto it = resource_lifecycle_gen.find(name);
         return it == resource_lifecycle_gen.end() ? 0u : it -> second;
     }
@@ -365,7 +365,7 @@ namespace Vital::Manager {
     void Resource::Internal::finish_restart_cycle(const std::string& name) {
         bool again = false;
         {
-            std::lock_guard<std::mutex> lock(lifecycle_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             resource_restarting.erase(name);
             if (resource_restart_pending.count(name)) {
                 resource_restart_pending.erase(name);
@@ -429,7 +429,7 @@ namespace Vital::Manager {
     }
 
     int32_t Resource::Internal::get_run_id(const std::string& name) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         auto it = run_ids.find(name);
         return it == run_ids.end() ? 0 : it -> second;
     }
@@ -438,7 +438,7 @@ namespace Vital::Manager {
     // Setters //
     #if defined(VSDK_Client)
     void Resource::Internal::set_run_id(const std::string& name, int32_t id) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         run_ids[name] = id;
     }
     #endif
@@ -707,7 +707,7 @@ namespace Vital::Manager {
             Manager::Resource::get_singleton() -> log("sbox", report);
         }
         {
-            std::lock_guard<std::mutex> lock(lifecycle_mutex);
+            std::lock_guard<std::mutex> lock(state_mutex);
             if (resource_restarting.count(name)) {
                 resource_restart_pending.insert(name);
                 Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` restart coalesced — already in progress", name));
@@ -763,7 +763,7 @@ namespace Vital::Manager {
     }
 
     int32_t Resource::Internal::next_run_id(const std::string& name) {
-        std::lock_guard<std::mutex> lock(run_id_mutex);
+        std::lock_guard<std::mutex> lock(state_mutex);
         return ++run_ids[name];
     }
     #endif
