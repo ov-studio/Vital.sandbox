@@ -616,7 +616,7 @@ namespace Vital::Manager {
                     if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
 
                     godot::Vector3 current_velocity = (current_position - model -> sync_last_position) / model -> sync_accum;
-                    model -> sync_accum      = 0.0f;
+                    model -> sync_accum = 0.0f;
                     Internal::set_sync_last(model, current_position, current_rotation, current_velocity, current_scale);
                     updates.push_back({model, current_position, current_rotation, current_velocity, current_scale, now_stamp});
                 }
@@ -744,7 +744,7 @@ namespace Vital::Manager {
                         if (model -> sync_accum < sync_interval && !model -> sync_sleeping && !woke_up) continue;
                         current_velocity = (current_position - model -> sync_last_position) / model -> sync_accum;
                     }
-                    model -> sync_accum      = 0.0f;
+                    model -> sync_accum = 0.0f;
                     Internal::set_sync_last(model, current_position, current_rotation, current_velocity, current_scale);
                     sync_batch_buf.resize(cursor + Engine::ISyncable::SYNC_PACKET_MAX);
                     cursor += Engine::ISyncable::encode_entry(sync_batch_buf, cursor, model -> get_net_id(), Engine::ISyncable::clock_stamp(), current_position, current_rotation, current_velocity, current_scale);
@@ -1144,7 +1144,7 @@ namespace Vital::Manager {
         int my_id = get_peer_id();
         std::lock_guard<std::mutex> lock(sync_models_mutex);
         int offset = 8;
-        int end    = 8 + (int)payload_bytes;
+        int end = 8 + (int)payload_bytes;
         while (offset < end) {
             uint32_t net_id = 0;
             uint16_t stamp = 0;
@@ -1176,7 +1176,7 @@ namespace Vital::Manager {
             const godot::PackedByteArray frame = data.slice(0, 12 + (int)payload_bytes);
             std::lock_guard<std::mutex> lock(sync_models_mutex);
             int offset = 12;
-            int end    = 12 + (int)payload_bytes;
+            int end = 12 + (int)payload_bytes;
             while (offset < end) {
                 uint32_t net_id = 0;
                 uint16_t stamp = 0;
@@ -1585,7 +1585,7 @@ namespace Vital::Manager {
                 for (auto entity : snapshot) {
                     if (entity -> get_sync_authority() == id) {
                         entity -> sync_authority = 1;
-                        entity -> sync_sleeping  = false;
+                        entity -> sync_sleeping = false;
                         if (node) node -> rpc("on_set_authority", (int)entity -> get_net_id(), 1);
                         log("sbox", fmt::format("auto-revoke: net_id={} -> server (peer {} disconnected)",
                         entity -> get_net_id(), id));
