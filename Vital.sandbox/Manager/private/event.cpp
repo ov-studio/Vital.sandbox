@@ -24,7 +24,6 @@
 
 #if !defined(VSDK_Client)
 #include <Vital.sandbox/Manager/public/masterlist.h>
-#include <Vital.sandbox/Tool/localserver.h>
 #endif
 
 void setup() {
