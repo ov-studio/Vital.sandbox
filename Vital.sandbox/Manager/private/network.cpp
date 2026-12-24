@@ -23,7 +23,6 @@
 #include <Vital.sandbox/Engine/public/collision_shape.h>
 #include <Vital.sandbox/Engine/public/vehicle_wheel.h>
 #include <Vital.sandbox/API/utility/event.h>
-#include <Vital.sandbox/Tool/localserver.h>
 
 
 //////////////////////////////
