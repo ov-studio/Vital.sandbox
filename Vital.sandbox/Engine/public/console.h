@@ -87,11 +87,10 @@ namespace Vital::Engine {
             // Members //
             #if defined(VSDK_Client)
             Engine::Webview* webview = nullptr;
-            std::mutex pre_ready_mutex;
+            std::mutex mutex;
             std::atomic<bool> webview_ready { false };
             std::vector<std::pair<std::string, std::string>> pre_ready_queue;
             #else
-            std::mutex stdout_mutex;
             std::thread stdin_thread;
             std::atomic<bool> stdin_running { false };
             std::string stdin_buffer;
