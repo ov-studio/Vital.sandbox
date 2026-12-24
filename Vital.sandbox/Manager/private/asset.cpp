@@ -116,6 +116,7 @@ namespace Vital::Manager {
                 running_downloads--;
                 auto it = active_downloads.find(path);
                 if (it != active_downloads.end() && it -> second == dl) active_downloads.erase(it);
+
                 if (done) {
                     for (const auto& g : dl -> groups) {
                         auto gen_it = dl -> gens.find(g);
@@ -175,6 +176,7 @@ namespace Vital::Manager {
             log("error", fmt::format("manifest rejected — invalid asset count or port (count={}, port={})", count, http_port));
             return;
         }
+
         struct Manifest_Entry { std::string path, hash, group; };
         std::vector<Manifest_Entry> entries;
         try {
@@ -226,7 +228,6 @@ namespace Vital::Manager {
                 if (std::filesystem::exists(local_path)) hash_matches = (Internal::hash_file(local_path) == hash);
             }
             catch (...) { hash_matches = false; }
-
             if (hash_matches) {
                 up_to_date++;
                 on_file_ready(path, group);
@@ -244,12 +245,11 @@ namespace Vital::Manager {
         }
     }
 
-    // Called on the main thread whenever a single asset becomes ready (cached or downloaded).
-    // Decrements the group's pending count and emits asset:group_ready when it hits zero.
     void Asset::on_file_ready(const std::string& path, const std::string& group) {
         if (group.empty()) return;
         auto it = group_pending_counts.find(group);
         if (it == group_pending_counts.end()) return;
+
         it -> second--;
         if (it -> second <= 0) {
             group_pending_counts.erase(it);
@@ -285,21 +285,21 @@ namespace Vital::Manager {
 
     void Asset::clear() {
         #if !defined(VSDK_Client)
-        stop_http_server();
+            stop_http_server();
         #endif
         {
             std::unique_lock lock(registered_assets_mutex);
             registered_assets.clear();
         }
         #if defined(VSDK_Client)
-        spawn_queue.clear();
-        group_pending_counts.clear();
-        group_generations.clear();
-        cancel_all();
-        download_queue.clear();
-        active_downloads.clear();
+            spawn_queue.clear();
+            group_pending_counts.clear();
+            group_generations.clear();
+            cancel_all();
+            download_queue.clear();
+            active_downloads.clear();
         #else
-        pending_manifest_peers.clear();
+            pending_manifest_peers.clear();
         #endif
     }
 
