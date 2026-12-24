@@ -107,7 +107,7 @@ namespace Vital::Engine {
         for (const auto& e : native_logs) {
             const std::size_t len = std::strlen(e.prefix);
             if (line.rfind(e.prefix, 0) != 0) continue;
-            mode    = e.mode;
+            mode = e.mode;
             message = fmt::format("{}: {}", e.label, e.strip ? line.substr(len) : line);
             break;
         }
@@ -153,7 +153,7 @@ namespace Vital::Engine {
             return oss.str();
         }
         for (const int id : peer_ids) {
-            const double rtt  = Manager::Network::get_singleton() -> get_peer_rtt(id);
+            const double rtt = Manager::Network::get_singleton() -> get_peer_rtt(id);
             const double loss = Manager::Network::get_singleton() -> get_peer_packet_loss(id);
             oss << fmt::format("• Peer `{}`:\n", id);
             append_field("Ping", rtt >= 0.0 ? fmt::format("{:.0f}ms", rtt) : "—");
@@ -288,8 +288,8 @@ namespace Vital::Engine {
 
             std::size_t bt = count_bt(raw_line);
             if (bt % 2 == 1) {
-                std::size_t open_pos  = raw_line.find('`');
-                std::string before     = raw_line.substr(0, open_pos);
+                std::size_t open_pos = raw_line.find('`');
+                std::string before = raw_line.substr(0, open_pos);
                 std::string code_start = raw_line.substr(open_pos + 1);
                 if (!before.empty()) {
                     oss << format_line(mode_rgb, ts_str, mode_badge, before, !first);
