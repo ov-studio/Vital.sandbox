@@ -130,7 +130,7 @@ namespace Vital::Engine {
                 auto holder = memnew(godot::Node);
                 holder -> add_child(instance);
                 godot::Ref<godot::Shape3D> shape;
-                if (auto mesh = Engine::Model::find_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
+                if (auto mesh = Engine::Model::get_mesh_node(holder, component)) shape = Engine::Collision_Shape::Internal::build_shape(mesh, shape_type);
                 memdelete(holder); 
                 if (shape.is_valid()) Engine::Model::shape_cache[key] = shape;
                 return shape;
