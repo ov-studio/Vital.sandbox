@@ -61,7 +61,6 @@ namespace Vital::Engine {
 
 
                 // Members //
-                inline static std::mutex update_mutex;
                 inline static std::string update_json;
                 inline static std::vector<Update_Entry> update_entries;
                 inline static std::atomic<bool> update_running { false };
