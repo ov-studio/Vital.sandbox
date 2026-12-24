@@ -337,6 +337,7 @@ namespace Vital::Manager {
             if (registered_assets.size() > before) registered.push_back(path);
         }
         if (registered.empty()) return;
+
         std::string report = fmt::format("registered {} asset(s) for group `{}`\n", registered.size(), group.empty() ? "(none)" : group);
         for (const auto& path : registered) report += fmt::format("> `{}`\n", path);
         log("sbox", report);
@@ -361,13 +362,12 @@ namespace Vital::Manager {
         http_server.get("/asset", [this](const httplib::Request& req, httplib::Response& res) {
             if (!req.has_param("path")) { res.status = 400; res.set_content("Missing path", "text/plain"); return; }
             auto encoded = req.get_param_value("path");
-            std::replace(encoded.begin(), encoded.end(), ' ', '+'); // httplib decodes '+' as space in query values
+            std::replace(encoded.begin(), encoded.end(), ' ', '+');
             const std::string path = Tool::Crypto::decode(encoded);
             {
                 std::shared_lock lock(registered_assets_mutex);
                 if (!registered_assets.count(path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             }
-
             if (!Internal::is_within_resources("resources", path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             const std::string full_path = fmt::format("{}/{}", Tool::get_directory(), path);
             std::ifstream file(full_path, std::ios::binary | std::ios::ate);
@@ -435,7 +435,6 @@ namespace Vital::Manager {
 
     void Asset::broadcast_manifest(int peer_id, bool deferred) {
         const std::unordered_set<int> all_peers = (peer_id == -1) ? Manager::Network::get_singleton() -> get_connected_peers() : std::unordered_set<int>{ peer_id };
-    
         if (deferred) {
             for (int pid : all_peers) {
                 if (pending_manifest_peers.count(pid)) continue;
@@ -447,8 +446,8 @@ namespace Vital::Manager {
             }
             return;
         }
-    
         if (registered_assets.empty()) return;
+
         for (int pid : all_peers) {
             Tool::Stack msg = Tool::Stack::make_packet(Asset::Name, { 
                 Tool::Stack_Value(std::string("manifest")) 
@@ -477,34 +476,46 @@ namespace Vital::Manager {
     #endif
 
     #if defined(VSDK_Client)
-    bool Asset::is_downloading(const std::string& path) const { return active_downloads.count(path) > 0; }
+    bool Asset::is_downloading(const std::string& path) const { 
+        return active_downloads.count(path) > 0; 
+    }
 
-    bool Asset::is_downloading() const { return !active_downloads.empty(); }
+    bool Asset::is_downloading() const { 
+        return !active_downloads.empty(); 
+    }
 
-    bool Asset::is_group_pending(const std::string& group) const { return group_pending_counts.count(group) > 0 && group_pending_counts.at(group) > 0; }
+    bool Asset::is_group_pending(const std::string& group) const { 
+        return group_pending_counts.count(group) > 0 && group_pending_counts.at(group) > 0; 
+    }
     #endif
 
 
     // Getters //
     #if !defined(VSDK_Client)
-    int Asset::get_http_port() const { return http_server.get_port(); }
+    int Asset::get_http_port() const { 
+        return http_server.get_port(); 
+    }
     #endif
 
     #if defined(VSDK_Client)
-    std::string Asset::get_resources_root() const { return server_id.empty() ? "resources" : fmt::format("resources/{}", server_id); }
+    std::string Asset::get_resources_root() const { 
+        return server_id.empty() ? "resources" : fmt::format("resources/{}", server_id); 
+    }
     #endif
 
 
     // Setters //
     #if !defined(VSDK_Client)
-    void Asset::set_http_port(int port) { http_server.set_port(port); }
+    void Asset::set_http_port(int port) { 
+        http_server.set_port(port); 
+    }
     #endif
 
     #if defined(VSDK_Client)
-    void Asset::set_server_http_ip(const std::string& ip) { server_http_ip = ip; }
+    void Asset::set_server_http_ip(const std::string& ip) { 
+        server_http_ip = ip; 
+    }
 
-    // Each server gets its own client folder (`resources/<id>/`) so same-named resources from different servers never overwrite each other
-    // The id is the first 16 hex chars of sha256(ip:port): short, stable, unique per server and always filesystem-safe
     void Asset::set_server_id(const std::string& ip, int port) {
         server_id = Tool::Crypto::hash("sha256", fmt::format("{}:{}", ip, port)).substr(0, 16);
     }
@@ -522,8 +533,6 @@ namespace Vital::Manager {
         }
         group_pending_counts.erase(group);
         group_generations[group]++;
-        // Drop stale placeholder spawns for this resource so a rapid restart
-        // does not try to hydrate destroyed nodes or block fresh ones.
         clear_spawn_queue_prefix(fmt::format(":{}/", group));
         if (flagged > 0) log("sbox", fmt::format("cancelled group `{}` — {} download(s) stopped", group, flagged));
         else log("sbox", fmt::format("cancelled group `{}` — spawn queue cleared", group));
