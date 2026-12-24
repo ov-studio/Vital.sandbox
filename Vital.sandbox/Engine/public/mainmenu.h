@@ -43,6 +43,51 @@ namespace Vital::Engine {
                 std::optional<std::string> nickname;
             };
         private:
+            // Internals //
+            struct Internal {
+                // Constants //
+                static constexpr const char* SETTINGS_FILE = "settings.json";
+                static constexpr int64_t UPDATE_COOLDOWN_MS = 10 * 60 * 1000; // between checks, the GitHub API is rate limited per IP
+                static constexpr int64_t UPDATE_RETRY_MS    = 60 * 1000;      // after a failed (offline) check
+
+
+                // One outdated component. state: idle | downloading | ready | installing | error
+                struct Update_Entry {
+                    std::string name, current, latest, url;
+                    std::string state = "idle";
+                    std::string message;
+                    uint64_t received = 0;
+                    uint64_t total = 0;
+                    std::string asset_name, asset_url, digest; // Vital.sandbox only (release zip for this platform)
+                };
+
+
+                // Members //
+                inline static std::mutex update_mutex;                // guards update_json and update_entries
+                inline static std::string update_json;                // last result, re-sent when the UI reloads
+                inline static std::vector<Update_Entry> update_entries;
+                inline static std::atomic<bool> update_running { false };
+                inline static std::atomic<int64_t> update_next { 0 }; // earliest steady clock ms of the next check
+                inline static bool staged_loaded = false;
+                inline static std::string staged_tag;                 // update downloaded by an earlier session
+
+
+                // Helpers //
+                static rapidjson::Document default_settings();
+                static void merge_settings(rapidjson::Document& target, const rapidjson::Value& source);
+                static std::string to_json(const rapidjson::Value& value);
+                static rapidjson::Document load_settings();
+                static void save_settings(const rapidjson::Value& settings);
+                static godot::Vector2i monitor_size();
+                static void apply_settings(const rapidjson::Value& settings);
+                static int64_t now_ms();
+                static void load_staged();
+                static Update_Entry* find_entry(const std::string& name);
+                static std::string update_to_json(const std::vector<Update_Entry>& updates);
+                static std::string settings_to_json(const rapidjson::Value& settings);
+            };
+
+
             // Members //
             inline static std::mutex mutex;
             inline static Settings settings;
@@ -55,6 +100,10 @@ namespace Vital::Engine {
             // Instantiators //
             Main_Menu();
             ~Main_Menu();
+
+
+            // Helpers //
+            void set_update_state(const std::string& name, const std::string& state, const std::string& message, const std::string& latest = "");
         public:
             // Managers //
             void ready();
@@ -75,7 +124,7 @@ namespace Vital::Engine {
             bool is_visible();
 
 
-            // Getters // 
+            // Getters //
             static float get_draw_distance();
             static float get_particle_distance();
             static float get_mouse_horizontal_senstivity();
