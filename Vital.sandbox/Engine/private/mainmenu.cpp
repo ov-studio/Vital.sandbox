@@ -527,6 +527,7 @@ namespace Vital::Engine {
 
     void Main_Menu::scan_local_servers() {
         if (!webview || scan_running.exchange(true)) return;
+
         Tool::Thread::create([this](Tool::Thread*) {
             rapidjson::Document out;
             out.SetObject();
@@ -553,6 +554,7 @@ namespace Vital::Engine {
 
     void Main_Menu::fetch_masterlist() {
         if (!webview || masterlist_running.exchange(true)) return;
+        
         Tool::Thread::create([this](Tool::Thread*) {
             rapidjson::Document body;
             bool ok = false;
