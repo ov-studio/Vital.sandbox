@@ -273,16 +273,8 @@ namespace Vital::Engine {
         Internal::set_axis(node, Internal::META_DIMENSION, dimension);
     }
 
-    void World::assign_dimension(godot::Node* node, int dimension) {
-        Internal::assign_axis(node, Internal::META_DIMENSION, dimension);
-    }
-
     void World::set_interior(godot::Node* node, int interior) {
         Internal::set_axis(node, Internal::META_INTERIOR, interior);
-    }
-
-    void World::assign_interior(godot::Node* node, int interior) {
-        Internal::assign_axis(node, Internal::META_INTERIOR, interior);
     }
 
     void World::set_camera_dimension(godot::Node* camera, int dimension) {
