@@ -1,4 +1,4 @@
-import os, sys, time, socket, argparse, subprocess, glob, fnmatch, urllib.request, tarfile, zipfile, shutil
+import os, sys, time, argparse, subprocess, glob, fnmatch, urllib.request, zipfile, shutil
 from platform import machine, system
 from multiprocessing import cpu_count
 from SCons.Environment import Base as BaseEnvironment
