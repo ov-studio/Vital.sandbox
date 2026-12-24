@@ -21,12 +21,45 @@
 // Vital: Manager: Asset //
 ////////////////////////////
 
-// TODO: Improve
+namespace Vital::Manager {
+    // Helpers //
+    bool Asset::Internal::is_valid_asset_path(const std::string& path) {
+        return path.size() <= 512 && path.rfind("resources/", 0) == 0 && Tool::File::sanitize(path);
+    }
+
+    bool Asset::Internal::is_within_resources(const std::string& root_dir, const std::string& path) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const auto root = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), root_dir), ec);
+        if (ec) return false;
+        const auto target = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), path), ec);
+        if (ec) return false;
+        const auto relative = target.lexically_relative(root);
+        return !relative.empty() && *relative.begin() != "..";
+    }
+
+    std::string Asset::Internal::hash_file(const std::string& path) {
+        size_t last_sep = path.find_last_of("/\\");
+        std::string base = (last_sep != std::string::npos) ? path.substr(0, last_sep) : ".";
+        std::string file = (last_sep != std::string::npos) ? path.substr(last_sep + 1) : path;
+        return Tool::File::hash(base, file);
+    }
+
+    #if !defined(VSDK_Client)
+    void Asset::Internal::send_json(httplib::Response& res, const rapidjson::Value& value) {
+        rapidjson::StringBuffer buffer;
+        rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+        value.Accept(writer);
+        res.set_content(buffer.GetString(), "application/json");
+    }
+    #endif
+}
+
 namespace Vital::Manager {
     // Instantiators //
     Asset::Asset() {
         #if !defined(VSDK_Client)
-        http_server.set_port(7778);
+        http_server.set_port(Internal::HTTP_PORT);
         http_server.set_bind_address("0.0.0.0");
         http_server.set_label(Name);
         #endif
@@ -38,34 +71,202 @@ namespace Vital::Manager {
 
 
     // Helpers //
-    std::string Asset::hash_file(const std::string& path) {
-        size_t last_sep = path.find_last_of("/\\");
-        std::string base = (last_sep != std::string::npos) ? path.substr(0, last_sep) : ".";
-        std::string file = (last_sep != std::string::npos) ? path.substr(last_sep + 1) : path;
-        return Tool::File::hash(base, file);
+    #if defined(VSDK_Client)
+    void Asset::download_file(const std::string& path, const std::string& expected_hash, const std::string& base_url, const std::string& group) {
+        auto dl = std::make_shared<Internal::Download>();
+        dl -> path = path;
+        if (!group.empty()) {
+            dl -> groups.insert(group);
+            dl -> gens[group] = group_generations[group];
+        }
+        active_downloads[path] = dl;
+
+        const std::string resources_root = get_resources_root();
+        const std::string local_rel = fmt::format("{}/{}", resources_root, path.substr(10));
+        const std::string local_path = fmt::format("{}/{}", Tool::get_directory(), local_rel);
+        const std::string part_path = local_path + ".part";
+
+        download_queue.push_back([this, alive = std::weak_ptr<bool>(lifetime), dl, path, expected_hash, base_url, resources_root, local_rel, local_path, part_path]() {
+            bool done = false;
+            std::string failure;
+            if (!dl -> cancelled.load()) {
+                try {
+                    if (!Internal::is_within_resources(resources_root, local_rel) || !Internal::is_within_resources(resources_root, local_rel + ".part")) throw std::runtime_error("path escapes resources directory");
+                    done = Tool::HTTP::download(fmt::format("{}/asset?path={}", base_url, Tool::Crypto::encode(path)), part_path, Internal::MAX_ASSET_SIZE, {}, 60, &dl -> cancelled);
+                    if (done && Internal::hash_file(part_path) != expected_hash) { done = false; failure = "hash mismatch"; }
+                }
+                catch (const std::exception& e) { done = false; failure = e.what(); }
+            }
+
+            std::error_code ec;
+            if (done) {
+                std::filesystem::remove(local_path, ec);
+                ec.clear();
+                std::filesystem::rename(part_path, local_path, ec);
+                if (ec) { done = false; failure = "cannot move downloaded file"; }
+            }
+            if (!done) {
+                std::error_code cleanup_ec;
+                std::filesystem::remove(part_path, cleanup_ec);
+            }
+            if (alive.expired()) return;
+
+            Engine::Core::get_singleton() -> enqueue([this, alive, dl, path, expected_hash, base_url, done, failure]() {
+                if (alive.expired()) return;
+                running_downloads--;
+                auto it = active_downloads.find(path);
+                if (it != active_downloads.end() && it -> second == dl) active_downloads.erase(it);
+                if (done) {
+                    for (const auto& g : dl -> groups) {
+                        auto gen_it = dl -> gens.find(g);
+                        if (gen_it != dl -> gens.end() && group_generations[g] != gen_it -> second) continue;
+                        on_file_ready(path, g);
+                    }
+                    if (!is_downloading()) {
+                        log("sbox", "all assets ready");
+                        Tool::Event::emit("asset:ready", {});
+                    }
+                }
+                else if (dl -> cancelled.load()) {
+                    std::vector<std::pair<std::string, uint32_t>> live;
+                    for (const auto& g : dl -> groups) {
+                        auto gen_it = dl -> gens.find(g);
+                        if (gen_it != dl -> gens.end() && group_generations[g] == gen_it -> second) live.emplace_back(g, gen_it -> second);
+                    }
+
+                    if (live.empty()) log("sbox", fmt::format("download cancelled for `{}`", path));
+                    else {
+                        log("sbox", fmt::format("download restarted for `{}`", path));
+                        download_file(path, expected_hash, base_url, "");
+                        auto next = active_downloads.find(path);
+                        if (next != active_downloads.end()) {
+                            for (const auto& [g, gen] : live) {
+                                next -> second -> groups.insert(g);
+                                next -> second -> gens[g] = gen;
+                            }
+                        }
+                    }
+                }
+                else log("error", fmt::format("download failed for `{}`\n> Reason: {}", path, failure));
+                pump_downloads();
+            });
+        });
+        pump_downloads();
     }
 
-    // Resolves symlinks and confirms the final location is still inside `resources/`
-    static bool is_within_resources(const std::string& root_dir, const std::string& path) {
-        namespace fs = std::filesystem;
-        std::error_code ec;
-        const auto root = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), root_dir), ec);
-        if (ec) return false;
-        const auto target = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), path), ec);
-        if (ec) return false;
-        const auto relative = target.lexically_relative(root);
-        return !relative.empty() && *relative.begin() != "..";
+    void Asset::pump_downloads() {
+        while (running_downloads < Internal::MAX_DOWNLOADS && !download_queue.empty()) {
+            auto task = std::move(download_queue.front());
+            download_queue.pop_front();
+            running_downloads++;
+            std::thread(std::move(task)).detach();
+        }
+    }
+    #endif
+
+
+    // Events //
+    #if defined(VSDK_Client)
+    void Asset::on_manifest(const Tool::Stack& arguments) {
+        if (!arguments.object.count("asset_count")) return;
+        const int count = arguments.object.at("asset_count").as<int32_t>();
+        const int http_port = arguments.object.count("http_port") ? arguments.object.at("http_port").as<int32_t>() : Internal::HTTP_PORT;
+        if (count < 0 || http_port <= 0 || http_port > 65535) {
+            log("error", fmt::format("manifest rejected — invalid asset count or port (count={}, port={})", count, http_port));
+            return;
+        }
+        struct Manifest_Entry { std::string path, hash, group; };
+        std::vector<Manifest_Entry> entries;
+        try {
+            for (int i = 0; i < count; i++) {
+                const std::string path_key = fmt::format("asset_path_{}", i);
+                const std::string hash_key = fmt::format("asset_hash_{}", i);
+                const std::string group_key = fmt::format("asset_group_{}", i);
+                if (!arguments.object.count(path_key) || !arguments.object.count(hash_key)) throw std::runtime_error("incomplete entry");
+                const std::string path = arguments.object.at(path_key).as<std::string>();
+                const std::string hash = arguments.object.at(hash_key).as<std::string>();
+                const std::string group = arguments.object.count(group_key) ? arguments.object.at(group_key).as<std::string>() : "";
+                if (!Internal::is_valid_asset_path(path) || hash.empty() || hash.size() > 128 || group.size() > 256) throw std::runtime_error(fmt::format("invalid entry `{}`", path.substr(0, 128)));
+                entries.push_back({ path, hash, group });
+            }
+        }
+        catch (const std::exception& e) {
+            log("error", fmt::format("manifest rejected — {}", e.what()));
+            return;
+        }
+
+        const std::string server_ip = server_http_ip.empty() ? "127.0.0.1" : server_http_ip;
+        const std::string base_url = fmt::format("http://{}:{}", server_ip, http_port);
+        std::unordered_map<std::string, int> batch_counts;
+        for (const auto& [path, hash, group] : entries) {
+            if (!group.empty()) batch_counts[group]++;
+        }
+        for (auto& [group, n] : batch_counts) {
+            group_generations[group]++;
+            group_pending_counts[group] += n;
+        }
+
+        int up_to_date = 0;
+        int in_progress = 0;
+        int to_download = 0;
+        for (const auto& [path, hash, group] : entries) {
+            auto active = active_downloads.find(path);
+            if (active != active_downloads.end()) {
+                if (!group.empty()) {
+                    active -> second -> groups.insert(group);
+                    active -> second -> gens[group] = group_generations[group];
+                }
+                in_progress++;
+                continue;
+            }
+
+            bool hash_matches = false;
+            const std::string local_path = fmt::format("{}/{}/{}", Tool::get_directory(), get_resources_root(), path.substr(10));
+            try {
+                if (std::filesystem::exists(local_path)) hash_matches = (Internal::hash_file(local_path) == hash);
+            }
+            catch (...) { hash_matches = false; }
+
+            if (hash_matches) {
+                up_to_date++;
+                on_file_ready(path, group);
+            }
+            else {
+                to_download++;
+                download_file(path, hash, base_url, group);
+            }
+        }
+
+        log("sbox", fmt::format("manifest received — {} asset(s) total ({} cached, {} downloading, {} queued)", count, up_to_date, in_progress, to_download));
+        if (to_download == 0 && in_progress == 0) {
+            log("sbox", "all assets ready (cached)");
+            Tool::Event::emit("asset:ready", {});
+        }
     }
 
-    static bool is_valid_asset_path(const std::string& path) {
-        return path.size() <= 512 && path.rfind("resources/", 0) == 0 && Tool::File::sanitize(path);
+    // Called on the main thread whenever a single asset becomes ready (cached or downloaded).
+    // Decrements the group's pending count and emits asset:group_ready when it hits zero.
+    void Asset::on_file_ready(const std::string& path, const std::string& group) {
+        if (group.empty()) return;
+        auto it = group_pending_counts.find(group);
+        if (it == group_pending_counts.end()) return;
+        it -> second--;
+        if (it -> second <= 0) {
+            group_pending_counts.erase(it);
+            log("sbox", fmt::format("group `{}` all assets ready", group));
+            const uint32_t gen = group_generations[group];
+            Engine::Core::get_singleton() -> enqueue([this, group, gen]() {
+                if (group_generations[group] != gen) return;
+                Tool::Stack args;
+                args.object["group"] = Tool::Stack_Value(group);
+                Tool::Event::emit("asset:group_ready", args);
+            });
+        }
     }
-    
+    #endif
 
-    //----------------//
-    //     APIs       //
-    //----------------//
 
+    // Managers //
     void Asset::init() {
         static bool initialized = false;
         if (initialized) return;
@@ -77,7 +278,7 @@ namespace Vital::Manager {
                 if (arguments.array.empty()) return;
 
                 const std::string message = arguments.array[0].as<std::string>();
-                if (message == "manifest") receive_manifest(arguments);
+                if (message == "manifest") on_manifest(arguments);
             });
         #endif
     }
@@ -102,23 +303,8 @@ namespace Vital::Manager {
         #endif
     }
 
-
-    //----------------//
-    //    Config      //
-    //----------------//
-
-    #if !defined(VSDK_Client)
-    void Asset::set_http_port(int port) { http_server.set_port(port); }
-    int  Asset::get_http_port() const   { return http_server.get_port(); }
-    #endif
-
-
-    //--------------------//
-    //    Registration    //
-    //--------------------//
-
     void Asset::register_asset(const std::string& path, const std::string& group, bool silenced) {
-        if (!is_valid_asset_path(path)) { log("error", fmt::format("failed to register asset `{}` — invalid path", path)); return; }
+        if (!Internal::is_valid_asset_path(path)) { log("error", fmt::format("failed to register asset `{}` — invalid path", path)); return; }
         {
             std::unique_lock lock(registered_assets_mutex);
             auto existing = registered_assets.find(path);
@@ -129,7 +315,7 @@ namespace Vital::Manager {
         }
         try {
             const std::string full_path = fmt::format("{}/{}", Tool::get_directory(), path);
-            const std::string hash = hash_file(full_path);
+            const std::string hash = Internal::hash_file(full_path);
             {
                 std::unique_lock lock(registered_assets_mutex);
                 registered_assets[path] = { hash, group };
@@ -168,11 +354,6 @@ namespace Vital::Manager {
         log("sbox", fmt::format("unregistered group `{}` — {} asset(s) removed", group, count));
     }
 
-
-    //----------------------------//
-    //    Server: HTTP + Manifest //
-    //----------------------------//
-
     #if !defined(VSDK_Client)
     bool Asset::start_http_server() {
         if (is_http_server_running()) return true;
@@ -187,7 +368,7 @@ namespace Vital::Manager {
                 if (!registered_assets.count(path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             }
 
-            if (!is_within_resources("resources", path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
+            if (!Internal::is_within_resources("resources", path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             const std::string full_path = fmt::format("{}/{}", Tool::get_directory(), path);
             std::ifstream file(full_path, std::ios::binary | std::ios::ate);
             if (!file) { res.status = 500; res.set_content("File read error", "text/plain"); return; }
@@ -233,10 +414,7 @@ namespace Vital::Manager {
                 }
             }
             document.AddMember("assets", assets, allocator);
-            rapidjson::StringBuffer buffer;
-            rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
-            document.Accept(writer);
-            res.set_content(buffer.GetString(), "application/json");
+            Internal::send_json(res, document);
         });
 
         http_server.get("/info", [this](const httplib::Request&, httplib::Response& res) {
@@ -245,10 +423,7 @@ namespace Vital::Manager {
             document.SetObject();
             server_config.write_public_info(document, document.GetAllocator());
             document.AddMember("players", rapidjson::Value(Manager::Network::get_singleton() -> get_admitted_count()), document.GetAllocator());
-            rapidjson::StringBuffer buffer;
-            rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
-            document.Accept(writer);
-            res.set_content(buffer.GetString(), "application/json");
+            Internal::send_json(res, document);
         });
 
         return http_server.start();
@@ -256,10 +431,6 @@ namespace Vital::Manager {
 
     void Asset::stop_http_server() {
         http_server.stop();
-    }
-
-    bool Asset::is_http_server_running() const {
-        return http_server.is_running();
     }
 
     void Asset::broadcast_manifest(int peer_id, bool deferred) {
@@ -298,218 +469,50 @@ namespace Vital::Manager {
     #endif
 
 
-    //----------------//
-    //    Client      //
-    //----------------//
+    // Checkers //
+    #if !defined(VSDK_Client)
+    bool Asset::is_http_server_running() const {
+        return http_server.is_running();
+    }
+    #endif
 
     #if defined(VSDK_Client)
+    bool Asset::is_downloading(const std::string& path) const { return active_downloads.count(path) > 0; }
 
-    // Called on the main thread whenever a single asset becomes ready (cached or downloaded).
-    // Decrements the group's pending count and emits asset:group_ready when it hits zero.
-    void Asset::on_file_ready(const std::string& path, const std::string& group) {
-        if (group.empty()) return;
-        auto it = group_pending_counts.find(group);
-        if (it == group_pending_counts.end()) return;
-        it -> second--;
-        if (it -> second <= 0) {
-            group_pending_counts.erase(it);
-            log("sbox", fmt::format("group `{}` all assets ready", group));
-            const uint32_t gen = group_generations[group];
-            Engine::Core::get_singleton() -> enqueue([this, group, gen]() {
-                if (group_generations[group] != gen) return;
-                Tool::Stack args;
-                args.object["group"] = Tool::Stack_Value(group);
-                Tool::Event::emit("asset:group_ready", args);
-            });
-        }
+    bool Asset::is_downloading() const { return !active_downloads.empty(); }
+
+    bool Asset::is_group_pending(const std::string& group) const { return group_pending_counts.count(group) > 0 && group_pending_counts.at(group) > 0; }
+    #endif
+
+
+    // Getters //
+    #if !defined(VSDK_Client)
+    int Asset::get_http_port() const { return http_server.get_port(); }
+    #endif
+
+    #if defined(VSDK_Client)
+    std::string Asset::get_resources_root() const { return server_id.empty() ? "resources" : fmt::format("resources/{}", server_id); }
+    #endif
+
+
+    // Setters //
+    #if !defined(VSDK_Client)
+    void Asset::set_http_port(int port) { http_server.set_port(port); }
+    #endif
+
+    #if defined(VSDK_Client)
+    void Asset::set_server_http_ip(const std::string& ip) { server_http_ip = ip; }
+
+    // Each server gets its own client folder (`resources/<id>/`) so same-named resources from different servers never overwrite each other
+    // The id is the first 16 hex chars of sha256(ip:port): short, stable, unique per server and always filesystem-safe
+    void Asset::set_server_id(const std::string& ip, int port) {
+        server_id = Tool::Crypto::hash("sha256", fmt::format("{}:{}", ip, port)).substr(0, 16);
     }
+    #endif
 
-    void Asset::receive_manifest(const Tool::Stack& arguments) {
-        if (!arguments.object.count("asset_count")) return;
-        const int count = arguments.object.at("asset_count").as<int32_t>();
-        const int http_port = arguments.object.count("http_port") ? arguments.object.at("http_port").as<int32_t>() : 7778;
-        if (count < 0 || http_port <= 0 || http_port > 65535) {
-            log("error", fmt::format("manifest rejected — invalid asset count or port (count={}, port={})", count, http_port));
-            return;
-        }
-        try {
-            for (int i = 0; i < count; i++) {
-                const std::string path_key = fmt::format("asset_path_{}", i);
-                const std::string hash_key = fmt::format("asset_hash_{}", i);
-                const std::string group_key = fmt::format("asset_group_{}", i);
-                if (!arguments.object.count(path_key) || !arguments.object.count(hash_key)) throw std::runtime_error("incomplete entry");
-                const std::string path = arguments.object.at(path_key).as<std::string>();
-                const std::string hash = arguments.object.at(hash_key).as<std::string>();
-                const std::string group = arguments.object.count(group_key) ? arguments.object.at(group_key).as<std::string>() : "";
-                if (!is_valid_asset_path(path) || hash.empty() || hash.size() > 128 || group.size() > 256) throw std::runtime_error(fmt::format("invalid entry `{}`", path.substr(0, 128)));
-            }
-        }
-        catch (const std::exception& e) {
-            log("error", fmt::format("manifest rejected — {}", e.what()));
-            return;
-        }
 
-        const std::string server_ip = server_http_ip.empty() ? "127.0.0.1" : server_http_ip;
-        const std::string base_url = fmt::format("http://{}:{}", server_ip, http_port);
-
-        // Build per-group pending counts for this manifest batch before processing,
-        // so on_file_ready can reliably detect when the last asset in a group lands.
-        // We only count assets that actually need resolution (not already downloading).
-        std::unordered_map<std::string, int> batch_counts;
-        for (int i = 0; i < count; i++) {
-            const std::string path = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
-            const std::string group = arguments.object.count(fmt::format("asset_group_{}", i)) ? arguments.object.at(fmt::format("asset_group_{}", i)).as<std::string>() : "";
-            if (group.empty()) continue;
-            batch_counts[group]++;
-        }
-        for (auto& [group, n] : batch_counts) {
-            group_generations[group]++;   // invalidate any callbacks from a prior registration
-            group_pending_counts[group] += n;
-        }
-
-        int up_to_date = 0;
-        int in_progress = 0;
-        int to_download = 0;
-
-        for (int i = 0; i < count; i++) {
-            const std::string path = arguments.object.at(fmt::format("asset_path_{}", i)).as<std::string>();
-            const std::string hash = arguments.object.at(fmt::format("asset_hash_{}", i)).as<std::string>();
-            const std::string group = arguments.object.count(fmt::format("asset_group_{}", i)) ? arguments.object.at(fmt::format("asset_group_{}", i)).as<std::string>() : "";
-
-            auto active = active_downloads.find(path);
-            if (active != active_downloads.end()) {
-                // Already in flight (possibly cancelled by a stop moments ago): attach this registration to it. It is
-                // recorded after the generation bump above so the completion credits it instead of treating it as stale
-                if (!group.empty()) {
-                    active -> second -> groups.insert(group);
-                    active -> second -> gens[group] = group_generations[group];
-                }
-                in_progress++;
-                continue;
-            }
-
-            bool hash_matches = false;
-            const std::string local_path = fmt::format("{}/{}/{}", Tool::get_directory(), get_resources_root(), path.substr(10));
-            try {
-                if (std::filesystem::exists(local_path)) hash_matches = (hash_file(local_path) == hash);
-            }
-            catch (...) { hash_matches = false; }
-
-            if (hash_matches) {
-                up_to_date++;
-                // Cached — immediately mark as ready for this group.
-                on_file_ready(path, group);
-            }
-            else {
-                to_download++;
-                download_file(path, hash, base_url, group);
-            }
-        }
-
-        log("sbox", fmt::format("manifest received — {} asset(s) total ({} cached, {} downloading, {} queued)", count, up_to_date, in_progress, to_download));
-
-        if (to_download == 0 && in_progress == 0) {
-            log("sbox", "all assets ready (cached)");
-            Tool::Event::emit("asset:ready", {});
-        }
-    }
-
-    void Asset::download_file(const std::string& path, const std::string& expected_hash, const std::string& base_url, const std::string& group) {
-        auto dl = std::make_shared<Download>();
-        dl -> path = path;
-        if (!group.empty()) {
-            dl -> groups.insert(group);
-            dl -> gens[group] = group_generations[group];
-        }
-        active_downloads[path] = dl;
-
-        const std::string resources_root = get_resources_root();
-        const std::string local_rel = fmt::format("{}/{}", resources_root, path.substr(10));
-        const std::string local_path = fmt::format("{}/{}", Tool::get_directory(), local_rel);
-        const std::string part_path = local_path + ".part";
-
-        // Capture generation per group at dispatch time. If the group is cancelled
-        // before this download completes, the generation will have been bumped and
-        // on_file_ready will be skipped for those groups.
-        download_queue.push_back([this, alive = std::weak_ptr<bool>(lifetime), dl, path, expected_hash, base_url, resources_root, local_rel, local_path, part_path]() {
-            bool done = false;
-            std::string failure;
-            if (!dl -> cancelled.load()) {
-                try {
-                    if (!is_within_resources(resources_root, local_rel) || !is_within_resources(resources_root, local_rel + ".part")) throw std::runtime_error("path escapes resources directory");
-                    done = Tool::HTTP::download(fmt::format("{}/asset?path={}", base_url, Tool::Crypto::encode(path)), part_path, max_asset_size, {}, 60, &dl -> cancelled);
-                    if (done && hash_file(part_path) != expected_hash) { done = false; failure = "hash mismatch"; }
-                }
-                catch (const std::exception& e) { done = false; failure = e.what(); }
-            }
-
-            std::error_code ec;
-            if (done) {
-                std::filesystem::remove(local_path, ec);
-                ec.clear();
-                std::filesystem::rename(part_path, local_path, ec);
-                if (ec) { done = false; failure = "cannot move downloaded file"; }
-            }
-            if (!done) {
-                std::error_code cleanup_ec;
-                std::filesystem::remove(part_path, cleanup_ec);
-            }
-
-            // The manager is gone (shutdown) - nothing left to report to
-            if (alive.expired()) return;
-            Engine::Core::get_singleton() -> enqueue([this, alive, dl, path, expected_hash, base_url, done, failure]() {
-                if (alive.expired()) return;
-                running_downloads--;
-                auto it = active_downloads.find(path);
-                if (it != active_downloads.end() && it -> second == dl) active_downloads.erase(it);
-                if (done) {
-                    for (const auto& g : dl -> groups) {
-                        // Skip if the group was cancelled after this download was dispatched.
-                        auto gen_it = dl -> gens.find(g);
-                        if (gen_it != dl -> gens.end() && group_generations[g] != gen_it -> second) continue;
-                        on_file_ready(path, g);
-                    }
-                    if (!is_downloading()) {
-                        log("sbox", "all assets ready");
-                        Tool::Event::emit("asset:ready", {});
-                    }
-                }
-                else if (dl -> cancelled.load()) {
-                    // A restarted resource may have attached its group after this download was cancelled, so fetch it again for those groups
-                    std::vector<std::pair<std::string, uint32_t>> live;
-                    for (const auto& g : dl -> groups) {
-                        auto gen_it = dl -> gens.find(g);
-                        if (gen_it != dl -> gens.end() && group_generations[g] == gen_it -> second) live.emplace_back(g, gen_it -> second);
-                    }
-                    if (live.empty()) log("sbox", fmt::format("download cancelled for `{}`", path));
-                    else {
-                        log("sbox", fmt::format("download restarted for `{}`", path));
-                        download_file(path, expected_hash, base_url, "");
-                        auto next = active_downloads.find(path);
-                        if (next != active_downloads.end()) {
-                            for (const auto& [g, gen] : live) {
-                                next -> second -> groups.insert(g);
-                                next -> second -> gens[g] = gen;
-                            }
-                        }
-                    }
-                }
-                else log("error", fmt::format("download failed for `{}`\n> Reason: {}", path, failure));
-                pump_downloads();
-            });
-        });
-        pump_downloads();
-    }
-
-    void Asset::pump_downloads() {
-        while (running_downloads < max_downloads && !download_queue.empty()) {
-            auto task = std::move(download_queue.front());
-            download_queue.pop_front();
-            running_downloads++;
-            std::thread(std::move(task)).detach();
-        }
-    }
-
+    // Misc //
+    #if defined(VSDK_Client)
     void Asset::cancel_group(const std::string& group) {
         int flagged = 0;
         for (auto& [path, dl] : active_downloads) {
@@ -534,18 +537,6 @@ namespace Vital::Manager {
         log("sbox", fmt::format("cancelled all downloads — {} stopped", active_downloads.size()));
     }
 
-    bool Asset::is_downloading(const std::string& path) const { return active_downloads.count(path) > 0; }
-    bool Asset::is_downloading() const { return !active_downloads.empty(); }
-    bool Asset::is_group_pending(const std::string& group) const { return group_pending_counts.count(group) > 0 && group_pending_counts.at(group) > 0; }
-    void Asset::set_server_http_ip(const std::string& ip) { server_http_ip = ip; }
-
-    // Each server gets its own client folder (`resources/<id>/`) so same-named resources from different servers never overwrite each other
-    // The id is the first 16 hex chars of sha256(ip:port): short, stable, unique per server and always filesystem-safe
-    void Asset::set_server_id(const std::string& ip, int port) {
-        server_id = Tool::Crypto::hash("sha256", fmt::format("{}:{}", ip, port)).substr(0, 16);
-    }
-    std::string Asset::get_resources_root() const { return server_id.empty() ? "resources" : fmt::format("resources/{}", server_id); }
-
     void Asset::queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer) {
         spawn_queue[name].push_back({ placeholder, authority_peer });
         log("sbox", fmt::format("queued placeholder spawn of `{}` ({} pending)",
@@ -559,7 +550,7 @@ namespace Vital::Manager {
         auto it = spawn_queue.find(loaded_name);
         if (it == spawn_queue.end()) return;
 
-        std::vector<Pending_Spawn> pending = std::move(it -> second);
+        std::vector<Internal::Pending_Spawn> pending = std::move(it -> second);
         spawn_queue.erase(it);
         const uint32_t gen = spawn_generation;
         Engine::Core::get_singleton() -> enqueue([this, loaded_name, gen, pending = std::move(pending)]() mutable {
@@ -581,9 +572,16 @@ namespace Vital::Manager {
         });
     }
 
+    void Asset::flush_ready_spawns() {
+        std::vector<std::string> ready;
+        for (const auto& [name, _] : spawn_queue) {
+            if (Engine::Model::is_model_loaded(name)) ready.push_back(name);
+        }
+        for (const auto& name : ready) flush_spawn_queue(name);
+        if (!ready.empty()) log("sbox", fmt::format("flushing ready spawns ({} model(s))", ready.size()));
+    }
+
     void Asset::clear_spawn_queue(const std::string& loaded_name) {
-        // Only drop this name — do not bump spawn_generation (that would cancel
-        // deferred hydrates for every other model still in flight).
         spawn_queue.erase(loaded_name);
     }
 
@@ -592,17 +590,7 @@ namespace Vital::Manager {
             if (it -> first.rfind(prefix, 0) == 0) it = spawn_queue.erase(it);
             else ++it;
         }
-        // Resource stop/restart: invalidate all deferred flushes from this life.
         ++spawn_generation;
-    }
-
-    void Asset::flush_ready_spawns() {
-        std::vector<std::string> ready;
-        for (const auto& [name, _] : spawn_queue) {
-            if (Engine::Model::is_model_loaded(name)) ready.push_back(name);
-        }
-        for (const auto& name : ready) flush_spawn_queue(name);
-        if (!ready.empty()) log("sbox", fmt::format("flushing ready spawns ({} model(s))", ready.size()));
     }
     #endif
 }
