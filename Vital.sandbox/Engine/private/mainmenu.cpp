@@ -33,7 +33,6 @@
 // Vital: Engine: Main_Menu //
 ///////////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     rapidjson::Document Main_Menu::Internal::default_settings() {
@@ -104,26 +103,18 @@ namespace Vital::Engine {
     }
 
     void Main_Menu::Internal::apply_settings(const rapidjson::Value& settings) {
-        // Window settings are only re-applied when they change, so sliders don't resize the window
         static std::string last_resolution;
         static std::string last_window_mode;
-
         std::string mode_str = last_window_mode.empty() ? "borderless" : last_window_mode;
-        if (settings.HasMember("window_mode") && settings["window_mode"].IsString()) {
-            mode_str = settings["window_mode"].GetString();
-        }
-
+        if (settings.HasMember("window_mode") && settings["window_mode"].IsString()) mode_str = settings["window_mode"].GetString();
         std::string res_str = last_resolution;
-        if (settings.HasMember("resolution") && settings["resolution"].IsString()) {
-            res_str = settings["resolution"].GetString();
-        }
+        if (settings.HasMember("resolution") && settings["resolution"].IsString())  res_str = settings["resolution"].GetString();
 
         const bool mode_changed = (mode_str != last_window_mode);
         const bool res_changed = (res_str != last_resolution);
         if (mode_changed || res_changed) {
             last_window_mode = mode_str;
             last_resolution = res_str;
-
             const auto mon = monitor_size();
             int w = 0, h = 0;
             const auto x = res_str.find('x');
@@ -143,7 +134,6 @@ namespace Vital::Engine {
             const godot::Vector2i screen_pos = Engine::Core::get_display_server() -> screen_get_position(screen);
             const bool native = (w >= screen_size.x - 2 && h >= screen_size.y - 2);
             Engine::Core::get_singleton() -> set_window_frame(mode_str != "fullscreen" && !native);
-
             if (mode_str == "fullscreen") Engine::Core::get_display_server() -> window_set_mode(godot::DisplayServer::WINDOW_MODE_EXCLUSIVE_FULLSCREEN);
             else if (native) {
                 Engine::Core::get_display_server() -> window_set_flag(godot::DisplayServer::WINDOW_FLAG_BORDERLESS, true);
@@ -374,6 +364,7 @@ namespace Vital::Engine {
         const int64_t now = Internal::now_ms();
         if (now < Internal::update_next.load()) return;
         if (Internal::update_running.exchange(true)) return;
+
         Internal::update_next.store(now + Internal::UPDATE_COOLDOWN_MS);
         Tool::Thread::create([this](Tool::Thread*) {
             Internal::load_staged();
@@ -674,6 +665,7 @@ namespace Vital::Engine {
         rapidjson::Document document;
         auto action = webview -> parse_action(message, document);
         if (action.empty()) return;
+        
         if (action == "ready") ready();
         else if (action == "hide") hide();
         else if (action == "drag") {
