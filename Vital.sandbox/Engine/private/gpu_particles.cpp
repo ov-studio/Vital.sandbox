@@ -258,14 +258,14 @@ namespace Vital::Engine {
 
         std::vector<godot::Ref<godot::Mesh>> collected;
         if (!component.empty()) {
-            auto node = model -> find_mesh_node(model, component);
+            auto node = model -> get_mesh_node(model, component);
             if (!node) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("component '{}' not found in model '{}'", component, model -> get_model_name()));
             if (node -> get_mesh().is_valid()) collected.push_back(node -> get_mesh());
         }
         else {
             for (const auto& path : model -> get_components()) {
                 if ((int)collected.size() >= godot::GPUParticles3D::MAX_DRAW_PASSES) break;
-                auto node = model -> find_mesh_node(model, path);
+                auto node = model -> get_mesh_node(model, path);
                 if (node && node -> get_mesh().is_valid()) collected.push_back(node -> get_mesh());
             }
         }
