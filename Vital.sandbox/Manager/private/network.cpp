@@ -868,11 +868,6 @@ namespace Vital::Manager {
         pending_transform_syncs[net_id] = { position, rotation, velocity, scale };
     }
 
-    void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
-        std::lock_guard<std::mutex> lock(state_mutex);
-        pending_shape_syncs[net_id] = { shape_type, params };
-    }
-
     void Network::defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state) {
         std::lock_guard<std::mutex> lock(state_mutex);
         pending_component_visible_syncs[net_id].emplace_back(component, state);
@@ -901,6 +896,11 @@ namespace Vital::Manager {
     void Network::defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths) {
         std::lock_guard<std::mutex> lock(state_mutex);
         pending_anim_layer_filter_syncs[net_id].emplace_back(layer, enabled, bone_paths);
+    }
+
+    void Network::defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params) {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        pending_shape_syncs[net_id] = { shape_type, params };
     }
 
     void Network::apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold) {
