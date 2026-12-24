@@ -141,7 +141,6 @@ namespace Vital::Manager {
 
             #if defined(VSDK_Client)
             godot::PackedByteArray sync_batch_buf;
-            std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3, godot::Vector3>> pending_transform_syncs;
             std::unordered_map<uint32_t, std::tuple<godot::Vector3, godot::Vector3, godot::Vector3>> pending_force_transform_syncs;
             std::unordered_map<uint32_t, uint32_t> pending_reparent_syncs;
@@ -152,6 +151,7 @@ namespace Vital::Manager {
             std::unordered_map<uint32_t, std::vector<Pending_Blendshape>> pending_blendshape_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, int, godot::String, bool, float, float, float>>> pending_anim_layer_syncs;
             std::unordered_map<uint32_t, std::vector<std::tuple<int, bool, std::vector<std::string>>>> pending_anim_layer_filter_syncs;
+            std::unordered_map<uint32_t, std::pair<godot::String, godot::Array>> pending_shape_syncs;
 
             int fps_limit_server = 0;
             int fps_limit_client = 0;
@@ -201,7 +201,6 @@ namespace Vital::Manager {
 
             template<typename Visitor>
             void visit_pending(Visitor&& visit) {
-                visit(pending_shape_syncs);
                 visit(pending_transform_syncs);
                 visit(pending_force_transform_syncs);
                 visit(pending_reparent_syncs);
@@ -212,6 +211,7 @@ namespace Vital::Manager {
                 visit(pending_blendshape_syncs);
                 visit(pending_anim_layer_syncs);
                 visit(pending_anim_layer_filter_syncs);
+                visit(pending_shape_syncs);
             }
             #endif
 
@@ -245,13 +245,13 @@ namespace Vital::Manager {
             void buffer_force_transform(uint32_t net_id, godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 scale = godot::Vector3(1, 1, 1));
             void defer_world_sync(uint32_t net_id, int value, bool dimension);
             void defer_transform_sync(uint32_t net_id, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale = godot::Vector3(1, 1, 1));
-            void defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params);
             void defer_component_visible_sync(uint32_t net_id, const godot::String& component, bool state);
             void defer_component_render_sync(uint32_t net_id, const godot::String& component, bool state);
             void defer_component_transform_sync(uint32_t net_id, const godot::String& component, const godot::Transform3D& transform);
             void defer_blendshape_sync(uint32_t net_id, const godot::String& component, const godot::String& blend_shape, float value);
             void defer_anim_layer_sync(uint32_t net_id, int layer, int mode, const godot::String& name, bool loop, float speed, float weight, float blend_time);
             void defer_anim_layer_filter_sync(uint32_t net_id, int layer, bool enabled, const std::vector<std::string>& bone_paths);
+            void defer_shape_sync(uint32_t net_id, const godot::String& shape_type, const godot::Array& params);
             void apply_sync_config(int rate, float buffer_delay_max, float jitter_margin, float snap_threshold);
             void apply_server_fps_limit(int limit);
             void connect_to_server(const std::string& ip, int port, int http_port = -1);
