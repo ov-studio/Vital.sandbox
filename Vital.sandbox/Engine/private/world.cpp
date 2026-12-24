@@ -16,11 +16,10 @@
 #include <Vital.sandbox/Engine/public/world.h>
 
 
-//////////////////////////
+///////////////////////////
 // Vital: Engine: World //
-//////////////////////////
+///////////////////////////
 
-// TODO: Improve
 namespace Vital::Engine {
     // Helpers //
     #if defined(VSDK_Client)
@@ -106,6 +105,7 @@ namespace Vital::Engine {
         auto key = space_key(dimension, interior);
         auto previous = node -> has_meta(META_WORLD) ? (uint32_t)(int64_t)node -> get_meta(META_WORLD) : 0u;
         if (previous == key) return;
+
         node -> set_meta(META_WORLD, (int64_t)key);
         Tool::Event::emit("entity:world_change", Tool::Stack({
             node,
@@ -120,6 +120,7 @@ namespace Vital::Engine {
         auto interior = get_interior(node);
         auto node_3d = godot::Object::cast_to<godot::Node3D>(node);
         if (node_3d) notify(node_3d, dimension, interior);
+
         #if defined(VSDK_Client)
         auto visible = is_visible(dimension, interior, viewer);
         if (node_3d && !godot::Object::cast_to<godot::Camera3D>(node)) {
