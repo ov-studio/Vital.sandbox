@@ -82,8 +82,8 @@ namespace Vital::Engine {
         const godot::PackedInt32Array joints = skin -> get_joints_original();
         auto inverse_binds = skin -> get_inverse_binds();
         const bool has_binds = inverse_binds.size() >= joints.size();
-
         std::unordered_map<int, godot::Transform3D> global_rest;
+    
         auto get_global_rest = [&](int node_index) {
             std::vector<int> chain;
             godot::Transform3D base;
