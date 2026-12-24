@@ -824,7 +824,7 @@ namespace Vital::Engine {
     void Model::apply_sync(godot::Vector3 position, godot::Vector3 rotation, godot::Vector3 velocity, godot::Vector3 scale) {
         if (!is_inside_tree()) return;
         if (Manager::Network::get_singleton() -> get_peer_id() == sync_authority) return;
-
+    
         sync_push_snapshot(position, rotation, velocity);
         set_scale(scale);
         sync_last_position = position;
