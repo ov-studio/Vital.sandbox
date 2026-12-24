@@ -18,7 +18,6 @@
 #include <Vital.sandbox/Manager/public/discord.h>
 #include <Vital.sandbox/Manager/public/kit.h>
 #include <Vital.sandbox/Manager/public/network.h>
-#include <Vital.sandbox/Tool/http.h>
 
 
 //////////////////////////////
