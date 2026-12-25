@@ -27,17 +27,7 @@
 #endif
 
 void setup() {
-    #if defined(VSDK_Client)
-    Vital::Tool::Event::bind("network:connect", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "connecting...");
-    });
-    Vital::Tool::Event::bind("network:connect:fail", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "failed to connect");
-    });
-    Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "disconnected cleanly");
-    });
-    #else
+    #if !defined(VSDK_Client)
     Vital::Tool::Event::bind("network:host", [](Vital::Tool::Stack) {
         Vital::Manager::Masterlist::get_singleton() -> start(Vital::Engine::Core::get_singleton() -> get_server_config());
     });
