@@ -291,7 +291,7 @@ namespace Vital::Manager {
             registered_assets.clear();
         }
         #if defined(VSDK_Client)
-            spawn_queue.clear();
+            Engine::Model::clear_spawn_queue_prefix("");
             group_pending_counts.clear();
             group_generations.clear();
             cancel_all();
@@ -532,7 +532,7 @@ namespace Vital::Manager {
         }
         group_pending_counts.erase(group);
         group_generations[group]++;
-        clear_spawn_queue_prefix(fmt::format(":{}/", group));
+        Engine::Model::clear_spawn_queue_prefix(fmt::format(":{}/", group));
         if (flagged > 0) log("sbox", fmt::format("cancelled group `{}` — {} download(s) stopped", group, flagged));
         else log("sbox", fmt::format("cancelled group `{}` — spawn queue cleared", group));
     }
@@ -543,56 +543,6 @@ namespace Vital::Manager {
         group_pending_counts.clear();
         for (auto& [g, gen] : group_generations) gen++;
         log("sbox", fmt::format("cancelled all downloads — {} stopped", active_downloads.size()));
-    }
-
-    void Asset::queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer) {
-        spawn_queue[name].push_back({ placeholder, authority_peer });
-        log("sbox", fmt::format("queued placeholder spawn of `{}` ({} pending)", name, spawn_queue[name].size()));
-        if (Engine::Model::is_model_loaded(name)) flush_spawn_queue(name);
-    }
-
-    void Asset::flush_spawn_queue(const std::string& loaded_name) {
-        auto it = spawn_queue.find(loaded_name);
-        if (it == spawn_queue.end()) return;
-
-        std::vector<Internal::Pending_Spawn> pending = std::move(it -> second);
-        spawn_queue.erase(it);
-        const uint32_t gen = spawn_generation;
-        Engine::Core::get_singleton() -> enqueue([this, loaded_name, gen, pending = std::move(pending)]() mutable {
-            if (gen != spawn_generation) {
-                log("sbox", fmt::format("spawn queue flush for `{}` skipped — stale generation", loaded_name));
-                return;
-            }
-            int hydrated = 0;
-            for (auto& entry : pending) {
-                auto placeholder = godot::Object::cast_to<Engine::Model>(godot::ObjectDB::get_instance(entry.placeholder));
-                if (!placeholder) continue;
-                placeholder -> hydrate(entry.authority_peer);
-                ++hydrated;
-            }
-            log("sbox", fmt::format("flushed spawn queue for `{}` ({} hydrated)", loaded_name, hydrated));
-        });
-    }
-
-    void Asset::flush_ready_spawns() {
-        std::vector<std::string> ready;
-        for (const auto& [name, _] : spawn_queue) {
-            if (Engine::Model::is_model_loaded(name)) ready.push_back(name);
-        }
-        for (const auto& name : ready) flush_spawn_queue(name);
-        if (!ready.empty()) log("sbox", fmt::format("flushing ready spawns ({} model(s))", ready.size()));
-    }
-
-    void Asset::clear_spawn_queue(const std::string& loaded_name) {
-        spawn_queue.erase(loaded_name);
-    }
-
-    void Asset::clear_spawn_queue_prefix(const std::string& prefix) {
-        for (auto it = spawn_queue.begin(); it != spawn_queue.end(); ) {
-            if (it -> first.rfind(prefix, 0) == 0) it = spawn_queue.erase(it);
-            else ++it;
-        }
-        ++spawn_generation;
     }
     #endif
 }
