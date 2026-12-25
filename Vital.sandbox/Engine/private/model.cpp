@@ -572,7 +572,7 @@ namespace Vital::Engine {
         if (scene.is_null()) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "unsupported or invalid model format");
         Internal::cache_loaded[name] = scene;
         #if defined(VSDK_Client)
-        Manager::Asset::get_singleton() -> flush_spawn_queue(name);
+        flush_spawn_queue(name);
         Engine::Core::get_singleton() -> enqueue([name]() {
             auto it = Internal::load_waiters.find(name);
             if (it == Internal::load_waiters.end()) return;
@@ -597,7 +597,7 @@ namespace Vital::Engine {
                 load(mn, base, file);
                 if (!was_loaded || Internal::cache_hashes[mn] != before) loaded.push_back(mn);
                 #if defined(VSDK_Client)
-                Manager::Asset::get_singleton() -> flush_spawn_queue(mn);
+                flush_spawn_queue(mn);
                 #endif
             }
             catch (...) { failed.push_back(file); }
@@ -614,7 +614,7 @@ namespace Vital::Engine {
             Manager::Resource::get_singleton() -> log("error", report);
         }
         #if defined(VSDK_Client)
-        Manager::Asset::get_singleton() -> flush_ready_spawns();
+        flush_ready_spawns();
         #endif
     }
 
@@ -641,11 +641,11 @@ namespace Vital::Engine {
         for (const auto& name : to_unload) {
             try { unload(name); } catch (...) {}
             #if defined(VSDK_Client)
-            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
+            clear_spawn_queue(name);
             #endif
         }
         #if defined(VSDK_Client)
-        Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(prefix);
+        clear_spawn_queue_prefix(prefix);
         #endif
         if (!to_unload.empty()) Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` unloaded {} model asset(s)", resource, to_unload.size()));
     }
@@ -799,7 +799,7 @@ namespace Vital::Engine {
         for (const auto& name : to_unload) {
             unload(name);
             #if defined(VSDK_Client)
-            Manager::Asset::get_singleton() -> clear_spawn_queue(name);
+            clear_spawn_queue(name);
             #endif
         }
         if (!to_unload.empty()) Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` pruned {} stale model asset(s) from cache", resource, to_unload.size()));
