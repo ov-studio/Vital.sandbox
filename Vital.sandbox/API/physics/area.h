@@ -102,40 +102,23 @@ namespace Vital::Sandbox::API {
                 std::weak_ptr<Instance> weak = instance;
 
                 auto key = Tool::to_std_string(reinterpret_cast<uint64_t>(instance -> body));
-
-                Tool::Event::bind(fmt::format("area:body_entered:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:enter", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:body_exited:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:leave", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:area_entered:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:enter", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:area_exited:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:leave", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:body_shape_entered:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:shape_enter", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:body_shape_exited:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:shape_leave", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:area_shape_entered:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:shape_enter", args.array[0].as<godot::Node3D*>());
-                });
-                Tool::Event::bind(fmt::format("area:area_shape_exited:{}", key), [weak](Tool::Stack args) mutable {
-                    auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
-                    resolve_entity(self, "area:shape_leave", args.array[0].as<godot::Node3D*>());
-                });
-
+                static constexpr std::pair<const char*, const char*> signals[] = {
+                    { "body_entered",       "area:enter"       },
+                    { "body_exited",        "area:leave"       },
+                    { "area_entered",       "area:enter"       },
+                    { "area_exited",        "area:leave"       },
+                    { "body_shape_entered", "area:shape_enter" },
+                    { "body_shape_exited",  "area:shape_leave" },
+                    { "area_shape_entered", "area:shape_enter" },
+                    { "area_shape_exited",  "area:shape_leave" }
+                };
+                
+                for (const auto& entry : signals) {
+                    Tool::Event::bind(fmt::format("area:{}:{}", entry.first, key), [weak, event = entry.second](Tool::Stack args) mutable {
+                        auto self = weak.lock(); if (!self || !Instance::find_unlocked(self) || args.array.size() < 1) return;
+                        resolve_entity(self, event, args.array[0].as<godot::Node3D*>());
+                    });
+                }
                 instance -> store(true);
                 return 1;
             });
