@@ -15,16 +15,11 @@
 // TODO: Remove later
 #pragma once
 #include <Vital.sandbox/Vital/entrypoint.h>
-#include <Vital.sandbox/API/core/model.h>
 
 
 /////////////
 // Events //
 /////////////
-
-#if !defined(VSDK_Client)
-#include <Vital.sandbox/Manager/public/masterlist.h>
-#endif
 
 void setup() {
     #if !defined(VSDK_Client)
