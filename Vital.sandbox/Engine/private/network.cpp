@@ -48,6 +48,10 @@ namespace Vital::Engine {
     }
     #endif
 
+    Engine::Model* Network::Internal::find_model(Engine::ISyncable* entity) {
+        return godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+    }
+
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
@@ -595,7 +599,7 @@ namespace Vital::Engine {
                 return;
             }
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             model -> apply_component_visible(Tool::to_std_string(component), state);
         #endif
@@ -611,7 +615,7 @@ namespace Vital::Engine {
                 return;
             }
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             model -> apply_component_rendered(Tool::to_std_string(component), state);
         #endif
@@ -627,7 +631,7 @@ namespace Vital::Engine {
                 return;
             }
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             model -> apply_component_transform(Tool::to_std_string(component), transform);
         #else
@@ -635,7 +639,7 @@ namespace Vital::Engine {
             int sender = Internal::rpc_sender();
             if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_component_transform", "component")) return;
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             if (!model -> apply_component_transform(Tool::to_std_string(component), transform)) return;
             Manager::Network::rpc_except(sender, "on_sync_component_transform", net_id, component, transform);
@@ -652,7 +656,7 @@ namespace Vital::Engine {
                 return;
             }
             
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value);
         #else
@@ -660,7 +664,7 @@ namespace Vital::Engine {
             int sender = Internal::rpc_sender();
             if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_blendshape", "blendshape")) return;
             
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             if (!model -> apply_blendshape_value(Tool::to_std_string(component), Tool::to_std_string(blend_shape), value)) return;
             Manager::Network::rpc_except(sender, "on_sync_blendshape", net_id, component, blend_shape, value);
@@ -676,7 +680,7 @@ namespace Vital::Engine {
                 return;
             }
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             std::string std_name = Tool::to_std_string(name);
             switch (mode) {
@@ -704,7 +708,7 @@ namespace Vital::Engine {
                 return;
             }
 
-            auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+            auto model = Internal::find_model(entity);
             if (!model) return;
             model -> apply_set_animation_layer_filter(layer, enabled, Tool::to_std_vector(bones));
         #else
@@ -712,7 +716,7 @@ namespace Vital::Engine {
             int sender = Internal::rpc_sender();
             if (Internal::reject_unauthorized(entity, sender, net_id, "on_sync_anim_layer_filter", "animation")) return;
             
-            if (auto model = godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity))) model -> apply_set_animation_layer_filter(layer, enabled, Tool::to_std_vector(bones));
+            if (auto model = Internal::find_model(entity)) model -> apply_set_animation_layer_filter(layer, enabled, Tool::to_std_vector(bones));
             Manager::Network::rpc(false, "on_sync_anim_layer_filter", net_id, layer, enabled, bones);
         #endif
     }
