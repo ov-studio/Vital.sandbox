@@ -59,28 +59,6 @@ void vsdk_initialize() {
     });
 
 
-    // Network //
-    #if defined(VSDK_Client)
-    Vital::Tool::Event::bind("network:connect:success", [](Vital::Tool::Stack) {
-        Vital::Engine::Model::on_connected();
-        #if defined(VSDK_Client)
-        Vital::Engine::Core::get_singleton() -> get_environment();
-        #endif
-        if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> enter_server();
-    });
-
-    Vital::Tool::Event::bind("network:server:disconnect", [](Vital::Tool::Stack) {
-        Vital::Engine::Core::get_singleton() -> reset();
-        if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
-    });
-
-    Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
-        Vital::Engine::Core::get_singleton() -> reset();
-        if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
-    });
-    #endif
-
-
     // Sandbox //
     Vital::Tool::Event::bind("sandbox:process", [](Vital::Tool::Stack arguments) {
         static bool network_initialized = false;
