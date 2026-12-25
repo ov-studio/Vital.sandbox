@@ -22,6 +22,9 @@
 #ifndef VSDK_KIT_REPO
 #define VSDK_KIT_REPO "ov-studio/Vital.kit"
 #endif
+#ifndef VSDK_VAULT_REPO
+#define VSDK_VAULT_REPO "ov-studio/Vital.vault"
+#endif
 #ifndef VSDK_VERSION_MAJOR
 #define VSDK_VERSION_MAJOR 0
 #endif
