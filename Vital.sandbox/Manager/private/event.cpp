@@ -88,7 +88,6 @@ void vsdk_initialize() {
     // Network //
     #if defined(VSDK_Client)
     Vital::Tool::Event::bind("network:connect:success", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("connected (peer {})", Vital::Manager::Network::get_singleton() -> get_peer_id()));
         Vital::Engine::Model::on_connected();
         #if defined(VSDK_Client)
         Vital::Engine::Core::get_singleton() -> get_environment();
@@ -97,13 +96,11 @@ void vsdk_initialize() {
     });
 
     Vital::Tool::Event::bind("network:server:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "lost connection to server");
         Vital::Engine::Core::get_singleton() -> reset();
         if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
     });
 
     Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "disconnected from server");
         Vital::Engine::Core::get_singleton() -> reset();
         if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
     });
