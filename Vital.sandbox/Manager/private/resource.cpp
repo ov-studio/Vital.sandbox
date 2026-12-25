@@ -77,6 +77,13 @@ namespace Vital::Manager {
         }
     }
 
+    void Resource::Internal::log_errors(const std::string& name, const std::string& headline, const std::vector<std::string>& errors) {
+        std::string report = fmt::format("resource `{}` {}\n", name, headline);
+        report += fmt::format("> Errors ({}):\n", errors.size());
+        for (const auto& err : errors) report += fmt::format("> {}\n", err);
+        Manager::Resource::get_singleton() -> log("error", report);
+    }
+
     bool Resource::Internal::validate_scripts(const std::string& name, std::vector<std::pair<std::string, std::string>>& sources) {
         Tool::assert_main_thread("Resource::Internal::validate_scripts");
         auto vm = Manager::Sandbox::get_singleton() -> get_vm();
@@ -100,10 +107,7 @@ namespace Vital::Manager {
             if (Resource::is_type(script.type)) sources.emplace_back(script.src, std::move(source));
         }
         if (!errors.empty()) {
-            std::string report = fmt::format("resource `{}` failed to start\n", name);
-            report += fmt::format("> Errors ({}):\n", errors.size());
-            for (const auto& err : errors) report += fmt::format("> {}\n", err);
-            Manager::Resource::get_singleton() -> log("error", report);
+            Internal::log_errors(name, "failed to start", errors);
             return false;
         }
         return true;
@@ -462,10 +466,7 @@ namespace Vital::Manager {
         {
             std::vector<std::string> reload_errors;
             if (!Internal::reload_manifest(name, reload_errors)) {
-                std::string report = fmt::format("resource `{}` failed to start\n", name);
-                report += fmt::format("> Errors ({}):\n", reload_errors.size());
-                for (const auto& err : reload_errors) report += fmt::format("> {}\n", err);
-                Manager::Resource::get_singleton() -> log("error", report);
+                Internal::log_errors(name, "failed to start", reload_errors);
                 return false;
             }
         }
@@ -474,10 +475,7 @@ namespace Vital::Manager {
             std::vector<std::string> errors;
             std::vector<std::string> stack;
             if (!Internal::resolve_dependencies(name, order, errors, stack)) {
-                std::string report = fmt::format("resource `{}` failed to start\n", name);
-                report += fmt::format("> Errors ({}):\n", errors.size());
-                for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                Manager::Resource::get_singleton() -> log("error", report);
+                Internal::log_errors(name, "failed to start", errors);
                 return false;
             }
             for (const auto& dependency : order) {
@@ -617,10 +615,7 @@ namespace Vital::Manager {
             std::vector<std::string> errors;
             if (!Internal::parse_manifest(resource, manifest, Resource::get_resource_base(name), errors)) {
                 if (!errors.empty()) {
-                    std::string report = fmt::format("resource `{}` skipped\n", name);
-                    report += fmt::format("> Errors ({}):\n", errors.size());
-                    for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                    Manager::Resource::get_singleton() -> log("error", report);
+                    Internal::log_errors(name, "skipped", errors);
                 }
                 else Manager::Resource::get_singleton() -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping", name));
                 continue;
@@ -663,10 +658,7 @@ namespace Vital::Manager {
             std::vector<std::string> errors;
             if (!Internal::reload_manifest(name, errors)) {
                 if (!errors.empty()) {
-                    std::string report = fmt::format("resource `{}` restart aborted\n", name);
-                    report += fmt::format("> Errors ({}):\n", errors.size());
-                    for (const auto& err : errors) report += fmt::format("> {}\n", err);
-                    Manager::Resource::get_singleton() -> log("error", report);
+                    Internal::log_errors(name, "restart aborted", errors);
                 }
                 else Manager::Resource::get_singleton() -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping restart", name));
                 return false;

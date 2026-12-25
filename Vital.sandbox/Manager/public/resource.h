@@ -66,6 +66,7 @@ namespace Vital::Manager {
                     static std::string chunk_name(const std::string& resource, const std::string& src);
                     static Tool::Stack pack_manifest(const Manifest& manifest);
                     static void unpack_manifest(const Tool::Stack& args, std::vector<Script>& scripts, std::vector<std::string>& files, std::vector<std::string>& models, std::vector<std::string>& dependencies);
+                    static void log_errors(const std::string& name, const std::string& headline, const std::vector<std::string>& errors);
                     static bool validate_scripts(const std::string& name, std::vector<std::pair<std::string, std::string>>& sources);
                     static void execute_scripts(const std::string& name, std::vector<std::pair<std::string, std::string>>& sources);
                     static void load_models(const std::string& name);
