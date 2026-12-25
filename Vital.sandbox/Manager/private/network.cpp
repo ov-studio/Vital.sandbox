@@ -1365,6 +1365,9 @@ namespace Vital::Manager {
         Internal::apply_peer_timeout(Internal::enet_peer_for(peer, 1));
         log("sbox", "connected (authenticated)");
         Internal::apply_window_icon(Internal::pending_logo);
+        Engine::Model::on_connected();
+        Engine::Core::get_singleton() -> get_environment();
+        if (Discord::has_singleton()) Discord::get_singleton() -> enter_server();
         Tool::Event::emit("network:connect:success", {});
     }
 
@@ -1389,8 +1392,9 @@ namespace Vital::Manager {
         }
         kicked = false;
         kick_reason.clear();
-        Tool::Event::emit("network:server:disconnect", status);
         Engine::Core::get_singleton() -> reset();
+        if (Discord::has_singleton()) Discord::get_singleton() -> leave_server();
+        Tool::Event::emit("network:server:disconnect", status);
     }
 
     #else
