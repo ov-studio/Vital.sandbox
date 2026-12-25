@@ -52,6 +52,7 @@ vendor_exclude = [
     "Vendor/godot-cpp"
 ]
 env.sources = (
+    env.RGlob("Vital",   "*.cpp") +
     env.RGlob("Tool",    "*.cpp") +
     env.RGlob("Sandbox", "*.cpp") +
     env.RGlob("Engine",  "*.cpp") +
