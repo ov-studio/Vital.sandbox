@@ -549,7 +549,7 @@ namespace Vital::Manager {
             vm -> clear_environment_id(name);
             #if defined(VSDK_Client)
             Engine::Model::unload_resource_models(name);
-            Manager::Asset::get_singleton() -> clear_spawn_queue_prefix(fmt::format(":{}/", name));
+            Engine::Model::clear_spawn_queue_prefix(fmt::format(":{}/", name));
             #endif
         }
         Manager::Resource::get_singleton() -> log("sbox", fmt::format("resource `{}` stopped", name));
