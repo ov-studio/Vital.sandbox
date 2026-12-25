@@ -17,6 +17,8 @@
 #include <Vital.sandbox/Manager/public/sandbox.h>
 #include <Vital.sandbox/Manager/public/asset.h>
 #include <Vital.sandbox/Manager/public/kit.h>
+#include <Vital.sandbox/Manager/public/discord.h>
+#include <Vital.sandbox/Manager/public/masterlist.h>
 #include <Vital.sandbox/Engine/public/syncable.h>
 #include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Engine/public/model.h>
@@ -265,8 +267,9 @@ namespace Vital::Manager {
         Internal::release_peer();
         Internal::reset_window_icon();
         Manager::Network::get_singleton() -> log("sbox", "disconnected");
-        Tool::Event::emit("network:disconnect", {});
         Engine::Core::get_singleton() -> reset();
+        if (Manager::Discord::has_singleton()) Manager::Discord::get_singleton() -> leave_server();
+        Tool::Event::emit("network:disconnect", {});
         return true;
     }
 
@@ -343,6 +346,10 @@ namespace Vital::Manager {
             Manager::Network::get_singleton() -> get_server_config().get_network_port()
         ));
         Tool::Event::emit("network:host", {});
+        Manager::Masterlist::get_singleton() -> start(config);
+        Manager::Asset::get_singleton() -> set_http_port(config.get_http_port());
+        Manager::Asset::get_singleton() -> start_http_server();
+        Tool::LocalServer::publish(config.get_network_port(), config.get_http_port());
         return true;
     }
 
