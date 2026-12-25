@@ -12,7 +12,6 @@
 // Imports //
 //////////////
 
-// TODO: Remove later
 #pragma once
 #include <Vital.sandbox/Vital/entrypoint.h>
 
@@ -61,21 +60,15 @@ void vsdk_initialize() {
 
     // Sandbox //
     Vital::Tool::Event::bind("sandbox:process", [](Vital::Tool::Stack arguments) {
-        static bool network_initialized = false;
-        if (!network_initialized) {
-            network_initialized = true;
-
-            #if !defined(VSDK_Client)
-                auto& server_config = Vital::Engine::Core::get_singleton() -> get_server_config();
-                server_config.load();
-                Vital::Manager::Network::get_singleton() -> host(server_config);
-                if (!Vital::Manager::Network::get_singleton() -> is_connected()) return;
-                
-                Vital::Manager::Asset::get_singleton() -> set_http_port(server_config.get_http_port());
-                Vital::Manager::Asset::get_singleton() -> start_http_server();
-                Vital::Tool::LocalServer::publish(server_config.get_network_port(), server_config.get_http_port());
-            #endif
+        #if !defined(VSDK_Client)
+        static bool hosted = false;
+        if (!hosted) {
+            hosted = true;
+            auto& server_config = Vital::Engine::Core::get_singleton() -> get_server_config();
+            server_config.load();
+            Vital::Manager::Network::get_singleton() -> host(server_config);
         }
+        #endif
 
         #if defined(VSDK_Client)
         Vital::Manager::Discord::get_singleton() -> process();
