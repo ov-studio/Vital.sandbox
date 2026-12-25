@@ -48,10 +48,6 @@ namespace Vital::Engine {
     }
     #endif
 
-    Engine::Model* Network::Internal::find_model(Engine::ISyncable* entity) {
-        return godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
-    }
-
     void Network::Internal::sync_world(int net_id, int value, bool dimension) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable((uint32_t)net_id);
         #if defined(VSDK_Client)
@@ -158,7 +154,13 @@ namespace Vital::Engine {
             }
         });
     }
+    #endif
 
+    Engine::Model* Network::Internal::find_model(Engine::ISyncable* entity) {
+        return godot::Object::cast_to<Engine::Model>(dynamic_cast<godot::Object*>(entity));
+    }
+
+    #if defined(VSDK_Client)
     godot::Node3D* Network::Internal::find_vehicle_node(uint32_t net_id) {
         Engine::ISyncable* entity = Manager::Network::get_singleton() -> find_syncable(net_id);
         if (!entity) return nullptr;
