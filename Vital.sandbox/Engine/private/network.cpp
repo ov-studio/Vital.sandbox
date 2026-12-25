@@ -411,7 +411,7 @@ namespace Vital::Engine {
                         object -> set_model_name(model_name);
                         object -> placeholder = true;
                         object -> set_visible(false);
-                        Manager::Asset::get_singleton() -> queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
+                        Engine::Model::queue_spawn(model_name, godot::ObjectID(object -> get_instance_id()), authority);
                     }
 
                     Engine::Core::get_singleton() -> add_child(object);
