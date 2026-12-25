@@ -366,6 +366,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> log("sbox", "server closed");
         Tool::LocalServer::retract_published(Manager::Network::get_singleton() -> get_server_config().get_network_port());
         Tool::Event::emit("network:close", {});
+        Manager::Masterlist::get_singleton() -> stop();
         return true;
     }
 
