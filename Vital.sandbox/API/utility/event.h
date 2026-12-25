@@ -25,7 +25,6 @@
 // Vital: API: Event //
 ////////////////////////
 
-// TODO: Improve
 namespace Vital::Sandbox::API {
     struct Event : vm_module {
         inline static const std::vector<std::string> base_scope = {"util", "event"};
@@ -39,10 +38,6 @@ namespace Vital::Sandbox::API {
             int subscription_count = 0;
             int priority = 0;
             bool remote = false;
-        };
-
-        struct Event_Entry {
-            std::vector<std::pair<int, Handler>> handlers;
         };
 
         enum class Fire_Mode {
@@ -75,8 +70,8 @@ namespace Vital::Sandbox::API {
         inline static constexpr int remote_timeout_ms = 30000;
         inline static constexpr int remote_sweep_interval_ms = 5000;
         inline static int dispatch_depth = 0;
-        inline static std::unordered_map<std::string, Event_Entry> buffer;
         inline static std::mutex mutex;
+        inline static std::unordered_map<std::string, std::vector<Handler>> buffer;
         inline static std::unordered_map<uint32_t, Pending_Remote> pending_remote;
         inline static std::atomic<uint32_t> serial_counter { 0 };
         inline static std::unordered_map<int, Reply_Callback> reply_callbacks;
@@ -94,11 +89,15 @@ namespace Vital::Sandbox::API {
             vm -> table_get_value("remote", idx); handler.remote = vm -> get_bool(-1); vm -> pop(1);
         }
 
-        static void insert_ordered(Event_Entry& entry, int ref, Handler handler) {
-            auto& vec = entry.handlers;
-            auto pos = vec.begin();
-            while (pos != vec.end() && pos -> second.priority >= handler.priority) ++pos;
-            vec.emplace(pos, ref, std::move(handler));
+        static void insert_ordered(std::vector<Handler>& handlers, Handler handler) {
+            auto pos = std::find_if(handlers.begin(), handlers.end(), [&](const Handler& other) { return other.priority < handler.priority; });
+            handlers.insert(pos, std::move(handler));
+        }
+
+        static std::vector<Handler> get_handlers(const std::string& name) {
+            std::lock_guard lock(mutex);
+            auto it = buffer.find(name);
+            return it != buffer.end() ? it -> second : std::vector<Handler>();
         }
 
         static Emit_Options read_emit_options(Machine* vm) {
@@ -134,19 +133,34 @@ namespace Vital::Sandbox::API {
             vm -> get_raw_reference(promise -> get_reference(promise -> self_reference()));
         }
 
-        static int store_stack_args(Machine* vm, const std::vector<Tool::Stack_Value>& array) {
-            int stack_top = vm -> get_count();
+        static void push_array(Machine* vm, const std::vector<Tool::Stack_Value>& array) {
             vm -> create_table();
-            int outer_idx = vm -> get_count();
+            const int table = vm -> get_count();
             for (int i = 0; i < static_cast<int>(array.size()); ++i) {
                 vm -> push_value(array[i]);
-                vm -> set_table_field(i + 1, outer_idx);
+                vm -> set_table_field(i + 1, table);
             }
-            int args_ref = vm -> set_raw_reference(-1);
-            vm -> pop(vm -> get_count() - stack_top);
+        }
+
+        static int store_stack_args(Machine* vm, const std::vector<Tool::Stack_Value>& array) {
+            const int top = vm -> get_count();
+            push_array(vm, array);
+            const int args_ref = vm -> set_raw_reference(-1);
+            vm -> pop(vm -> get_count() - top);
             return args_ref;
         }
-    
+
+        static std::vector<Tool::Stack_Value> collect_values(Machine* vm, const std::shared_ptr<API::Promise::Instance>& promise) {
+            std::vector<Tool::Stack_Value> values;
+            for (int i = 1; i <= promise -> values; ++i) {
+                vm -> get_raw_reference(promise -> get_reference(promise -> value_reference(i)));
+                std::unordered_set<const void*> visited;
+                values.emplace_back(vm -> collect_value(vm -> get_count(), visited));
+                vm -> pop(1);
+            }
+            return values;
+        }
+
         static void send_packet(const Tool::Stack& payload, int peer_id = 0) {
             #if defined(VSDK_Client)
                 Manager::Network::get_singleton() -> send_to_server(payload);
@@ -156,7 +170,6 @@ namespace Vital::Sandbox::API {
             #endif
         }
 
-        // Authenticated transport sender - written by Network::on_receive after the payload is decoded, so it can't be spoofed by the remote side
         static bool get_sender(const Tool::Stack& payload, int& sender) {
             auto ptr = payload.get("sender");
             if (!ptr || !ptr -> is<int32_t>()) return false;
@@ -203,8 +216,6 @@ namespace Vital::Sandbox::API {
             #if defined(VSDK_Client)
                 send_packet(payload, peer_id);
             #else
-            // Queue behind any entity spawn RPCs still pending from this frame (they are sent via Core::enqueue),
-            // so a remote event emitted right after creating an entity never reaches clients before the entity does
                 Vital::Engine::Core::get_singleton() -> enqueue([payload, peer_id]() { send_packet(payload, peer_id); });
             #endif
             return promise;
@@ -224,9 +235,9 @@ namespace Vital::Sandbox::API {
                 }
             }
             if (timed_out.empty()) return;
+
             auto vm = Manager::Sandbox::get_singleton() -> get_vm();
             if (!vm) return;
-
             for (auto& promise : timed_out) {
                 if (API::Promise::is_pending(promise)) API::Promise::settle(promise, API::Promise::State::Rejected, vm, 0, 0);
             }
@@ -236,10 +247,9 @@ namespace Vital::Sandbox::API {
             std::lock_guard lock(mutex);
             auto it = buffer.find(name);
             if (it == buffer.end()) return;
-            for (auto& [vref, vh] : it -> second.handlers) {
-                if (vref != ref) continue;
-                vh.subscription_count++;
-                if (vh.subscription_count >= vh.subscription_limit) exhausted.push_back(ref);
+            for (auto& handler : it -> second) {
+                if (handler.exec_ref != ref) continue;
+                if (++handler.subscription_count >= handler.subscription_limit) exhausted.push_back(ref);
                 return;
             }
         }
@@ -249,13 +259,27 @@ namespace Vital::Sandbox::API {
             std::lock_guard lock(mutex);
             auto it = buffer.find(name);
             if (it == buffer.end()) return;
-            for (auto vit = it -> second.handlers.begin(); vit != it -> second.handlers.end(); ) {
-                if (std::find(dead_refs.begin(), dead_refs.end(), vit -> first) != dead_refs.end()) {
-                    vm -> del_raw_reference(vit -> second.exec_ref);
-                    vit = it -> second.handlers.erase(vit);
+
+            auto& handlers = it -> second;
+            for (auto hit = handlers.begin(); hit != handlers.end(); ) {
+                if (std::find(dead_refs.begin(), dead_refs.end(), hit -> exec_ref) != dead_refs.end()) {
+                    vm -> del_raw_reference(hit -> exec_ref);
+                    hit = handlers.erase(hit);
                 }
-                else ++vit;
+                else ++hit;
             }
+        }
+
+        static void release_refs(const std::vector<int>& refs) {
+            if (!Manager::Sandbox::has_singleton()) return;
+            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
+            if (!vm) return;
+            if (dispatch_depth > 0) {
+                Machine::enqueue([refs]() { release_refs(refs); });
+                return;
+            }
+
+            for (int ref : refs) vm -> del_raw_reference(ref);
         }
 
         static void spawn_thread(Machine* vm, int exec_ref, int args_ref, std::shared_ptr<API::Promise::Instance> promise = nullptr, const std::string& env = "") {
@@ -282,11 +306,6 @@ namespace Vital::Sandbox::API {
             API::Thread::safe_resume(instance, n_args);
         }
 
-        // Exposes the authenticated transport sender to a handler as the `client` global of the environment the handler function itself runs in
-        // (its own `_ENV` upvalue, which can differ from the environment that registered it, e.g. a function passed in from another resource).
-        // `sender` > 0: remote-triggered (server build only), `client` = peer id. `sender` == 0: local emit, `client` = nil.
-        // The previous value is restored on scope exit, so nested emits and a resource's own `client` global stay intact.
-        // Note: for async handlers the value is only guaranteed until the handler's first yield - copy it into a local first.
         struct Client_Scope {
             Machine* vm = nullptr;
             int env_ref = LUA_NOREF;
@@ -297,7 +316,7 @@ namespace Vital::Sandbox::API {
                 const int base = vm -> get_count();
                 vm -> get_raw_reference(exec_ref);
                 if (!vm -> is_function(-1)) { vm -> pop(vm -> get_count() - base); return; }
-                // Find the handler's own environment; a function that never touches globals has no _ENV upvalue and cannot read `client`
+                
                 bool found = false;
                 for (int i = 1; ; ++i) {
                     const char* upname = vm -> get_upvalue(-1, i);
@@ -306,19 +325,20 @@ namespace Vital::Sandbox::API {
                     vm -> pop(1);
                 }
                 if (!found || !vm -> is_table(-1)) { vm -> pop(vm -> get_count() - base); return; }
-                // Only resource environments are touched, never an arbitrary table
+
                 vm -> push(-1);
                 vm -> get_raw_table(LUA_REGISTRYINDEX);
                 const bool registered = vm -> is_string(-1);
                 vm -> pop(1);
                 if (!registered) { vm -> pop(vm -> get_count() - base); return; }
+
                 const int env_idx = vm -> get_count();
                 vm -> push_string("client");
                 vm -> get_raw_table(env_idx);
                 const bool had_prev = !vm -> is_nil(-1);
-                // Local emit with nothing to hide: leave the environment untouched
                 if (sender <= 0 && !had_prev) { vm -> pop(vm -> get_count() - base); return; }
-                prev_ref = vm -> set_raw_reference(-1); // LUA_REFNIL when there was no previous value
+
+                prev_ref = vm -> set_raw_reference(-1);
                 vm -> pop(1);
                 vm -> push_string("client");
                 if (sender > 0) vm -> push_value(sender);
@@ -379,13 +399,13 @@ namespace Vital::Sandbox::API {
             return promise;
         }
 
-        static void fire_all(Machine* vm, std::vector<std::pair<int, Handler>> snapshot, const std::string& name, int args_ref, Fire_Mode mode, std::vector<std::shared_ptr<API::Promise::Instance>>* promises = nullptr, bool collect_all = false, int sender = 0) {
+        static void fire_all(Machine* vm, std::vector<Handler> snapshot, const std::string& name, int args_ref, Fire_Mode mode, std::vector<std::shared_ptr<API::Promise::Instance>>* promises = nullptr, bool collect_all = false, int sender = 0) {
             std::vector<int> exhausted;
             ++dispatch_depth;
-            for (auto& [ref, handler] : snapshot) {
+            for (auto& handler : snapshot) {
                 auto promise = fire_one(vm, handler, args_ref, mode, sender);
                 if (promise && promises) promises -> push_back(promise);
-                if (handler.subscription_limit > 0) bump_subscription(name, ref, exhausted);
+                if (handler.subscription_limit > 0) bump_subscription(name, handler.exec_ref, exhausted);
                 if (mode == Fire_Mode::EmitCallback && !collect_all) break;
             }
             --dispatch_depth;
@@ -401,18 +421,19 @@ namespace Vital::Sandbox::API {
                 root_vm -> create_table();
                 int tbl = root_vm -> get_count();
                 for (int i = 0; i < static_cast<int>(state -> results.size()); ++i) {
-                    auto& row = state -> results[i];
-                    root_vm -> create_table();
-                    int sub = root_vm -> get_count();
-                    for (int j = 0; j < static_cast<int>(row.size()); ++j) {
-                        root_vm -> push_value(row[j]);
-                        root_vm -> set_table_field(j + 1, sub);
-                    }
+                    push_array(root_vm, state -> results[i]);
                     root_vm -> set_table_field(i + 1, tbl);
                 }
-                int base = tbl;
-                API::Promise::settle(agg, API::Promise::State::Resolved, root_vm, base, 1);
+                API::Promise::settle(agg, API::Promise::State::Resolved, root_vm, tbl, 1);
             });
+        }
+
+        static void register_reply_callback(std::shared_ptr<API::Promise::Instance> promise, Reply_Callback cb) {
+            {
+                std::lock_guard lock(mutex);
+                reply_callbacks[promise -> id] = std::move(cb);
+            }
+            promise -> waiting.push_back(-1);
         }
 
         static std::shared_ptr<API::Promise::Instance> aggregate_promises(Machine* vm, std::vector<std::shared_ptr<API::Promise::Instance>>& per_handler) {
@@ -434,34 +455,16 @@ namespace Vital::Sandbox::API {
                 auto& promise = per_handler[i];
                 int slot = i;
                 if (!API::Promise::is_pending(promise)) {
-                    auto root_vm = vm -> get_root();
-                    for (int j = 1; j <= promise -> values; ++j) {
-                        root_vm -> get_raw_reference(promise -> get_reference(promise -> value_reference(j)));
-                        std::unordered_set<const void*> vis;
-                        agg_state -> results[slot].push_back(root_vm -> collect_value(root_vm -> get_count(), vis));
-                        root_vm -> pop(1);
-                    }
+                    agg_state -> results[slot] = collect_values(vm -> get_root(), promise);
                     if (++agg_state -> done == agg_state -> total) settle_aggregate(agg_state);
                     continue;
                 }
-                {
-                    std::lock_guard lock(mutex);
-                    reply_callbacks[promise -> id] = [agg_state, slot](Machine* root_vm, const Tool::Stack& results) {
-                        agg_state -> results[slot] = results.array;
-                        if (++agg_state -> done == agg_state -> total) settle_aggregate(agg_state);
-                    };
-                }
-                promise -> waiting.push_back(-1);
+                register_reply_callback(promise, [agg_state, slot](Machine* root_vm, const Tool::Stack& results) {
+                    agg_state -> results[slot] = results.array;
+                    if (++agg_state -> done == agg_state -> total) settle_aggregate(agg_state);
+                });
             }
             return agg;
-        }
-
-        static void register_reply_callback(std::shared_ptr<API::Promise::Instance> promise, Reply_Callback cb) {
-            {
-                std::lock_guard lock(mutex);
-                reply_callbacks[promise -> id] = std::move(cb);
-            }
-            promise -> waiting.push_back(-1);
         }
 
         static void dispatch_remote(Machine* vm, const Tool::Stack& payload) {
@@ -474,7 +477,6 @@ namespace Vital::Sandbox::API {
                 {
                     std::lock_guard lock(mutex);
                     auto it = pending_remote.find(serial);
-                    // Only the peer the request was sent to may settle it
                     if (it != pending_remote.end() && it -> second.peer == sender) {
                         promise = it -> second.promise;
                         pending_remote.erase(it);
@@ -483,15 +485,15 @@ namespace Vital::Sandbox::API {
                 if (!API::Promise::is_pending(promise)) return;
 
                 auto root_vm = vm -> get_root();
-                int base = root_vm -> get_count() + 1;
-                int count = static_cast<int>(payload.array.size());
-                for (auto& v : payload.array) root_vm -> push_value(v);
                 auto error_ptr = payload.get("__reply_error");
                 if (error_ptr && error_ptr -> is<bool>() && error_ptr -> as<bool>()) {
                     API::Promise::settle(promise, API::Promise::State::Rejected, root_vm, 0, 0);
                     return;
                 }
-                API::Promise::settle(promise, API::Promise::State::Resolved, root_vm, base, count);
+                
+                const int base = root_vm -> get_count() + 1;
+                for (auto& v : payload.array) root_vm -> push_value(v);
+                API::Promise::settle(promise, API::Promise::State::Resolved, root_vm, base, static_cast<int>(payload.array.size()));
                 return;
             }
 
@@ -518,7 +520,6 @@ namespace Vital::Sandbox::API {
             if (wants_reply && !to_serial(serial_ptr -> as<double>(), serial)) wants_reply = false;
             int reply_peer = 0;
             get_sender(payload, reply_peer);
-            // Handlers see `client` only for packets received by the server; the client never sees a sender
             #if defined(VSDK_Client)
             const int client_peer = 0;
             #else
@@ -526,16 +527,9 @@ namespace Vital::Sandbox::API {
             #endif
             auto collect_ptr = payload.get("__collect_all");
             bool collect_all = wants_reply && collect_ptr && collect_ptr -> is<bool>() && collect_ptr -> as<bool>();
-            std::vector<std::pair<int, Handler>> snapshot;
-            {
-                std::lock_guard lock(mutex);
-                auto it = buffer.find(name);
-                if (it != buffer.end()) snapshot = it -> second.handlers;
-            }
+            auto snapshot = get_handlers(name);
             #if !defined(VSDK_Client)
-            // Server: clients can only reach handlers registered with `remote = true`, every other handler is local-only.
-            // A callback with no remote handler left resolves empty instead of hanging
-            snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(), [](const std::pair<int, Handler>& entry) { return !entry.second.remote; }), snapshot.end());
+            snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(), [](const Handler& handler) { return !handler.remote; }), snapshot.end());
             #endif
 
             int args_ref = store_stack_args(vm, payload.array);
@@ -556,19 +550,13 @@ namespace Vital::Sandbox::API {
             if (promises.empty()) return;
 
             auto agg = aggregate_promises(vm, promises);
-            // Synchronous handlers settle their promise before we get here, and 'promise:settle' only fires for promises that are still pending - reply right away in that case
             if (!API::Promise::is_pending(agg)) {
                 auto root_vm = vm -> get_root();
-                Tool::Stack results;
-                std::unordered_set<const void*> visited;
-                for (int i = 1; i <= agg -> values; ++i) {
-                    root_vm -> get_raw_reference(agg -> get_reference(agg -> value_reference(i)));
-                    results.array.emplace_back(root_vm -> collect_value(root_vm -> get_count(), visited));
-                    root_vm -> pop(1);
-                }
-                send_reply(serial, reply_peer, &results.array, agg -> state == API::Promise::State::Rejected);
+                const auto results = collect_values(root_vm, agg);
+                send_reply(serial, reply_peer, &results, agg -> state == API::Promise::State::Rejected);
                 return;
             }
+
             std::weak_ptr<API::Promise::Instance> weak_agg = agg;
             register_reply_callback(agg, [serial, reply_peer, weak_agg](Machine* root_vm, const Tool::Stack& results) {
                 auto settled = weak_agg.lock();
@@ -602,12 +590,7 @@ namespace Vital::Sandbox::API {
                 if (!root_vm || !cb) return;
                 
                 Tool::Stack results;
-                std::unordered_set<const void*> visited;
-                for (int i = 1; i <= promise -> values; ++i) {
-                    root_vm -> get_raw_reference(promise -> get_reference(promise -> value_reference(i)));
-                    results.array.emplace_back(root_vm -> collect_value(root_vm -> get_count(), visited));
-                    root_vm -> pop(1);
-                }
+                results.array = collect_values(root_vm, promise);
                 cb(root_vm, results);
             });
 
@@ -628,9 +611,7 @@ namespace Vital::Sandbox::API {
                 auto vm = Manager::Sandbox::get_singleton() -> get_vm();
                 if (!vm) return;
 
-                for (auto& packet : queued) {
-                    dispatch_remote(vm, packet);
-                }
+                for (auto& packet : queued) dispatch_remote(vm, packet);
             });
 
             Tool::Event::bind("resource:stop", [](Tool::Stack args) {
@@ -655,12 +636,7 @@ namespace Vital::Sandbox::API {
                 if (!vm) return;
             
                 std::string name = args.array[0].as<std::string>();
-                std::vector<std::pair<int, Handler>> snapshot;
-                {
-                    std::lock_guard lock(mutex);
-                    auto it = buffer.find(name);
-                    if (it != buffer.end()) snapshot = it -> second.handlers;
-                }
+                auto snapshot = get_handlers(name);
                 if (snapshot.empty()) return;
 
                 int args_ref = store_stack_args(vm, stack -> array);
@@ -683,7 +659,7 @@ namespace Vital::Sandbox::API {
                 read_config(vm, 3, handler);
                 {
                     std::lock_guard lock(mutex);
-                    insert_ordered(buffer[name], handler.exec_ref, handler);
+                    insert_ordered(buffer[name], handler);
                 }
                 vm -> push_value(true);
                 return 1;
@@ -701,14 +677,14 @@ namespace Vital::Sandbox::API {
                     std::lock_guard lock(mutex);
                     auto it = buffer.find(name);
                     if (it != buffer.end()) {
-                        auto& vec = it -> second.handlers;
+                        auto& vec = it -> second;
                         for (auto vit = vec.begin(); vit != vec.end(); ++vit) {
                             vm -> get_raw_reference(lookup_ref);
-                            vm -> get_raw_reference(vit -> second.exec_ref);
+                            vm -> get_raw_reference(vit -> exec_ref);
                             bool eq = vm -> is_raw_equal(-1, -2);
                             vm -> pop(2);
                             if (!eq) continue;
-                            vm -> del_raw_reference(vit -> second.exec_ref);
+                            vm -> del_raw_reference(vit -> exec_ref);
                             vec.erase(vit);
                             removed = true;
                             break;
@@ -729,18 +705,12 @@ namespace Vital::Sandbox::API {
                 auto opts = read_emit_options(vm);
                 if (opts.remote) {
                     #if !defined(VSDK_Client)
-                    // TODO: Improve logs?? Reason: event.emit, use base_name call etc to automate?
                     verify_peer("event.emit", opts.peer_id, false);
                     #endif
                     send_remote_emit(vm, name, vm -> collect_args(opts.args_start), opts.peer_id, false);
                 }
                 else {
-                    std::vector<std::pair<int, Handler>> snapshot;
-                    {
-                        std::lock_guard lock(mutex);
-                        auto it = buffer.find(name);
-                        if (it != buffer.end()) snapshot = it -> second.handlers;
-                    }
+                    auto snapshot = get_handlers(name);
                     if (!snapshot.empty()) {
                         int args_ref = vm -> store_args(opts.args_start);
                         fire_all(vm, std::move(snapshot), name, args_ref, Fire_Mode::Emit);
@@ -773,8 +743,6 @@ namespace Vital::Sandbox::API {
                 auto opts = read_emit_options(vm);
                 if (opts.remote) {
                     #if !defined(VSDK_Client)
-                    // A peer that isn't connected is skipped: the promise is rejected right away instead of throwing,
-                    // so awaiting scripts get a failed result and keep running.
                     if (opts.peer_id > 0 && !Manager::Network::get_singleton() -> is_peer_valid(opts.peer_id)) {
                         Tool::log("warn", "Event.api", fmt::format("`event.emit_callback` skipped — peer {} is not connected", opts.peer_id));
                         auto rejected = API::Promise::make(vm);
@@ -782,21 +750,15 @@ namespace Vital::Sandbox::API {
                         push_promise(vm, rejected);
                         return 1;
                     }
-                    // TODO: Improve logs?? Reason: event.emit_callback, use base_name call etc to automate?
                     verify_peer("event.emit_callback", opts.peer_id, true);
                     #endif
+
                     auto promise = send_remote_emit(vm, name, vm -> collect_args(opts.args_start), opts.peer_id, true, opts.collect_all);
                     push_promise(vm, promise);
                     return 1;
                 }
 
-                std::vector<std::pair<int, Handler>> snapshot;
-                {
-                    std::lock_guard lock(mutex);
-                    auto it = buffer.find(name);
-                    if (it != buffer.end()) snapshot = it -> second.handlers;
-                }
-
+                auto snapshot = get_handlers(name);
                 int args_ref = vm -> store_args(opts.args_start);
                 std::vector<std::shared_ptr<API::Promise::Instance>> promises;
                 fire_all(vm, std::move(snapshot), name, args_ref, Fire_Mode::EmitCallback, &promises, opts.collect_all);
@@ -808,18 +770,14 @@ namespace Vital::Sandbox::API {
         }
 
         static void clean(const std::string& env) {
-            if (!Manager::Sandbox::has_singleton()) return;
-            auto vm = Manager::Sandbox::get_singleton() -> get_vm();
-            if (!vm) return;
-
-            std::vector<int> refs_to_delete;
+            std::vector<int> refs;
             {
                 std::lock_guard lock(mutex);
                 for (auto eit = buffer.begin(); eit != buffer.end(); ) {
-                    auto& vec = eit -> second.handlers;
+                    auto& vec = eit -> second;
                     for (auto vit = vec.begin(); vit != vec.end(); ) {
-                        if (vit -> second.env == env) {
-                            refs_to_delete.push_back(vit -> second.exec_ref);
+                        if (vit -> env == env) {
+                            refs.push_back(vit -> exec_ref);
                             vit = vec.erase(vit);
                         }
                         else ++vit;
@@ -828,22 +786,7 @@ namespace Vital::Sandbox::API {
                     else ++eit;
                 }
             }
-            if (refs_to_delete.empty()) return;
-
-            auto do_delete = std::make_shared<std::function<void()>>();
-            *do_delete = [refs_to_delete, do_delete]() {
-                if (!Manager::Sandbox::has_singleton()) return;
-                auto vm = Manager::Sandbox::get_singleton() -> get_vm();
-                if (!vm) return;
-
-                if (dispatch_depth > 0) {
-                    auto fn = do_delete;
-                    Machine::enqueue([fn]() { (*fn)(); });
-                    return;
-                }
-                for (int ref : refs_to_delete) vm -> del_raw_reference(ref);
-            };
-            (*do_delete)();
+            if (!refs.empty()) release_refs(refs);
         }
     };
 }
