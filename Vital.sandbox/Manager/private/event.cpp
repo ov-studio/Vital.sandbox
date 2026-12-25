@@ -21,29 +21,6 @@
 // Events //
 /////////////
 
-void setup() {
-    #if !defined(VSDK_Client)
-    Vital::Tool::Event::bind("network:host", [](Vital::Tool::Stack) {
-        Vital::Manager::Masterlist::get_singleton() -> start(Vital::Engine::Core::get_singleton() -> get_server_config());
-    });
-    
-    Vital::Tool::Event::bind("peer:join", [](Vital::Tool::Stack arguments) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} joined", arguments.array[0].as<int32_t>()));
-        Vital::Manager::Masterlist::get_singleton() -> refresh();
-    });
-
-    Vital::Tool::Event::bind("peer:leave", [](Vital::Tool::Stack arguments) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} left", arguments.array[0].as<int32_t>()));
-        Vital::Manager::Masterlist::get_singleton() -> refresh();
-    });
-
-    Vital::Tool::Event::bind("network:close", [](Vital::Tool::Stack) {
-        Vital::Tool::log("sbox", Vital::Manager::Network::Name, "server closed");
-        Vital::Manager::Masterlist::get_singleton() -> stop();
-    });
-    #endif
-}
-
 void vsdk_initialize() {
     // Core //
     Vital::Tool::Event::bind("core:preready", [](Vital::Tool::Stack arguments) {
@@ -63,7 +40,6 @@ void vsdk_initialize() {
         #endif
         Vital::Manager::Asset::get_singleton();
         Vital::Manager::Resource::get_singleton();
-        setup();
     });
 
     Vital::Tool::Event::bind("core:free", [](Vital::Tool::Stack arguments) {
