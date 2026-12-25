@@ -18,6 +18,7 @@
 #include <Vital.sandbox/Engine/public/image.h>
 #include <Vital.sandbox/API/base/node_3d.h>
 #include <Vital.sandbox/API/utility/file.h>
+#include <Vital.sandbox/API/core/texture.h>
 
 
 ///////////////////////////
@@ -463,10 +464,7 @@ namespace Vital::Sandbox::API {
                         .require(2, &Machine::is_string);
 
                     auto path = vm -> get_string(2);
-                    auto ref = path;
-                    auto base = API::File::assert_file(vm, path);
-                    auto texture = Vital::Engine::Texture::get_from_reference(ref);
-                    if (!texture) texture = Vital::Engine::Image::create(base, path, true, ref);
+                    auto texture = API::Texture::load(vm, path, true);
                     self -> light -> set_projector(texture -> get_texture());
                     vm -> push_value(path);
                     self -> set_reference(self -> value_reference("projector"), -1);

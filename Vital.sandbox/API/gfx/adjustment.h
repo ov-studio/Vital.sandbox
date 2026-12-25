@@ -17,6 +17,7 @@
 #include <Vital.sandbox/Manager/public/sandbox.h>
 #include <Vital.sandbox/Engine/public/image.h>
 #include <Vital.sandbox/API/utility/file.h>
+#include <Vital.sandbox/API/core/texture.h>
 
 
 /////////////////////////////
@@ -108,10 +109,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_string);
 
                 auto path = vm -> get_string(1);
-                auto ref = path;
-                auto base = API::File::assert_file(vm, path);
-                auto texture = Vital::Engine::Texture::get_from_reference(ref);
-                if (!texture) texture = Vital::Engine::Image::create(base, path, false, ref);
+                auto texture = API::Texture::load(vm, path, false);
                 godot::Ref<godot::Image> image = texture -> get_texture() -> get_image();
                 int img_w = image -> get_width();
                 int img_h = image -> get_height();

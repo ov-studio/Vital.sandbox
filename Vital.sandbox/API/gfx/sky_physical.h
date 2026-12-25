@@ -15,6 +15,7 @@
 #pragma once
 #if defined(VSDK_Client)
 #include <Vital.sandbox/API/gfx/sky.h>
+#include <Vital.sandbox/API/core/texture.h>
 
 
 ///////////////////////////////
@@ -195,10 +196,7 @@ namespace Vital::Sandbox::API {
                     .require(1, &Machine::is_string);
 
                 auto path = vm -> get_string(1);
-                auto ref = path;
-                auto base = API::File::assert_file(vm, path);
-                auto texture = Vital::Engine::Texture::get_from_reference(ref);
-                if (!texture) texture = Vital::Engine::Image::create(base, path, true, ref);
+                auto texture = API::Texture::load(vm, path, true);
                 Sky::ensure_material<godot::PhysicalSkyMaterial>() -> set_night_sky(texture -> get_texture());
                 vm -> push_value(path);
                 vm -> set_reference("sandbox", night_sky_reference, -1);

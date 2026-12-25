@@ -371,12 +371,9 @@ namespace Vital::Engine {
         godot::Vector2 pivot,
         const godot::Color& color
     ) {
-        try {
-            auto texture = Engine::Texture::get_from_reference(path);
-            if (!texture) texture = Engine::Image::create(path, path);
-            draw_material(position, size, texture, rotation, pivot, color);
-        }
-        catch (...) { std::rethrow_exception(std::current_exception()); }
+        auto texture = Engine::Texture::get_from_reference(path);
+        if (!texture) texture = Engine::Image::create(path, path);
+        draw_material(position, size, texture, rotation, pivot, color);
     }
 
     void Canvas::draw_material(

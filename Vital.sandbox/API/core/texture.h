@@ -15,7 +15,8 @@
 #pragma once
 #if defined(VSDK_Client)
 #include <Vital.sandbox/Manager/public/sandbox.h>
-#include <Vital.sandbox/Engine/public/texture.h>
+#include <Vital.sandbox/Engine/public/image.h>
+#include <Vital.sandbox/API/utility/file.h>
 
 
 //////////////////////////
@@ -33,6 +34,14 @@ namespace Vital::Sandbox::API {
             { "NEAREST_MIPMAP_ANISOTROPIC",  godot::CanvasItem::TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC },
             { "LINEAR_MIPMAP_ANISOTROPIC",   godot::CanvasItem::TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC  }
         };
+
+        static Vital::Engine::Texture* load(Machine* vm, std::string& path, bool mipmaps) {
+            const std::string reference = path;
+            const std::string base = API::File::assert_file(vm, path);
+            auto texture = Vital::Engine::Texture::get_from_reference(reference);
+            if (!texture) texture = Vital::Engine::Image::create(base, path, mipmaps, reference);
+            return texture;
+        }
 
         template<typename Instance>
         static void bind(Machine* vm) {}

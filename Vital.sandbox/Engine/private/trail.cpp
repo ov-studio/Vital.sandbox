@@ -296,12 +296,9 @@ namespace Vital::Engine {
     }
 
     void Trail::set_material(const std::string& path) {
-        try {
-            auto texture = Engine::Texture::get_from_reference(path);
-            if (!texture) texture = Engine::Image::create(path, path);
-            set_material(texture);
-        }
-        catch (...) { std::rethrow_exception(std::current_exception()); }
+        auto texture = Engine::Texture::get_from_reference(path);
+        if (!texture) texture = Engine::Image::create(path, path);
+        set_material(texture);
     }
 
     void Trail::set_material(const godot::Ref<godot::Texture2D>& value) {
