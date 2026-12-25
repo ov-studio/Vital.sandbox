@@ -31,14 +31,17 @@ void setup() {
     Vital::Tool::Event::bind("network:host", [](Vital::Tool::Stack) {
         Vital::Manager::Masterlist::get_singleton() -> start(Vital::Engine::Core::get_singleton() -> get_server_config());
     });
+    
     Vital::Tool::Event::bind("peer:join", [](Vital::Tool::Stack arguments) {
         Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} joined", arguments.array[0].as<int32_t>()));
         Vital::Manager::Masterlist::get_singleton() -> refresh();
     });
+
     Vital::Tool::Event::bind("peer:leave", [](Vital::Tool::Stack arguments) {
         Vital::Tool::log("sbox", Vital::Manager::Network::Name, fmt::format("peer {} left", arguments.array[0].as<int32_t>()));
         Vital::Manager::Masterlist::get_singleton() -> refresh();
     });
+
     Vital::Tool::Event::bind("network:close", [](Vital::Tool::Stack) {
         Vital::Tool::log("sbox", Vital::Manager::Network::Name, "server closed");
         Vital::Manager::Masterlist::get_singleton() -> stop();
@@ -107,16 +110,18 @@ void vsdk_initialize() {
     #endif
 
 
-    // Process //
+    // Sandbox //
     Vital::Tool::Event::bind("sandbox:process", [](Vital::Tool::Stack arguments) {
         static bool network_initialized = false;
         if (!network_initialized) {
             network_initialized = true;
+
             #if !defined(VSDK_Client)
                 auto& server_config = Vital::Engine::Core::get_singleton() -> get_server_config();
                 server_config.load();
                 Vital::Manager::Network::get_singleton() -> host(server_config);
                 if (!Vital::Manager::Network::get_singleton() -> is_connected()) return;
+                
                 Vital::Manager::Asset::get_singleton() -> set_http_port(server_config.get_http_port());
                 Vital::Manager::Asset::get_singleton() -> start_http_server();
                 Vital::Tool::LocalServer::publish(server_config.get_network_port(), server_config.get_http_port());
