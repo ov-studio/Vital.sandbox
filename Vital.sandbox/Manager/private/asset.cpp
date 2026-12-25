@@ -177,8 +177,7 @@ namespace Vital::Manager {
             return;
         }
 
-        struct Manifest_Entry { std::string path, hash, group; };
-        std::vector<Manifest_Entry> entries;
+        std::vector<Internal::Manifest_Entry> entries;
         try {
             for (int i = 0; i < count; i++) {
                 const std::string path_key = fmt::format("asset_path_{}", i);
