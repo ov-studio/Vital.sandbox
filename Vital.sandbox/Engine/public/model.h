@@ -75,6 +75,14 @@ namespace Vital::Engine {
                 };
 
 
+                #if defined(VSDK_Client)
+                struct Pending_Spawn {
+                    godot::ObjectID placeholder;
+                    int authority_peer = 1;
+                };
+                #endif
+
+
                 // Members //
                 #if defined(VSDK_Client)
                 inline static bool wireframe_all = false;
