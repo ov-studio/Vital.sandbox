@@ -16,9 +16,9 @@
 #include <Vital.sandbox/Vital/entrypoint.h>
 
 
-/////////////
-// Events //
-/////////////
+////////////////
+// SDK Hooks //
+////////////////
 
 void vsdk_initialize() {
     // Core //
