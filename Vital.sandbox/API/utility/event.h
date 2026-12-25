@@ -705,7 +705,7 @@ namespace Vital::Sandbox::API {
                 auto opts = read_emit_options(vm);
                 if (opts.remote) {
                     #if !defined(VSDK_Client)
-                    verify_peer("event.emit", opts.peer_id, false);
+                    verify_peer(id, opts.peer_id, false);
                     #endif
                     send_remote_emit(vm, name, vm -> collect_args(opts.args_start), opts.peer_id, false);
                 }
@@ -744,13 +744,13 @@ namespace Vital::Sandbox::API {
                 if (opts.remote) {
                     #if !defined(VSDK_Client)
                     if (opts.peer_id > 0 && !Manager::Network::get_singleton() -> is_peer_valid(opts.peer_id)) {
-                        Tool::log("warn", "Event.api", fmt::format("`event.emit_callback` skipped — peer {} is not connected", opts.peer_id));
+                        Tool::log("warn", "Event.api", fmt::format("`{}` skipped — peer {} is not connected", id, opts.peer_id));
                         auto rejected = API::Promise::make(vm);
                         API::Promise::settle(rejected, API::Promise::State::Rejected, vm, 0, 0);
                         push_promise(vm, rejected);
                         return 1;
                     }
-                    verify_peer("event.emit_callback", opts.peer_id, true);
+                    verify_peer(id, opts.peer_id, true);
                     #endif
 
                     auto promise = send_remote_emit(vm, name, vm -> collect_args(opts.args_start), opts.peer_id, true, opts.collect_all);
