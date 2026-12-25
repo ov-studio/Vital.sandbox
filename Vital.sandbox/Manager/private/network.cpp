@@ -1568,6 +1568,7 @@ namespace Vital::Manager {
         admitted_count = static_cast<int>(connected_peers.size());
         log("sbox", fmt::format("peer {} admitted", id));
         Manager::Sandbox::get_singleton() -> signal("peer:join", Tool::Stack_Value((int32_t)id));
+        Masterlist::get_singleton() -> refresh();
     }
 
     void Network::on_peer_disconnected(int id) {
@@ -1597,6 +1598,7 @@ namespace Vital::Manager {
                 }
             }
             Manager::Sandbox::get_singleton() -> signal("peer:leave", Tool::Stack_Value((int32_t)id));
+            Masterlist::get_singleton() -> refresh();
         }
     }
     #endif
