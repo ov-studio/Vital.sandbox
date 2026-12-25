@@ -105,10 +105,6 @@ void vsdk_initialize() {
         if (Vital::Manager::Discord::has_singleton()) Vital::Manager::Discord::get_singleton() -> leave_server();
     });
 
-    // Same full reset for a *manual* disconnect (leaving to a main menu /
-    // connecting to a different server) — previously nothing at all handled
-    // this event, so leaving on purpose skipped every bit of cleanup that a
-    // server-initiated drop got.
     Vital::Tool::Event::bind("network:disconnect", [](Vital::Tool::Stack) {
         Vital::Tool::log("sbox", Vital::Manager::Network::Name, "disconnected from server");
         Vital::Engine::Core::get_singleton() -> reset();
@@ -129,7 +125,6 @@ void vsdk_initialize() {
                 if (!Vital::Manager::Network::get_singleton() -> is_connected()) return;
                 Vital::Manager::Asset::get_singleton() -> set_http_port(server_config.get_http_port());
                 Vital::Manager::Asset::get_singleton() -> start_http_server();
-                // Announce to clients on this machine (main menu lists these), whatever ports the config picked
                 Vital::Tool::LocalServer::publish(server_config.get_network_port(), server_config.get_http_port());
             #endif
         }
