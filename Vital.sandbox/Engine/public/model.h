@@ -299,6 +299,13 @@ namespace Vital::Engine {
             void clear_material_proxies(const std::string& component, const std::string& material);
             void collect_mesh_nodes(godot::Node* node, std::vector<std::string>& out, const std::string& current_path);
             static std::vector<std::string> filter_resource_models(const std::string& resource, const std::vector<std::string>& files);
+            #if defined(VSDK_Client)
+            static void queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer = 1);
+            static void flush_spawn_queue(const std::string& loaded_name);
+            static void flush_ready_spawns();
+            static void clear_spawn_queue(const std::string& loaded_name);
+            static void clear_spawn_queue_prefix(const std::string& prefix);
+            #endif
 
 
             // Events //
