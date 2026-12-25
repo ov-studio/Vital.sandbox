@@ -1544,6 +1544,59 @@ namespace Vital::Engine {
         return validated;
     }
 
+    #if defined(VSDK_Client)
+    void Model::queue_spawn(const std::string& name, godot::ObjectID placeholder, int authority_peer) {
+        Internal::spawn_queue[name].push_back({ placeholder, authority_peer });
+        Tool::log("sbox", "Model.engine", fmt::format("queued placeholder spawn of `{}` ({} pending)", name, Internal::spawn_queue[name].size()));
+        if (is_model_loaded(name)) flush_spawn_queue(name);
+    }
+
+    void Model::flush_spawn_queue(const std::string& loaded_name) {
+        auto it = Internal::spawn_queue.find(loaded_name);
+        if (it == Internal::spawn_queue.end()) return;
+
+        std::vector<Internal::Pending_Spawn> pending = std::move(it -> second);
+        Internal::spawn_queue.erase(it);
+        const uint32_t gen = Internal::spawn_generation;
+        Engine::Core::get_singleton() -> enqueue([loaded_name, gen, pending = std::move(pending)]() mutable {
+            if (gen != Internal::spawn_generation) {
+                Tool::log("sbox", "Model.engine", fmt::format("spawn queue flush for `{}` skipped — stale generation", loaded_name));
+                return;
+            }
+            
+            int hydrated = 0;
+            for (auto& entry : pending) {
+                auto placeholder = godot::Object::cast_to<Model>(godot::ObjectDB::get_instance(entry.placeholder));
+                if (!placeholder) continue;
+                placeholder -> hydrate(entry.authority_peer);
+                ++hydrated;
+            }
+            Tool::log("sbox", "Model.engine", fmt::format("flushed spawn queue for `{}` ({} hydrated)", loaded_name, hydrated));
+        });
+    }
+
+    void Model::flush_ready_spawns() {
+        std::vector<std::string> ready;
+        for (const auto& [name, _] : Internal::spawn_queue) {
+            if (is_model_loaded(name)) ready.push_back(name);
+        }
+        for (const auto& name : ready) flush_spawn_queue(name);
+        if (!ready.empty()) Tool::log("sbox", "Model.engine", fmt::format("flushing ready spawns ({} model(s))", ready.size()));
+    }
+
+    void Model::clear_spawn_queue(const std::string& loaded_name) {
+        Internal::spawn_queue.erase(loaded_name);
+    }
+
+    void Model::clear_spawn_queue_prefix(const std::string& prefix) {
+        for (auto it = Internal::spawn_queue.begin(); it != Internal::spawn_queue.end(); ) {
+            if (it -> first.rfind(prefix, 0) == 0) it = Internal::spawn_queue.erase(it);
+            else ++it;
+        }
+        ++Internal::spawn_generation;
+    }
+    #endif
+
 
     // Events //
     void Model::on_connected() {
