@@ -87,6 +87,8 @@ namespace Vital::Engine {
                 #if defined(VSDK_Client)
                 inline static bool wireframe_all = false;
                 inline static godot::Ref<godot::ShaderMaterial> wireframe_material;
+                inline static uint32_t spawn_generation = 0;
+                inline static std::unordered_map<std::string, std::vector<Pending_Spawn>> spawn_queue;
                 #endif
                 inline static Models cache_loaded;
                 inline static std::unordered_map<std::string, std::string> cache_hashes;
