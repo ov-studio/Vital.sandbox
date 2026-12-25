@@ -159,6 +159,7 @@
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/udp_server.hpp>
+#include <godot_cpp/classes/tcp_server.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
 
 
