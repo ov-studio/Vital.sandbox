@@ -102,6 +102,10 @@ namespace Vital::Manager {
                     static std::vector<const Manifest*> get_all_resources();
                     static std::vector<const Manifest*> get_resources(State type);
                     static int32_t get_run_id(const std::string& name);
+                    #if !defined(VSDK_Client)
+                    static const std::string& get_package();
+                    static std::vector<std::string> get_package_bootstrap();
+                    #endif
 
 
                     // Setters //
@@ -161,6 +165,7 @@ namespace Vital::Manager {
             int get_resource_count(State type) const;
             static std::string get_resource_base(const std::string& name, bool require_running = false);
             static std::string get_resources_root();
+            static std::string get_resource_root_directory();
             static std::string get_resource_from_vm(Vital::Sandbox::Machine* vm);
             static std::pair<std::string, std::string> get_resource_scoped_path(Vital::Sandbox::Machine* vm, std::string path);
 
