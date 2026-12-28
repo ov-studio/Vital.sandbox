@@ -589,8 +589,8 @@ namespace Vital::Manager {
         Manager::Resource::get_singleton() -> log("sbox", "rescanning resources...");
         Manager::Resource::get_singleton() -> resources.clear();
         std::vector<std::string> contents;
-        try { contents = Tool::File::contents(Tool::get_directory(), "resources", true); }
-        catch (...) { Manager::Resource::get_singleton() -> log("error", "resource scan skipped — `resources/` directory not found"); return; }
+        try { contents = Tool::File::contents(Resource::get_resource_root_directory(), Resource::get_resources_root(), true); }
+        catch (...) { Manager::Resource::get_singleton() -> log("error", fmt::format("resource scan skipped — `{}/` directory not found", Resource::get_resources_root())); return; }
 
         std::unordered_map<std::string, int> resource_count;
         for (const auto& path : contents) resource_count[path.substr(path.find_last_of("/\\") + 1)]++;
@@ -814,7 +814,7 @@ namespace Vital::Manager {
     
             Engine::Core::get_singleton() -> enqueue([]() {
                 const auto& server_config = Manager::Network::get_singleton() -> get_server_config();
-                const std::vector<std::string> bootstrap = server_config.get_bootstrap();
+                const std::vector<std::string> bootstrap = Internal::get_package().empty() ? server_config.get_bootstrap() : Internal::get_package_bootstrap();
                 if (bootstrap.empty()) return;
                 Manager::Resource::get_singleton() -> log("sbox", fmt::format("bootstrapping {} resource(s)...", bootstrap.size()));
                 
@@ -917,7 +917,7 @@ namespace Vital::Manager {
     std::string Resource::get_resource_base(const std::string& name, bool require_running) {
         if (!is_name(name)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, "invalid resource name");
         if (require_running && !Manager::Resource::get_singleton() -> is_running(name)) throw Tool::Log::fetch("request-failed", Tool::Log::Type::error, fmt::format("resource `{}` not running", name));
-        return Tool::get_directory(get_resources_root(), name);
+        return fmt::format("{}/{}/{}", get_resource_root_directory(), get_resources_root(), name);
     }
 
     std::string Resource::get_resources_root() {
