@@ -383,82 +383,84 @@ namespace Vital::Engine {
                 });
             });
         #else
-            #if defined(VSDK_WINDOWS)
-                AllocConsole();
-                SetConsoleTitleA("Vital.server");
-                SetConsoleOutputCP(CP_UTF8);
-                SetConsoleCP(CP_UTF8);
-                freopen("CONOUT$", "w", stdout);
-                freopen("CONOUT$", "w", stderr);
-                freopen("CONIN$",  "r", stdin);
-                HANDLE hStdout = GetStdHandle(STD_OUTPUT_HANDLE);
-                HANDLE hStdin = GetStdHandle(STD_INPUT_HANDLE);
-                CONSOLE_FONT_INFOEX fontInfo = {};
-                fontInfo.cbSize = sizeof(fontInfo);
-                fontInfo.dwFontSize.Y = 18;
-                fontInfo.FontFamily = FF_DONTCARE;
-                fontInfo.FontWeight = FW_NORMAL;
-                wcscpy_s(fontInfo.FaceName, L"Cascadia Code");
-                if (!SetCurrentConsoleFontEx(hStdout, FALSE, &fontInfo)) {
-                    wcscpy_s(fontInfo.FaceName, L"Consolas");
-                    SetCurrentConsoleFontEx(hStdout, FALSE, &fontInfo);
-                }
-                COORD size = {120, 9999};
-                SetConsoleScreenBufferSize(hStdout, size);
-                SMALL_RECT rect = {0, 0, 119, 29};
-                SetConsoleWindowInfo(hStdout, TRUE, &rect);
-                DWORD out_mode, in_mode;
-                GetConsoleMode(hStdout, &out_mode);
-                SetConsoleMode(hStdout, out_mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN);
-                GetConsoleMode(hStdin, &in_mode);
-                stdin_original_mode = in_mode;
-                SetConsoleMode(hStdin, ENABLE_EXTENDED_FLAGS | ENABLE_PROCESSED_INPUT);
-            #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
-                tcgetattr(STDIN_FILENO, &stdin_termios);
-                struct termios term = stdin_termios;
-                term.c_lflag &= ~(ICANON | ECHO | ECHOE | ECHOK);
-                term.c_lflag |= ISIG;
-                term.c_cc[VMIN] = 1;
-                term.c_cc[VTIME] = 0;
-                tcsetattr(STDIN_FILENO, TCSANOW, &term);
-            #endif
+            if (!Tool::Singleplayer::is_active()) {
+                #if defined(VSDK_WINDOWS)
+                    AllocConsole();
+                    SetConsoleTitleA("Vital.server");
+                    SetConsoleOutputCP(CP_UTF8);
+                    SetConsoleCP(CP_UTF8);
+                    freopen("CONOUT$", "w", stdout);
+                    freopen("CONOUT$", "w", stderr);
+                    freopen("CONIN$",  "r", stdin);
+                    HANDLE hStdout = GetStdHandle(STD_OUTPUT_HANDLE);
+                    HANDLE hStdin = GetStdHandle(STD_INPUT_HANDLE);
+                    CONSOLE_FONT_INFOEX fontInfo = {};
+                    fontInfo.cbSize = sizeof(fontInfo);
+                    fontInfo.dwFontSize.Y = 18;
+                    fontInfo.FontFamily = FF_DONTCARE;
+                    fontInfo.FontWeight = FW_NORMAL;
+                    wcscpy_s(fontInfo.FaceName, L"Cascadia Code");
+                    if (!SetCurrentConsoleFontEx(hStdout, FALSE, &fontInfo)) {
+                        wcscpy_s(fontInfo.FaceName, L"Consolas");
+                        SetCurrentConsoleFontEx(hStdout, FALSE, &fontInfo);
+                    }
+                    COORD size = {120, 9999};
+                    SetConsoleScreenBufferSize(hStdout, size);
+                    SMALL_RECT rect = {0, 0, 119, 29};
+                    SetConsoleWindowInfo(hStdout, TRUE, &rect);
+                    DWORD out_mode, in_mode;
+                    GetConsoleMode(hStdout, &out_mode);
+                    SetConsoleMode(hStdout, out_mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN);
+                    GetConsoleMode(hStdin, &in_mode);
+                    stdin_original_mode = in_mode;
+                    SetConsoleMode(hStdin, ENABLE_EXTENDED_FLAGS | ENABLE_PROCESSED_INPUT);
+                #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
+                    tcgetattr(STDIN_FILENO, &stdin_termios);
+                    struct termios term = stdin_termios;
+                    term.c_lflag &= ~(ICANON | ECHO | ECHOE | ECHOK);
+                    term.c_lflag |= ISIG;
+                    term.c_cc[VMIN] = 1;
+                    term.c_cc[VTIME] = 0;
+                    tcsetattr(STDIN_FILENO, TCSANOW, &term);
+                #endif
 
-            stdin_running = true;
-            stdin_thread = std::thread([this]() {
-                update();
-                while (stdin_running) {
-                    #if defined(VSDK_WINDOWS)
-                        HANDLE hStdin = GetStdHandle(STD_INPUT_HANDLE);
-                        INPUT_RECORD rec;
-                        DWORD count;
-                        if (!ReadConsoleInputA(hStdin, &rec, 1, &count)) break;
-                        if (rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown) continue;
-                        char ch = rec.Event.KeyEvent.uChar.AsciiChar;
-                        WORD vk = rec.Event.KeyEvent.wVirtualKeyCode;
-                        if (vk == VK_RETURN) Internal::input_submit(this);
-                        else if (vk == VK_UP) Internal::input_history(this, true);
-                        else if (vk == VK_DOWN) Internal::input_history(this, false);
-                        else if (vk == VK_BACK) Internal::input_erase(this);
-                        else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
-                    #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
-                        char ch;
-                        ssize_t n = ::read(STDIN_FILENO, &ch, 1);
-                        if (n <= 0) break;
-                        if (ch == '\n' || ch == '\r') Internal::input_submit(this);
-                        else if (ch == '\033') {
-                            char seq[2];
-                            if (::read(STDIN_FILENO, &seq[0], 1) == 1 && seq[0] == '[' &&
-                                ::read(STDIN_FILENO, &seq[1], 1) == 1) {
-                                if (seq[1] == 'A') Internal::input_history(this, true);
-                                else if (seq[1] == 'B') Internal::input_history(this, false);
+                stdin_running = true;
+                stdin_thread = std::thread([this]() {
+                    update();
+                    while (stdin_running) {
+                        #if defined(VSDK_WINDOWS)
+                            HANDLE hStdin = GetStdHandle(STD_INPUT_HANDLE);
+                            INPUT_RECORD rec;
+                            DWORD count;
+                            if (!ReadConsoleInputA(hStdin, &rec, 1, &count)) break;
+                            if (rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown) continue;
+                            char ch = rec.Event.KeyEvent.uChar.AsciiChar;
+                            WORD vk = rec.Event.KeyEvent.wVirtualKeyCode;
+                            if (vk == VK_RETURN) Internal::input_submit(this);
+                            else if (vk == VK_UP) Internal::input_history(this, true);
+                            else if (vk == VK_DOWN) Internal::input_history(this, false);
+                            else if (vk == VK_BACK) Internal::input_erase(this);
+                            else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
+                        #elif defined(VSDK_MACOS) || defined(VSDK_LINUX)
+                            char ch;
+                            ssize_t n = ::read(STDIN_FILENO, &ch, 1);
+                            if (n <= 0) break;
+                            if (ch == '\n' || ch == '\r') Internal::input_submit(this);
+                            else if (ch == '\033') {
+                                char seq[2];
+                                if (::read(STDIN_FILENO, &seq[0], 1) == 1 && seq[0] == '[' &&
+                                    ::read(STDIN_FILENO, &seq[1], 1) == 1) {
+                                    if (seq[1] == 'A') Internal::input_history(this, true);
+                                    else if (seq[1] == 'B') Internal::input_history(this, false);
+                                }
                             }
-                        }
-                        else if (ch == 0x7F || ch == '\b') Internal::input_erase(this);
-                        else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
-                    #endif
-                }
-            });
-            stdin_thread.detach();
+                            else if (ch == 0x7F || ch == '\b') Internal::input_erase(this);
+                            else if (ch >= 0x20 && ch < 0x7F) Internal::input_type(this, ch);
+                        #endif
+                    }
+                });
+                stdin_thread.detach();
+            }
         #endif
 
         Tool::print_sink = [](const std::string& mode, const std::string& message) {
