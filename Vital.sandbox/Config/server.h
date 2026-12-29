@@ -118,6 +118,7 @@ namespace Vital::Config {
             std::string get_server_description() const { return get_str("server", "description", ""); }
             std::string get_server_logo() const { return get_str("server", "logo", ""); }
             std::string get_server_banner() const { return get_str("server", "banner", ""); }
+            std::string get_server_package() const { return get_str("server", "package", ""); }
             std::vector<std::string> get_server_tags() const {
                 std::vector<std::string> result;
                 if (!loaded || !yaml.has("server")) return result;
