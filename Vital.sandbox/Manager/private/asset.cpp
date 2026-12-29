@@ -13,6 +13,7 @@
 //////////////
 
 #include <Vital.sandbox/Manager/public/asset.h>
+#include <Vital.sandbox/Manager/public/resource.h>
 #include <Vital.sandbox/Manager/public/kit.h>
 #include <Vital.sandbox/Engine/public/model.h>
 
@@ -30,9 +31,9 @@ namespace Vital::Manager {
     bool Asset::Internal::is_within_resources(const std::string& root_dir, const std::string& path) {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const auto root = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), root_dir), ec);
+        const auto root = fs::weakly_canonical(root_dir, ec);
         if (ec) return false;
-        const auto target = fs::weakly_canonical(fmt::format("{}/{}", Tool::get_directory(), path), ec);
+        const auto target = fs::weakly_canonical(path, ec);
         if (ec) return false;
         const auto relative = target.lexically_relative(root);
         return !relative.empty() && *relative.begin() != "..";
@@ -60,7 +61,7 @@ namespace Vital::Manager {
     Asset::Asset() {
         #if !defined(VSDK_Client)
         http_server.set_port(Internal::HTTP_PORT);
-        http_server.set_bind_address("0.0.0.0");
+        http_server.set_bind_address(Tool::Singleplayer::is_active() ? Tool::Singleplayer::ADDRESS : "0.0.0.0");
         http_server.set_label(Name);
         #endif
     }
