@@ -589,8 +589,8 @@ namespace Vital::Engine {
         std::vector<std::string> loaded, failed;
         for (const auto& file : files) {
             if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, base, file)) continue;
             const std::string mn = fmt::format(":{}/{}", resource, file);
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
             try {
                 const bool was_loaded = is_model_loaded(mn);
                 const std::string before = was_loaded ? Internal::cache_hashes[mn] : "";
@@ -1535,10 +1535,11 @@ namespace Vital::Engine {
     }
 
     std::vector<std::string> Model::filter_resource_models(const std::string& resource, const std::vector<std::string>& files) {
+        const std::string base = Manager::Resource::get_resource_base(resource);
         std::vector<std::string> validated;
         for (const auto& file : files) {
             if (!Tool::Format::is_supported_extension(format_registry, file)) continue;
-            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, fmt::format("{}/{}/{}", Manager::Resource::get_resources_root(), resource, file))) continue;
+            if (!Tool::Format::is_supported_format(format_registry, Format::UNKNOWN, base, file)) continue;
             validated.push_back(file);
         }
         return validated;
