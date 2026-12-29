@@ -64,14 +64,14 @@ namespace Vital::Tool::Format {
     }
 
     template<typename F>
-    inline F get_format(const std::vector<Descriptor<F>>& registry, F unknown, const std::string& path) {
+    inline F get_format(const std::vector<Descriptor<F>>& registry, F unknown, const std::string& base, const std::string& path) {
         if (!is_supported_extension(registry, path)) return unknown;
-        const auto magic = Tool::File::read_magic(Tool::get_directory(), path, max_magic_size(registry));
+        const auto magic = Tool::File::read_magic(base, path, max_magic_size(registry));
         return get_format(registry, unknown, magic.ptr(), magic.size());
     }
 
     template<typename F>
-    inline bool is_supported_format(const std::vector<Descriptor<F>>& registry, F unknown, const std::string& path) {
-        return get_format(registry, unknown, path) != unknown;
+    inline bool is_supported_format(const std::vector<Descriptor<F>>& registry, F unknown, const std::string& base, const std::string& path) {
+        return get_format(registry, unknown, base, path) != unknown;
     }
 }
