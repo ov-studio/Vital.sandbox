@@ -138,15 +138,15 @@ namespace Vital::Config {
 
 
             // Network //
-            int get_network_port() const { return get_int("network", "port", 7777); }
-            int get_max_peers() const { return get_int("network", "max_peers", 32); }
-            int get_auth_rate_max() const { return std::clamp(get_int("network", "auth_rate_max", 6), 0, 1000); }
+            int get_network_port() const { return Tool::Singleplayer::is_active() ? Tool::Singleplayer::get_options() -> port : get_int("network", "port", 7777); }
+            int get_max_peers() const { return Tool::Singleplayer::is_active() ? 1 : get_int("network", "max_peers", 32); }
+            int get_auth_rate_max() const { return Tool::Singleplayer::is_active() ? 0 : std::clamp(get_int("network", "auth_rate_max", 6), 0, 1000); }
             int get_auth_rate_window() const { return std::clamp(get_int("network", "auth_rate_window", 10), 1, 3600); }
             int get_physics_tick_rate() const { return std::clamp(get_int("network", "physics_tick_rate", 60), 1, 120); }
 
 
             // HTTP //
-            int get_http_port() const { return get_int("http", "port", 7778); }
+            int get_http_port() const { return Tool::Singleplayer::is_active() ? Tool::Singleplayer::get_options() -> http_port : get_int("http", "port", 7778); }
 
 
             // Sync //
@@ -158,7 +158,7 @@ namespace Vital::Config {
 
 
             // Masterlist //
-            bool get_masterlist_enabled() const { return get_bool("masterlist", "enabled", false); }
+            bool get_masterlist_enabled() const { return !Tool::Singleplayer::is_active() && get_bool("masterlist", "enabled", false); }
             std::string get_masterlist_token() const { return get_str("masterlist", "token", ""); }
             std::string get_masterlist_url() const { return get_str("masterlist", "url", "https://api.vital-sandbox.com/masterlist"); }
 
