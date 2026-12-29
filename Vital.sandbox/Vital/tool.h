@@ -26,6 +26,7 @@
 #include <Vital.sandbox/Tool/database.h>
 #include <Vital.sandbox/Tool/http.h>
 #include <Vital.sandbox/Tool/localserver.h>
+#include <Vital.sandbox/Tool/singleplayer.h>
 #include <Vital.sandbox/Tool/inspect.h>
 #include <Vital.sandbox/Tool/crypto.h>
 #include <Vital.sandbox/Tool/shrinker.h>
