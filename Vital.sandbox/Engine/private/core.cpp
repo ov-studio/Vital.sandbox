@@ -61,6 +61,7 @@ namespace Vital::Engine {
                     http_server.set_label(Name);
                     http_server.add_mount("/cache", Tool::get_directory("cache"));
                     http_server.add_mount("/resources", Tool::get_directory("resources"));
+                    http_server.set_filter([](const std::string& path) { return path.rfind("/resources", 0) != 0 || Manager::Asset::get_singleton() -> is_served_path(path); });
                     http_server.start(true);
                     #endif
                     kit_ready.store(true);
