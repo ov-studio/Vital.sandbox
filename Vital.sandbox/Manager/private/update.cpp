@@ -335,7 +335,7 @@ namespace Vital::Manager {
 
     #if !defined(VSDK_Client)
     void Update::watch() {
-        if (timer || is_dev_build()) return;
+        if (timer || is_dev_build() || Tool::Singleplayer::is_active()) return;
         check();
         timer = Tool::Timer::create([](Tool::Timer*, int) { check(); }, check_interval_ms, 0);
     }
