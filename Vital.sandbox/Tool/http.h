@@ -212,6 +212,16 @@ namespace Vital::Tool::HTTP {
                 server -> Get(pattern, std::move(handler));
             }
             
+            void set_filter(std::function<bool(const std::string&)> allow) {
+                if (!server) server = std::make_unique<httplib::Server>();
+                server -> set_pre_routing_handler([allow](const httplib::Request& req, httplib::Response& res) {
+                    if (allow(req.path)) return httplib::Server::HandlerResponse::Unhandled;
+                    res.status = 404;
+                    res.set_content("Not found", "text/plain");
+                    return httplib::Server::HandlerResponse::Handled;
+                });
+            }
+
             void add_mount(const std::string& prefix, const std::string& directory) {
                 if (!server) server = std::make_unique<httplib::Server>();
                 server -> set_mount_point(prefix, directory);
