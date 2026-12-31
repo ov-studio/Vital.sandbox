@@ -438,6 +438,41 @@ namespace Vital::Manager {
         return it == run_ids.end() ? 0 : it -> second;
     }
 
+    #if !defined(VSDK_Client)
+    const std::string& Resource::Internal::get_package() {
+        static const std::string package = []() -> std::string {
+            std::string name;
+            if (Tool::Singleplayer::is_active()) name = Tool::Singleplayer::get_options() -> package;
+            if (name.empty()) name = Engine::Core::get_singleton() -> get_server_config().get_server_package();
+            if (!name.empty() && !is_name(name)) {
+                Tool::log("error", "Resource.manager", fmt::format("invalid package name `{}` — ignoring", name));
+                name.clear();
+            }
+            return name;
+        }();
+        return package;
+    }
+
+    std::vector<std::string> Resource::Internal::get_package_bootstrap() {
+        std::vector<std::string> result;
+        try {
+            Tool::YAML manifest;
+            manifest.parse(Tool::File::read_text(Resource::get_resource_root_directory(), "manifest.yaml"));
+            if (manifest.has("bootstrap") && manifest.get_root()["bootstrap"].is_seq()) {
+                for (ryml::ConstNodeRef node : manifest.get_root()["bootstrap"]) {
+                    std::string name;
+                    node >> name;
+                    result.push_back(name);
+                }
+            }
+        }
+        catch (const std::exception& e) { Manager::Resource::get_singleton() -> log("error", fmt::format("failed to read manifest of package `{}`\n> Reason: {}", Internal::get_package(), e.what())); }
+        catch (...) { Manager::Resource::get_singleton() -> log("error", fmt::format("failed to read manifest of package `{}`", Internal::get_package())); }
+        if (result.empty()) Manager::Resource::get_singleton() -> log("error", fmt::format("package `{}` has no `bootstrap` list — nothing to start", Internal::get_package()));
+        return result;
+    }
+    #endif
+
 
     // Setters //
     #if defined(VSDK_Client)
