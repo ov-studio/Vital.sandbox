@@ -92,7 +92,8 @@ namespace Vital::Manager {
             std::string failure;
             if (!dl -> cancelled.load()) {
                 try {
-                    if (!Internal::is_within_resources(resources_root, local_rel) || !Internal::is_within_resources(resources_root, local_rel + ".part")) throw std::runtime_error("path escapes resources directory");
+                    const std::string root_path = fmt::format("{}/{}", Tool::get_directory(), resources_root);
+                    if (!Internal::is_within_resources(root_path, local_path) || !Internal::is_within_resources(root_path, part_path)) throw std::runtime_error("path escapes resources directory");
                     done = Tool::HTTP::download(fmt::format("{}/asset?path={}", base_url, Tool::Crypto::encode(path)), part_path, Internal::MAX_ASSET_SIZE, {}, 60, &dl -> cancelled);
                     if (done && Internal::hash_file(part_path) != expected_hash) { done = false; failure = "hash mismatch"; }
                 }
@@ -314,7 +315,7 @@ namespace Vital::Manager {
             }
         }
         try {
-            const std::string full_path = fmt::format("{}/{}", Tool::get_directory(), path);
+            const std::string full_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), path);
             const std::string hash = Internal::hash_file(full_path);
             {
                 std::unique_lock lock(registered_assets_mutex);
