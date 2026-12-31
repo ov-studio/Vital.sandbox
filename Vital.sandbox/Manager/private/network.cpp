@@ -19,6 +19,8 @@
 #include <Vital.sandbox/Manager/public/kit.h>
 #include <Vital.sandbox/Manager/public/discord.h>
 #include <Vital.sandbox/Manager/public/masterlist.h>
+#include <Vital.sandbox/Manager/public/resource.h>
+#include <Vital.sandbox/Manager/public/vault.h>
 #include <Vital.sandbox/Engine/public/syncable.h>
 #include <Vital.sandbox/Engine/public/world.h>
 #include <Vital.sandbox/Engine/public/model.h>
