@@ -771,6 +771,7 @@ namespace Vital::Engine {
         rapidjson::Document document;
         auto action = webview -> parse_action(message, document);
         if (action.empty()) return;
+        
         if (action == "ready") ready();
         else if (action == "clear") clear(true);
         else if (action == "toggle") toggle();
