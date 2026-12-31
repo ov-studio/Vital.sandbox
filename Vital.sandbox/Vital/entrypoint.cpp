@@ -50,6 +50,7 @@ void vsdk_initialize() {
         Vital::Engine::Bind::free_singleton();
         Vital::Engine::Monitor::free_singleton();
         Vital::Manager::Discord::free_singleton();
+        Vital::Manager::Vault::free_singleton();
         #endif
         Vital::Engine::Console::free_singleton();
         Vital::Manager::Sandbox::free_singleton();
