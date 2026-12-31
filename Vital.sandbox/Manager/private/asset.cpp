@@ -289,7 +289,7 @@ namespace Vital::Manager {
             stop_http_server();
         #endif
         {
-            std::unique_lock lock(registered_assets_mutex);
+            std::unique_lock lock(mutex);
             registered_assets.clear();
         }
         #if defined(VSDK_Client)
@@ -307,7 +307,7 @@ namespace Vital::Manager {
     void Asset::register_asset(const std::string& path, const std::string& group, bool silenced) {
         if (!Internal::is_valid_asset_path(path)) { log("error", fmt::format("failed to register asset `{}` — invalid path", path)); return; }
         {
-            std::unique_lock lock(registered_assets_mutex);
+            std::unique_lock lock(mutex);
             auto existing = registered_assets.find(path);
             if (existing != registered_assets.end()) {
                 if (!group.empty()) existing -> second.group = group;
@@ -319,7 +319,7 @@ namespace Vital::Manager {
             const std::string full_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), path);
             const std::string hash = Internal::hash_file(full_path);
             {
-                std::unique_lock lock(registered_assets_mutex);
+                std::unique_lock lock(mutex);
                 registered_assets[path] = { hash, group };
             }
             if (!silenced) {
@@ -348,7 +348,7 @@ namespace Vital::Manager {
     void Asset::unregister_group(const std::string& group) {
         int count = 0;
         {
-            std::unique_lock lock(registered_assets_mutex);
+            std::unique_lock lock(mutex);
             for (auto it = registered_assets.begin(); it != registered_assets.end(); ) {
                 if (it -> second.group == group) { it = registered_assets.erase(it); count++; }
                 else ++it;
@@ -367,7 +367,7 @@ namespace Vital::Manager {
             std::replace(encoded.begin(), encoded.end(), ' ', '+');
             const std::string path = Tool::Crypto::decode(encoded);
             {
-                std::shared_lock lock(registered_assets_mutex);
+                std::shared_lock lock(mutex);
                 if (!registered_assets.count(path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             }
             const std::string root_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), Manager::Resource::get_resources_root());
@@ -407,7 +407,7 @@ namespace Vital::Manager {
             auto& allocator = document.GetAllocator();
             rapidjson::Value assets(rapidjson::kArrayType);
             {
-                std::shared_lock lock(registered_assets_mutex);
+                std::shared_lock lock(mutex);
                 for (auto& [path, entry] : registered_assets) {
                     rapidjson::Value item(rapidjson::kObjectType);
                     item.AddMember("path", rapidjson::Value(path.c_str(), static_cast<rapidjson::SizeType>(path.size()), allocator), allocator);
