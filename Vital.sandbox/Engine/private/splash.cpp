@@ -99,6 +99,7 @@ namespace Vital::Engine {
         rapidjson::Document document;
         auto action = webview -> parse_action(message, document);
         if (action.empty()) return;
+        
         if (action == "ready") ready();
         else if (action == "prehide") {
             Engine::Main_Menu::get_singleton() -> show();
