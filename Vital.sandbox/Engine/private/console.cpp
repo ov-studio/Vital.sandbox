@@ -236,7 +236,7 @@ namespace Vital::Engine {
     std::string Console::Internal::format_output(const std::string& mode, const std::string& message) {
         auto mode_badge = fetch_mode_badge(mode);
         const Tool::Stack mode_rgb = fetch_mode_color(mode);
-        const std::string ts_str = Tool::get_timestamp_clock();
+        const std::string timestamp = Tool::get_timestamp_clock();
 
         std::string normalized;
         normalized.reserve(message.size());
@@ -255,7 +255,7 @@ namespace Vital::Engine {
         };
 
         auto emit_code_block = [&](std::ostringstream& out, const std::vector<std::string>& lines) {
-            for (const auto& l : lines) out << format_line(mode_rgb, ts_str, mode_badge, fmt::format("> `{}`", l), true);
+            for (const auto& l : lines) out << format_line(mode_rgb, timestamp, mode_badge, fmt::format("> `{}`", l), true);
         };
 
         std::ostringstream oss;
@@ -278,7 +278,7 @@ namespace Vital::Engine {
                     emit_code_block(oss, code_lines);
                     code_lines.clear();
                     open_code = false;
-                    if (!after.empty()) oss << format_line(mode_rgb, ts_str, mode_badge, after, true);
+                    if (!after.empty()) oss << format_line(mode_rgb, timestamp, mode_badge, after, true);
                 }
                 else code_lines.push_back(raw_line);
                 continue;
@@ -290,7 +290,7 @@ namespace Vital::Engine {
                 std::string before = raw_line.substr(0, open_pos);
                 std::string code_start = raw_line.substr(open_pos + 1);
                 if (!before.empty()) {
-                    oss << format_line(mode_rgb, ts_str, mode_badge, before, !first);
+                    oss << format_line(mode_rgb, timestamp, mode_badge, before, !first);
                     first = false;
                 }
                 if (!code_start.empty()) code_lines.push_back(code_start);
@@ -298,7 +298,7 @@ namespace Vital::Engine {
                 first = false;
             }
             else {
-                oss << format_line(mode_rgb, ts_str, mode_badge, raw_line, !first);
+                oss << format_line(mode_rgb, timestamp, mode_badge, raw_line, !first);
                 first = false;
             }
         }
