@@ -33,40 +33,11 @@ namespace Vital::Manager {
 
 
     // Helpers //
-    std::string Vault::Internal::get_string(const rapidjson::Value& entry, const char* key) {
-        return entry.HasMember(key) && entry[key].IsString() ? entry[key].GetString() : "";
-    }
-
-    std::vector<std::string> Vault::Internal::get_list(const rapidjson::Value& entry, const char* key) {
-        std::vector<std::string> result;
-        if (!entry.HasMember(key) || !entry[key].IsArray()) return result;
-        for (const auto& value : entry[key].GetArray()) if (value.IsString()) result.emplace_back(value.GetString());
-        return result;
-    }
-
-    const rapidjson::Value* Vault::Internal::find(const rapidjson::Document& index, const std::string& id) {
-        if (index.HasParseError() || !index.IsObject() || !index.HasMember("resources") || !index["resources"].IsArray()) return nullptr;
-        for (const auto& entry : index["resources"].GetArray()) {
-            if (entry.IsObject() && get_string(entry, "id") == id) return &entry;
-        }
-        return nullptr;
-    }
-
     bool Vault::Internal::is_data(const std::filesystem::path& relative) {
         auto part = relative.begin();
         if (part == relative.end() || *part != "resources") return false;
         if (++part == relative.end() || ++part == relative.end() || *part != data_directory) return false;
         return ++part != relative.end();
-    }
-
-    std::map<std::string, std::string> Vault::Internal::hash_files(const std::filesystem::path& root) {
-        std::map<std::string, std::string> result;
-        for (const auto& item : std::filesystem::recursive_directory_iterator(root)) {
-            if (item.is_directory()) continue;
-            const std::filesystem::path relative = item.path().lexically_relative(root);
-            if (relative != record_file && !is_data(relative)) result[relative.generic_string()] = Tool::Crypto::hash_file("sha256", item.path().string());
-        }
-        return result;
     }
 
     bool Vault::Internal::is_current(const std::filesystem::path& target, const std::string& version) {
@@ -82,6 +53,20 @@ namespace Vital::Manager {
         return expected == hash_files(target);
     }
 
+    std::string Vault::Internal::get_string(const rapidjson::Value& entry, const char* key) {
+        return entry.HasMember(key) && entry[key].IsString() ? entry[key].GetString() : "";
+    }
+
+    std::vector<std::string> Vault::Internal::get_list(const rapidjson::Value& entry, const char* key) {
+        std::vector<std::string> result;
+        if (!entry.HasMember(key) || !entry[key].IsArray()) return result;
+
+        for (const auto& value : entry[key].GetArray()) {
+            if (value.IsString()) result.emplace_back(value.GetString());
+        }
+        return result;
+    }
+
     std::string Vault::Internal::get_commit(const rapidjson::Value& entry, const std::string& id) {
         const std::string commit = get_string(entry, "commit");
         const std::string url = get_string(entry, "archive_url");
@@ -90,6 +75,24 @@ namespace Vital::Manager {
         if (!pinned || url.rfind(download_prefix, 0) != 0 || url.find(commit) == std::string::npos) throw std::runtime_error(fmt::format("`{}` has no verified download", id));
         if (!path.empty() && !Tool::File::sanitize(path)) throw std::runtime_error(fmt::format("`{}` has an invalid path", id));
         return commit;
+    }
+
+    const rapidjson::Value* Vault::Internal::find(const rapidjson::Document& index, const std::string& id) {
+        if (index.HasParseError() || !index.IsObject() || !index.HasMember("resources") || !index["resources"].IsArray()) return nullptr;
+        for (const auto& entry : index["resources"].GetArray()) {
+            if (entry.IsObject() && get_string(entry, "id") == id) return &entry;
+        }
+        return nullptr;
+    }
+
+    std::map<std::string, std::string> Vault::Internal::hash_files(const std::filesystem::path& root) {
+        std::map<std::string, std::string> result;
+        for (const auto& item : std::filesystem::recursive_directory_iterator(root)) {
+            if (item.is_directory()) continue;
+            const std::filesystem::path relative = item.path().lexically_relative(root);
+            if (relative != record_file && !is_data(relative)) result[relative.generic_string()] = Tool::Crypto::hash_file("sha256", item.path().string());
+        }
+        return result;
     }
 
     void Vault::Internal::fetch(const rapidjson::Value& entry, const std::string& id, const std::filesystem::path& target) {
