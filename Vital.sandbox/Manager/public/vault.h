@@ -37,6 +37,12 @@ namespace Vital::Manager {
 
             // Internals //
             struct Internal {
+                struct Cleanup {
+                    std::filesystem::path zip, stage;
+                    ~Cleanup();
+                };
+
+
                 // Helpers //
                 static std::string get_string(const rapidjson::Value& entry, const char* key);
                 static std::vector<std::string> get_list(const rapidjson::Value& entry, const char* key);
