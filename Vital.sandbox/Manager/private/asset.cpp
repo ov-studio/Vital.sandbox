@@ -490,6 +490,25 @@ namespace Vital::Manager {
     bool Asset::is_group_pending(const std::string& group) const { 
         return group_pending_counts.count(group) > 0 && group_pending_counts.at(group) > 0; 
     }
+
+    bool Asset::is_path_served(const std::string& path) const {
+        if (path.rfind("/resources", 0) != 0) return true;
+        std::string root;
+        {
+            std::shared_lock lock(mutex);
+            root = fmt::format("/{}/", get_resources_root());
+        }
+        if (path.rfind(root, 0) != 0 || path.find_first_of("\\:") != std::string::npos) return false;
+
+        std::size_t start = root.size();
+        while (start < path.size()) {
+            std::size_t end = path.find('/', start);
+            if (end == std::string::npos) end = path.size();
+            if (end > start && (path[end - 1] == '.' || path[end - 1] == ' ')) return false;
+            start = end + 1;
+        }
+        return true;
+    }
     #endif
 
 
@@ -520,7 +539,13 @@ namespace Vital::Manager {
     }
 
     void Asset::set_server_id(const std::string& ip, int port) {
-        server_id = Tool::Crypto::hash("sha256", fmt::format("{}:{}", ip, port)).substr(0, 16);
+        std::unique_lock lock(mutex);
+        server_id = "multiplayer/" + Tool::Crypto::hash("sha256", fmt::format("{}:{}", ip, port)).substr(0, 16);
+    }
+
+    void Asset::set_server_singleplayer(const std::string& game) {
+        std::unique_lock lock(mutex);
+        server_id = fmt::format("singleplayer/{}/resources", game);
     }
     #endif
 
