@@ -839,9 +839,7 @@ namespace Vital::Manager {
                 }
                 else if (message == "resource:stop") {
                     log("sbox", fmt::format("resource `{}` stop received from server", name));
-                    Engine::Core::get_singleton() -> enqueue([name]() { 
-                        Internal::stop(name); 
-                    });
+                    Engine::Core::get_singleton() -> enqueue([name]() { Internal::stop(name); });
                 }
             });
         #else
