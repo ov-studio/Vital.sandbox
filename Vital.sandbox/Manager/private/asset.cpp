@@ -314,6 +314,7 @@ namespace Vital::Manager {
                 return;
             }
         }
+        
         try {
             const std::string full_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), path);
             const std::string hash = Internal::hash_file(full_path);
@@ -369,8 +370,9 @@ namespace Vital::Manager {
                 std::shared_lock lock(registered_assets_mutex);
                 if (!registered_assets.count(path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             }
-            if (!Internal::is_within_resources("resources", path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
-            const std::string full_path = fmt::format("{}/{}", Tool::get_directory(), path);
+            const std::string root_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), Manager::Resource::get_resources_root());
+            const std::string full_path = fmt::format("{}/{}", Manager::Resource::get_resource_root_directory(), path);
+            if (!Internal::is_within_resources(root_path, full_path)) { res.status = 404; res.set_content("Not found", "text/plain"); return; }
             std::ifstream file(full_path, std::ios::binary | std::ios::ate);
             if (!file) { res.status = 500; res.set_content("File read error", "text/plain"); return; }
 
