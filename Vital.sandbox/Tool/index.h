@@ -117,6 +117,16 @@ namespace Vital::Tool {
         return timestamp;
     }
 
+    inline std::string get_timestamp_clock() {
+        auto timestamp = get_timestamp();
+        return fmt::format(
+            "{:02d}:{:02d}:{:02d}",
+            timestamp.object.at("hour").as<int32_t>(),
+            timestamp.object.at("minute").as<int32_t>(),
+            timestamp.object.at("second").as<int32_t>()
+        );
+    }
+
     inline std::string get_timestamp_tag() {
         auto timestamp = get_timestamp();
         return fmt::format(
