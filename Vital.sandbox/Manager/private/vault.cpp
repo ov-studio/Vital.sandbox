@@ -166,8 +166,9 @@ namespace Vital::Manager {
         std::filesystem::rename(stage, target);
         std::filesystem::remove_all(old);
     }
+}
 
-
+namespace Vital::Manager {
     // Managers //
     void Vault::install(const std::string& id) {
         std::lock_guard<std::mutex> lock(mutex);
