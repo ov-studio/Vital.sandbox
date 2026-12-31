@@ -24,6 +24,14 @@
 
 #if defined(VSDK_Client)
 namespace Vital::Manager {
+    // Instantiators //
+    Vault::Internal::Cleanup::~Cleanup() {
+        std::error_code ec;
+        std::filesystem::remove(zip, ec);
+        std::filesystem::remove_all(stage, ec);
+    }
+
+
     // Helpers //
     std::string Vault::Internal::get_string(const rapidjson::Value& entry, const char* key) {
         return entry.HasMember(key) && entry[key].IsString() ? entry[key].GetString() : "";
@@ -88,14 +96,7 @@ namespace Vital::Manager {
         const std::filesystem::path cache(Tool::get_directory("cache", "vault"));
         const std::filesystem::path zip = cache / (id + ".zip");
         const std::filesystem::path stage = cache / id;
-        struct Cleanup {
-            std::filesystem::path zip, stage;
-            ~Cleanup() {
-                std::error_code ec;
-                std::filesystem::remove(zip, ec);
-                std::filesystem::remove_all(stage, ec);
-            }
-        } cleanup { zip, stage };
+        const Cleanup cleanup { zip, stage };
 
         Vault::log("sbox", fmt::format("downloading `{}`...", id));
         if (!Tool::HTTP::download(get_string(entry, "archive_url"), zip.string(), Tool::HTTP::DEFAULT_MAX_DOWNLOAD, {}, 600)) throw std::runtime_error(fmt::format("`{}` download failed", id));
@@ -103,10 +104,7 @@ namespace Vital::Manager {
 
         std::filesystem::path source;
         for (const auto& item : std::filesystem::directory_iterator(stage)) {
-            if (item.is_directory()) { 
-                source = item.path(); 
-                break; 
-            }
+            if (item.is_directory()) { source = item.path(); break; }
         }
         const std::string path = get_string(entry, "path");
         if (!path.empty()) source /= path;
