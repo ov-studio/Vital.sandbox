@@ -962,6 +962,17 @@ namespace Vital::Manager {
         return "resources";
     }
 
+    std::string Resource::get_resource_root_directory() {
+        #if !defined(VSDK_Client)
+        if (!Internal::get_package().empty()) {
+            if (!Tool::Singleplayer::is_active()) return Tool::get_directory("packages", Internal::get_package());
+            const std::string client = Tool::to_std_string(Tool::to_godot_string(Tool::get_directory()).get_base_dir());
+            return fmt::format("{}/resources/singleplayer/{}", client, Internal::get_package());
+        }
+        #endif
+        return Tool::get_directory();
+    }
+
     std::string Resource::get_resource_from_vm(Vital::Sandbox::Machine* vm) {
         Tool::assert_main_thread("Resource::get_resource_from_vm");
         return vm -> get_environment_id();
