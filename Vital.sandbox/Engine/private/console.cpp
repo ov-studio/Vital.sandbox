@@ -55,15 +55,7 @@ namespace Vital::Engine {
     }
 
     std::string Console::Internal::format_plain(const std::string& mode, const std::string& message) {
-        const Tool::Stack ts = Tool::get_timestamp();
-        return fmt::format(
-            "[{:02d}:{:02d}:{:02d}]   [{}]  {}",
-            ts.object.at("hour").as<int32_t>(),
-            ts.object.at("minute").as<int32_t>(),
-            ts.object.at("second").as<int32_t>(),
-            fetch_mode_badge(mode),
-            message
-        );
+        return fmt::format("[{}]   [{}]  {}", Tool::get_timestamp_clock(), fetch_mode_badge(mode), message);
     }
 
     std::string Console::Internal::fetch_version() {
@@ -244,13 +236,7 @@ namespace Vital::Engine {
     std::string Console::Internal::format_output(const std::string& mode, const std::string& message) {
         auto mode_badge = fetch_mode_badge(mode);
         const Tool::Stack mode_rgb = fetch_mode_color(mode);
-        const Tool::Stack ts = Tool::get_timestamp();
-        const std::string ts_str = fmt::format(
-            "{:02d}:{:02d}:{:02d}", 
-            ts.object.at("hour").as<int32_t>(), 
-            ts.object.at("minute").as<int32_t>(), 
-            ts.object.at("second").as<int32_t>()
-        );
+        const std::string ts_str = Tool::get_timestamp_clock();
 
         std::string normalized;
         normalized.reserve(message.size());
