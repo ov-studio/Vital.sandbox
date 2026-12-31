@@ -101,7 +101,7 @@ namespace Vital::Manager {
         const std::filesystem::path stage = cache / id;
         const Cleanup cleanup { zip, stage };
 
-        Vault::log("sbox", fmt::format("downloading `{}`...", id));
+        Manager::Vault::get_singleton() -> log("sbox", fmt::format("downloading `{}`...", id));
         if (!Tool::HTTP::download(get_string(entry, "archive_url"), zip.string(), Tool::HTTP::DEFAULT_MAX_DOWNLOAD, {}, 600)) throw std::runtime_error(fmt::format("`{}` download failed", id));
         if (!Manager::Kit::get_singleton() -> extract(zip.string(), stage.string())) throw std::runtime_error(fmt::format("`{}` extraction failed", id));
 
