@@ -123,6 +123,7 @@ namespace Vital::Manager {
             bool is_downloading(const std::string& path) const;
             bool is_downloading() const;
             bool is_group_pending(const std::string& group) const;
+            bool is_path_served(const std::string& path) const;
             #endif
 
 
@@ -140,6 +141,7 @@ namespace Vital::Manager {
             #else
             void set_server_http_ip(const std::string& ip);
             void set_server_id(const std::string& ip, int port);
+            void set_server_singleplayer(const std::string& game);
             #endif
 
 
