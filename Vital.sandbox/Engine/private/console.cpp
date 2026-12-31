@@ -530,6 +530,7 @@ namespace Vital::Engine {
             webview = nullptr;
         #else
             stdin_running = false;
+            if (Tool::Singleplayer::is_active()) return;
             #if defined(VSDK_WINDOWS)
                 HANDLE hStdin = GetStdHandle(STD_INPUT_HANDLE);
                 SetConsoleMode(hStdin, stdin_original_mode);
@@ -666,6 +667,7 @@ namespace Vital::Engine {
             if (cmd == "restart_all") { Manager::Resource::get_singleton() -> restart_all(); return true; }
             if (cmd == "shutdown") { Engine::Core::get_singleton() -> shutdown(); return true; }
             #else
+            if (cmd == "singleplayer") { Manager::Network::get_singleton() -> start_singleplayer(tokens.size() > 1 ? tokens[1] : std::string()); return true; }
             if (cmd == "connect") { Manager::Network::get_singleton() -> connect_to_server(tokens[1], std::atoi(tokens[2].c_str())); return true; }
             if (cmd == "reconnect") { Manager::Network::get_singleton() -> reconnect(); return true; }
             if (cmd == "disconnect") { Manager::Network::get_singleton() -> disconnect_from_server(); return true; }
@@ -703,19 +705,12 @@ namespace Vital::Engine {
                 document.AddMember("message", rapidjson::Value(message.c_str(), alloc), alloc);
                 webview -> emit(document);
                 #if defined(VSDK_Debug)
-                const Tool::Stack ts = Tool::get_timestamp();
-                godot::UtilityFunctions::print_rich(Tool::to_godot_string(fmt::format(
-                    "[color=#808080][{:02d}:{:02d}:{:02d}]   [{}]  {}[/color]",
-                    ts.object.at("hour").as<int32_t>(),
-                    ts.object.at("minute").as<int32_t>(),
-                    ts.object.at("second").as<int32_t>(),
-                    Internal::fetch_mode_badge(mode),
-                    message
-                )));
+                godot::UtilityFunctions::print_rich(Tool::to_godot_string(fmt::format("[color=#808080]{}[/color]", Internal::format_plain(mode, message))));
                 #endif
             }
         #else
-            {
+            if (Tool::Singleplayer::is_active()) godot::UtilityFunctions::print(Tool::to_godot_string(Internal::format_plain(mode, message)));
+            else {
                 std::lock_guard<std::mutex> lock(mutex);
                 const int cursor_col = 5 + static_cast<int>(stdin_buffer.size());
                 std::ostringstream out;
