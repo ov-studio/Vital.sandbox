@@ -70,7 +70,7 @@ namespace Vital::Manager {
 
 
             // Members //
-            mutable std::shared_mutex registered_assets_mutex;
+            mutable std::shared_mutex mutex;
             std::unordered_map<std::string, Internal::Asset_Entry> registered_assets;
             #if defined(VSDK_Client)
             std::unordered_map<std::string, std::shared_ptr<Internal::Download>> active_downloads;
