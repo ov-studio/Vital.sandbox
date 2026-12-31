@@ -692,9 +692,7 @@ namespace Vital::Manager {
         {
             std::vector<std::string> errors;
             if (!Internal::reload_manifest(name, errors)) {
-                if (!errors.empty()) {
-                    Internal::log_errors(name, "restart aborted", errors);
-                }
+                if (!errors.empty()) Internal::log_errors(name, "restart aborted", errors);
                 else Manager::Resource::get_singleton() -> log("error", fmt::format("resource `{}` has no valid `scripts` section — skipping restart", name));
                 return false;
             }
@@ -841,7 +839,9 @@ namespace Vital::Manager {
                 }
                 else if (message == "resource:stop") {
                     log("sbox", fmt::format("resource `{}` stop received from server", name));
-                    Engine::Core::get_singleton() -> enqueue([name]() { Internal::stop(name); });
+                    Engine::Core::get_singleton() -> enqueue([name]() { 
+                        Internal::stop(name); 
+                    });
                 }
             });
         #else
@@ -855,6 +855,7 @@ namespace Vital::Manager {
                 
                 int count = 0;
                 for (const auto& name : bootstrap) {
+                    if (Manager::Resource::get_singleton() -> is_running(name)) continue;
                     if (Internal::start(name)) count++;
                 }
                 Manager::Resource::get_singleton() -> log("sbox", fmt::format("bootstrap complete — {} resource(s) started", count));
