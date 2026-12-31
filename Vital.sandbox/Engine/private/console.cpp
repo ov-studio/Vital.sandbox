@@ -54,6 +54,18 @@ namespace Vital::Engine {
         );
     }
 
+    std::string Console::Internal::format_plain(const std::string& mode, const std::string& message) {
+        const Tool::Stack ts = Tool::get_timestamp();
+        return fmt::format(
+            "[{:02d}:{:02d}:{:02d}]   [{}]  {}",
+            ts.object.at("hour").as<int32_t>(),
+            ts.object.at("minute").as<int32_t>(),
+            ts.object.at("second").as<int32_t>(),
+            fetch_mode_badge(mode),
+            message
+        );
+    }
+
     std::string Console::Internal::fetch_version() {
         std::ostringstream oss;
         oss << "Version:\n";
