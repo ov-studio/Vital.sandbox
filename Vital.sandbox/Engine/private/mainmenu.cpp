@@ -265,6 +265,7 @@ namespace Vital::Engine {
             const std::string reason = text("reason");
             std::string message;
             if (reason == "version-mismatch") message = fmt::format("Version mismatch: the server runs {} and this client is {}. Update so both are on the same major version.", text("server_sdk"), text("client_sdk"));
+            else if (reason.rfind("singleplayer", 0) == 0) message = text("message");
             else if (reason == "connect-error") message = "Could not reach the server. Check the address and port.";
             else if (reason == "no-previous-server") message = "There is no previous server to reconnect to.";
             else message = "The server did not respond or refused the connection. If the server was just updated, check that both run the same version.";
