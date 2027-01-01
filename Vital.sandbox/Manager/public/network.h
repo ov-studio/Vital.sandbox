@@ -66,14 +66,18 @@ namespace Vital::Manager {
                     // Helpers //
                     static godot::SceneMultiplayer* get_scene_multiplayer();
                     static const std::vector<std::pair<const char*, const char*>>& get_signal_bindings();
+                    #if defined(VSDK_Client)
+                    static std::string get_server_path();
+                    #endif
                     static void set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale);
+                    #if defined(VSDK_Client)
+                    static godot::Node3D* set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation);
+                    #endif
                     static bool sync_refresh_due(float& timer, float delta);
                     static godot::Ref<godot::ENetPacketPeer> enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id);
                     static void apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep);
                     static void release_peer();
                     #if defined(VSDK_Client)
-                    static std::string get_server_path();
-                    static godot::Node3D* set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation);
                     static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     static std::string fetch_logo(const std::string& url);
                     static void apply_window_icon(const std::string& data);
