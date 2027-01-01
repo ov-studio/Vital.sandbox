@@ -369,6 +369,7 @@ namespace Vital::Manager {
             Internal::fail_singleplayer("could not start the local server");
             return false;
         }
+
         Internal::local_pid = pid;
         Internal::local_port = port;
         Manager::Network::get_singleton() -> log("sbox", "starting singleplayer...");
