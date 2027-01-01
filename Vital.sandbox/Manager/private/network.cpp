@@ -318,10 +318,14 @@ namespace Vital::Manager {
 
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
-        try {
-            const std::string body = Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("ip", "api"), {}, 10);
-            rapidjson::Document doc;
-            if (!doc.Parse(body.c_str()).HasParseError() && doc.IsObject() && doc.HasMember("ip") && doc["ip"].IsString()) Manager::Network::get_singleton() -> server_ip = doc["ip"].GetString();
+        if (Tool::Singleplayer::is_active()) Manager::Network::get_singleton() -> server_ip = Tool::Singleplayer::ADDRESS;
+        else {
+            try {
+                const std::string body = Tool::HTTP::get(Manager::Kit::get_singleton() -> get_url("ip", "api"), {}, 10);
+                rapidjson::Document doc;
+                if (!doc.Parse(body.c_str()).HasParseError() && doc.IsObject() && doc.HasMember("ip") && doc["ip"].IsString()) Manager::Network::get_singleton() -> server_ip = doc["ip"].GetString();
+            }
+            catch (...) {}
         }
         catch (...) {}
 
