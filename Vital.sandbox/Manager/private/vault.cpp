@@ -53,6 +53,11 @@ namespace Vital::Manager {
         return expected == hash_files(target);
     }
 
+    bool Vault::Internal::is_singleplayer(const rapidjson::Value& entry) {
+        const auto tags = get_list(entry, "tags");
+        return std::find(tags.begin(), tags.end(), "singleplayer") != tags.end();
+    }
+
     std::string Vault::Internal::get_string(const rapidjson::Value& entry, const char* key) {
         return entry.HasMember(key) && entry[key].IsString() ? entry[key].GetString() : "";
     }
@@ -128,7 +133,7 @@ namespace Vital::Manager {
 
             const rapidjson::Value* entry = find(index, name);
             dependencies.emplace_back(name, entry);
-            if (!entry) continue;
+            if (!entry || is_singleplayer(*entry)) continue;
             version += fmt::format(" {}={}", name, get_commit(*entry, name));
             for (auto& dependency : get_list(*entry, "dependencies")) queue.push_back(std::move(dependency));
         }
@@ -145,6 +150,7 @@ namespace Vital::Manager {
             const std::filesystem::path folder = stage / "resources" / name;
             if (std::filesystem::exists(folder / "manifest.yaml")) continue;
             if (!entry) throw std::runtime_error(fmt::format("dependency `{}` is not available in the vault", name));
+            if (is_singleplayer(*entry)) { Manager::Vault::get_singleton() -> log("error", fmt::format("dependency `{}` is a singleplayer game — skipping", name)); continue; }
             fetch(*entry, name, folder);
         }
         if (std::filesystem::is_directory(target / "resources")) {
@@ -181,8 +187,7 @@ namespace Vital::Manager {
             index.Parse(Tool::HTTP::get(index_url, {}, 15).c_str());
             const rapidjson::Value* game = Internal::find(index, id);
             if (!game) throw std::runtime_error(fmt::format("`{}` is not available in the vault", id));
-            const auto tags = Internal::get_list(*game, "tags");
-            if (std::find(tags.begin(), tags.end(), "singleplayer") == tags.end()) throw std::runtime_error(fmt::format("`{}` is not a singleplayer game", id));
+            if (!Internal::is_singleplayer(*game)) throw std::runtime_error(fmt::format("`{}` is not a singleplayer game", id));
             Internal::sync(index, *game, id, target);
         }
         catch (const std::exception& e) {
