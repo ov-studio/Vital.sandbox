@@ -66,6 +66,17 @@ namespace Vital::Manager {
         entity -> sync_last_scale = scale;
     }
 
+    #if defined(VSDK_Client)
+    godot::Node3D* Network::Internal::set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation) {
+        auto body = entity -> get_sync_node();
+        if (!body || !body -> is_inside_tree()) return nullptr;
+        if (entity -> get_sync_parent_net_id() != 0) body -> set_position(position);
+        else body -> set_global_position(position);
+        body -> set_rotation_degrees(rotation);
+        return body;
+    }
+    #endif
+
     bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
         if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
@@ -91,23 +102,6 @@ namespace Vital::Manager {
     }
 
     #if defined(VSDK_Client)
-    std::string Network::Internal::get_server_path() {
-        #if defined(VSDK_WINDOWS)
-        return Tool::get_directory("server", "Vital.server.exe");
-        #else
-        return Tool::get_directory("server", "Vital.server");
-        #endif
-    }
-
-    godot::Node3D* Network::Internal::set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation) {
-        auto body = entity -> get_sync_node();
-        if (!body || !body -> is_inside_tree()) return nullptr;
-        if (entity -> get_sync_parent_net_id() != 0) body -> set_position(position);
-        else body -> set_global_position(position);
-        body -> set_rotation_degrees(rotation);
-        return body;
-    }
-
     void Network::Internal::emit_connect_fail(const std::string& reason, Tool::Stack status) {
         status.object["reason"] = Tool::Stack_Value(reason);
         Tool::Event::emit("network:connect:fail", status);
