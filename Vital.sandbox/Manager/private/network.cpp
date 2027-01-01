@@ -521,6 +521,7 @@ namespace Vital::Manager {
         const auto incoming = flush_pending_syncables();
         #if defined(VSDK_Client)
             for (auto entity : incoming) replay_pending_syncs(entity, true);
+            if (Internal::local_booting && Internal::local_pid > 0 && !godot::OS::get_singleton() -> is_process_running(Internal::local_pid)) Internal::fail_singleplayer("the local server closed while starting");
         #endif
     }
 
