@@ -309,12 +309,8 @@ namespace Vital::Manager {
 
         Internal::disconnect_from_server();
         Internal::stop_singleplayer();
-        
-        #if defined(VSDK_WINDOWS)
-        const std::string path = Tool::get_directory("server", "Vital.server.exe");
-        #else
-        const std::string path = Tool::get_directory("server", "Vital.server");
-        #endif
+
+        const std::string path = Internal::get_server_path();
         if (!godot::FileAccess::file_exists(Tool::to_godot_string(path))) {
             Internal::fail_singleplayer(fmt::format("this build ships no server (expected `{}`)", path));
             return false;
