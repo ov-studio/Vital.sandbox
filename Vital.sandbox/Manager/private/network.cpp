@@ -178,9 +178,14 @@ namespace Vital::Manager {
 
     // Misc //
     #if defined(VSDK_Client)
+    bool Network::Internal::is_singleplayer_server(const std::string& ip, int port) {
+        return Internal::local_pid > 0 && port == Internal::local_port && ip == Tool::Singleplayer::ADDRESS;
+    }
+
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
-        if (!Internal::is_local_server(ip, port)) Internal::stop_singleplayer();
+        const bool local = Internal::is_singleplayer_server(ip, port);
+        if (!local) Internal::stop_singleplayer();
         Internal::pending_logo.clear();
         Manager::Network::get_singleton() -> server_name.clear();
         Manager::Network::get_singleton() -> server_logo_url.clear();
@@ -393,15 +398,6 @@ namespace Vital::Manager {
         return true;
     }
 
-    void Network::Internal::stop_singleplayer() {
-        ++Internal::local_generation;
-        if (Internal::local_pid > 0 && !Internal::local_joined && godot::OS::get_singleton() -> is_process_running(Internal::local_pid)) godot::OS::get_singleton() -> kill(Internal::local_pid);
-        Internal::local_pid = -1;
-        Internal::local_port = 0;
-        Internal::local_booting = false;
-        Internal::local_joined = false;
-    }
-
     void Network::Internal::fail_singleplayer(const std::string& message) {
         Manager::Network::get_singleton() -> log("error", fmt::format("singleplayer failed — {}", message));
         Internal::stop_singleplayer();
@@ -409,7 +405,7 @@ namespace Vital::Manager {
         status.object["message"] = Tool::Stack_Value(message);
         Internal::emit_connect_fail("singleplayer-failed", status);
     }
-    
+
     #else
     bool Network::Internal::host(Config::Server& config) {
         Tool::assert_main_thread("Network::Internal::host");
