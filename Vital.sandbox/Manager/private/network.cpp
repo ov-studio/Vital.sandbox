@@ -59,6 +59,16 @@ namespace Vital::Manager {
         return bindings;
     }
 
+    #if defined(VSDK_Client)
+    std::string Network::Internal::get_server_path() {
+        #if defined(VSDK_WINDOWS)
+        return Tool::get_directory("server", "Vital.server.exe");
+        #else
+        return Tool::get_directory("server", "Vital.server");
+        #endif
+    }
+    #endif
+
     void Network::Internal::set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
         entity -> sync_last_position = position;
         entity -> sync_last_rotation = rotation;
