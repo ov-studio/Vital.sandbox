@@ -59,6 +59,13 @@ namespace Vital::Manager {
         return bindings;
     }
 
+    void Network::Internal::set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
+        entity -> sync_last_position = position;
+        entity -> sync_last_rotation = rotation;
+        entity -> sync_last_velocity = velocity;
+        entity -> sync_last_scale = scale;
+    }
+
     bool Network::Internal::sync_refresh_due(float& timer, float delta) {
         timer += delta;
         if (timer < Internal::SYNC_REFRESH_INTERVAL) return false;
@@ -1513,7 +1520,7 @@ namespace Vital::Manager {
         Internal::apply_window_icon(Internal::pending_logo);
         Engine::Model::on_connected();
         Engine::Core::get_singleton() -> get_environment();
-        const bool local = Internal::is_local_server(Tool::Singleplayer::ADDRESS, reconnect_port);
+        const bool local = Internal::is_singleplayer_server(Tool::Singleplayer::ADDRESS, reconnect_port);
         if (local) Internal::local_joined = true;
         if (!local && Discord::has_singleton()) Discord::get_singleton() -> enter_server();
         Tool::Event::emit("network:connect:success", {});
