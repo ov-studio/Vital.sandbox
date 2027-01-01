@@ -66,17 +66,18 @@ namespace Vital::Manager {
                     // Helpers //
                     static godot::SceneMultiplayer* get_scene_multiplayer();
                     static const std::vector<std::pair<const char*, const char*>>& get_signal_bindings();
+                    static void set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale);
                     static bool sync_refresh_due(float& timer, float delta);
                     static godot::Ref<godot::ENetPacketPeer> enet_peer_for(const godot::Ref<godot::ENetMultiplayerPeer>& peer, int peer_id);
                     static void apply_peer_timeout(const godot::Ref<godot::ENetPacketPeer>& ep);
                     static void release_peer();
-                    static void set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale);
                     #if defined(VSDK_Client)
+                    static std::string get_server_path();
+                    static godot::Node3D* set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation);
                     static void emit_connect_fail(const std::string& reason, Tool::Stack status = {});
                     static std::string fetch_logo(const std::string& url);
                     static void apply_window_icon(const std::string& data);
                     static void reset_window_icon();
-                    static godot::Node3D* set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation);
                     #else
                     static bool parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint);
                     #endif
@@ -84,22 +85,22 @@ namespace Vital::Manager {
 
                     // Misc //
                     #if defined(VSDK_Client)
+                    static bool is_singleplayer_server(const std::string& ip, int port);
                     static bool connect_to_server(const std::string& ip, int port, int http_port);
                     static bool reconnect();
                     static bool disconnect_from_server();
                     static bool start_singleplayer(const std::string& game);
-                    static bool launch_singleplayer(const std::string& game);
                     static void stop_singleplayer();
-                    static bool is_local_server(const std::string& ip, int port);
+                    static bool launch_singleplayer(const std::string& game);
                     static void fail_singleplayer(const std::string& message);
                     #else
                     static bool host(Config::Server& config);
                     static bool close();
                     static void disconnect_peer(int peer_id, const std::string& reason);
                     #endif
+                    static void set_fps_limit(int limit);
                     static bool send(const Tool::Stack& stack, int peer_id);
                     static bool broadcast_sync(const godot::PackedByteArray& data);
-                    static void set_fps_limit(int limit);
             };
 
             #if !defined(VSDK_Client)  
