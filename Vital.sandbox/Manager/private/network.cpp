@@ -357,10 +357,9 @@ namespace Vital::Manager {
 
         const int port = udp -> get_local_port();
         const int http_port = tcp -> get_local_port();
+        godot::PackedStringArray args;
         udp -> stop();
         tcp -> stop();
-
-        godot::PackedStringArray args;
         args.push_back("--");
         args.push_back(Tool::to_godot_string(fmt::format("{}{}:{}", Tool::Singleplayer::ARGUMENT, port, http_port)));
         args.push_back(Tool::to_godot_string(fmt::format("{}{}", Tool::Singleplayer::PACKAGE_ARGUMENT, game)));
