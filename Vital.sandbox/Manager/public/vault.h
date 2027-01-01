@@ -46,6 +46,7 @@ namespace Vital::Manager {
                 // Helpers //
                 static bool is_data(const std::filesystem::path& relative);
                 static bool is_current(const std::filesystem::path& target, const std::string& version);
+                static bool is_singleplayer(const rapidjson::Value& entry);
                 static std::string get_string(const rapidjson::Value& entry, const char* key);
                 static std::vector<std::string> get_list(const rapidjson::Value& entry, const char* key);
                 static std::string get_commit(const rapidjson::Value& entry, const std::string& id);
