@@ -522,6 +522,20 @@ namespace Vital::Manager {
     }
     #endif
 
+    void Network::Internal::set_fps_limit(int limit) {
+        Tool::assert_main_thread("Network::Internal::set_fps_limit");
+        limit = std::max(limit, 0);
+        #if defined(VSDK_Client)
+            Manager::Network::get_singleton() -> fps_limit_client = limit;
+            Manager::Network::get_singleton() -> apply_fps_limit();
+        #else
+            if (Manager::Network::get_singleton() -> fps_limit == limit) return;
+            Manager::Network::get_singleton() -> fps_limit = limit;
+            if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
+            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit set to {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
+        #endif
+    }
+
     bool Network::Internal::send(const Tool::Stack& stack, int peer_id) {
         Tool::assert_main_thread("Network::Internal::send");
         if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> peer.is_valid()) return false;
@@ -542,20 +556,6 @@ namespace Vital::Manager {
             if (!Manager::Network::get_singleton() -> node || !Manager::Network::get_singleton() -> is_connected()) return false;
             Manager::Network::get_singleton() -> node -> rpc("on_sync_entities", data);
             return true;
-        #endif
-    }
-
-    void Network::Internal::set_fps_limit(int limit) {
-        Tool::assert_main_thread("Network::Internal::set_fps_limit");
-        limit = std::max(limit, 0);
-        #if defined(VSDK_Client)
-            Manager::Network::get_singleton() -> fps_limit_client = limit;
-            Manager::Network::get_singleton() -> apply_fps_limit();
-        #else
-            if (Manager::Network::get_singleton() -> fps_limit == limit) return;
-            Manager::Network::get_singleton() -> fps_limit = limit;
-            if (Manager::Network::get_singleton() -> node && Manager::Network::get_singleton() -> is_connected()) Manager::Network::get_singleton() -> node -> rpc("on_sync_fps_limit", limit);
-            Manager::Network::get_singleton() -> log("sbox", fmt::format("fps limit set to {}", limit > 0 ? fmt::format("{} FPS", limit) : "unlimited"));
         #endif
     }
 }
