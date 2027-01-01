@@ -214,7 +214,8 @@ namespace Vital::Manager {
         Internal::disconnect_from_server();
         Manager::Network::get_singleton() -> kicked = false;
         Manager::Network::get_singleton() -> kick_reason.clear();
-        Manager::Asset::get_singleton() -> set_server_id(ip, port);
+        if (Internal::is_local_server(ip, port)) Manager::Asset::get_singleton() -> set_server_singleplayer(Internal::local_game);
+        else Manager::Asset::get_singleton() -> set_server_id(ip, port);
         Manager::Network::get_singleton() -> create();
         Manager::Network::get_singleton() -> peer.instantiate();
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_client(Tool::to_godot_string(ip), port, 0, 0, 0);
@@ -276,6 +277,121 @@ namespace Vital::Manager {
         return true;
     }
 
+    bool Network::Internal::is_local_server(const std::string& ip, int port) {
+        return Internal::local_pid > 0 && port == Internal::local_port && ip == Tool::Singleplayer::ADDRESS;
+    }
+
+    bool Network::Internal::start_singleplayer(const std::string& game) {
+        Tool::assert_main_thread("Network::Internal::start_singleplayer");
+        if (!Manager::Resource::is_name(game)) {
+            Manager::Network::get_singleton() -> log("error", fmt::format("invalid game name `{}`", game));
+            return false;
+        }
+
+        Internal::disconnect_from_server();
+        Internal::stop_singleplayer();
+        
+        #if defined(VSDK_WINDOWS)
+        const std::string path = Tool::get_directory("server", "Vital.server.exe");
+        #else
+        const std::string path = Tool::get_directory("server", "Vital.server");
+        #endif
+        if (!godot::FileAccess::file_exists(Tool::to_godot_string(path))) {
+            Internal::fail_singleplayer(fmt::format("this build ships no server (expected `{}`)", path));
+            return false;
+        }
+
+        Internal::local_game = game;
+        Internal::local_booting = true;
+        Tool::Event::emit("network:connect", {});
+
+        const uint32_t generation = ++Internal::local_generation;
+        Tool::Thread::create([generation, game](Tool::Thread*) {
+            std::string error;
+            try { Manager::Vault::install(game); }
+            catch (const std::exception& e) { error = e.what(); }
+            if (generation != Internal::local_generation) return;
+            Engine::Core::get_singleton() -> enqueue([generation, game, error]() {
+                if (generation != Internal::local_generation) return;
+                if (!error.empty()) return Internal::fail_singleplayer(error);
+                Internal::launch_singleplayer(game);
+            });
+        });
+        return true;
+    }
+
+    bool Network::Internal::launch_singleplayer(const std::string& game) {
+        Tool::assert_main_thread("Network::Internal::launch_singleplayer");
+        #if defined(VSDK_WINDOWS)
+        const std::string path = Tool::get_directory("server", "Vital.server.exe");
+        #else
+        const std::string path = Tool::get_directory("server", "Vital.server");
+        #endif
+
+        godot::Ref<godot::UDPServer> udp;
+        godot::Ref<godot::TCPServer> tcp;
+        udp.instantiate();
+        tcp.instantiate();
+        if (udp -> listen(0, Tool::Singleplayer::ADDRESS) != godot::OK || tcp -> listen(0, Tool::Singleplayer::ADDRESS) != godot::OK) {
+            Internal::fail_singleplayer("no free local port");
+            return false;
+        }
+        const int port = udp -> get_local_port();
+        const int http_port = tcp -> get_local_port();
+        udp -> stop();
+        tcp -> stop();
+
+        godot::PackedStringArray args;
+        args.push_back("--");
+        args.push_back(Tool::to_godot_string(fmt::format("{}{}:{}", Tool::Singleplayer::ARGUMENT, port, http_port)));
+        args.push_back(Tool::to_godot_string(fmt::format("{}{}", Tool::Singleplayer::PACKAGE_ARGUMENT, game)));
+        const int pid = godot::OS::get_singleton() -> create_process(Tool::to_godot_string(path), args, false);
+        if (pid <= 0) {
+            Internal::fail_singleplayer("could not start the local server");
+            return false;
+        }
+        Internal::local_pid = pid;
+        Internal::local_port = port;
+        Manager::Network::get_singleton() -> log("sbox", "starting singleplayer...");
+
+        const uint32_t generation = ++Internal::local_generation;
+        Tool::Thread::create([generation, port, http_port](Tool::Thread* thread) {
+            const std::string url = fmt::format("http://{}:{}/info", Tool::Singleplayer::ADDRESS, http_port);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(Tool::Singleplayer::TIMEOUT);
+            bool ready = false;
+            while (!ready && generation == Internal::local_generation && std::chrono::steady_clock::now() < deadline) {
+                try { ready = !Tool::HTTP::get(url, {}, 2).empty(); }
+                catch (...) {}
+                if (!ready) thread -> sleep(250);
+            }
+            if (generation != Internal::local_generation) return;
+            Engine::Core::get_singleton() -> enqueue([generation, port, http_port, ready]() {
+                if (generation != Internal::local_generation) return;
+                Internal::local_booting = false;
+                if (!ready) return Internal::fail_singleplayer("the local server did not start in time");
+                if (!Internal::connect_to_server(Tool::Singleplayer::ADDRESS, port, http_port)) Internal::stop_singleplayer();
+            });
+        });
+        return true;
+    }
+
+    void Network::Internal::stop_singleplayer() {
+        ++Internal::local_generation;
+        if (Internal::local_pid > 0 && !Internal::local_joined && godot::OS::get_singleton() -> is_process_running(Internal::local_pid)) godot::OS::get_singleton() -> kill(Internal::local_pid);
+        Internal::local_pid = -1;
+        Internal::local_port = 0;
+        Internal::local_booting = false;
+        Internal::local_joined = false;
+    }
+
+    void Network::Internal::fail_singleplayer(const std::string& message) {
+        Manager::Network::get_singleton() -> log("error", fmt::format("singleplayer failed — {}", message));
+        Internal::stop_singleplayer();
+        Tool::Stack status;
+        status.object["message"] = Tool::Stack_Value(message);
+        Internal::emit_connect_fail("singleplayer-failed", status);
+    }
+
     #else
     bool Network::Internal::host(Config::Server& config) {
         Tool::assert_main_thread("Network::Internal::host");
@@ -307,6 +423,7 @@ namespace Vital::Manager {
         Manager::Network::get_singleton() -> server_config = &config;
         Manager::Network::get_singleton() -> create();
         Manager::Network::get_singleton() -> peer.instantiate();
+        if (Tool::Singleplayer::is_active()) Manager::Network::get_singleton() -> peer -> set_bind_ip(Tool::Singleplayer::ADDRESS);
         godot::Error err = Manager::Network::get_singleton() -> peer -> create_server(net_port, config.get_max_peers(), 0, 0, 0);
         if (err != godot::OK) {
             Manager::Network::get_singleton() -> log("sbox", fmt::format("failed to host on port {} (err={})", net_port, (int)err));
@@ -327,7 +444,6 @@ namespace Vital::Manager {
             }
             catch (...) {}
         }
-        catch (...) {}
 
         int physics_rate = config.get_physics_tick_rate();
         godot::Engine::get_singleton() -> set_physics_ticks_per_second(physics_rate);
@@ -357,7 +473,14 @@ namespace Vital::Manager {
         Manager::Masterlist::get_singleton() -> start(config);
         Manager::Asset::get_singleton() -> set_http_port(config.get_http_port());
         Manager::Asset::get_singleton() -> start_http_server();
-        Tool::LocalServer::publish(config.get_network_port(), config.get_http_port());
+        if (!Tool::Singleplayer::is_active()) Tool::LocalServer::publish(config.get_network_port(), config.get_http_port());
+        else {
+            Tool::Timer::create([](Tool::Timer*, int) {
+                Engine::Core::get_singleton() -> execute([]() {
+                    if (!Manager::Network::get_singleton() -> local_joined) Engine::Core::get_singleton() -> shutdown();
+                });
+            }, Tool::Singleplayer::TIMEOUT * 1000, 1);
+        }
         return true;
     }
 
