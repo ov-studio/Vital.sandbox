@@ -90,11 +90,22 @@ namespace Vital::Manager {
         if (tree) tree -> get_multiplayer() -> set_multiplayer_peer(nullptr);
     }
 
-    void Network::Internal::set_sync_last(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation, const godot::Vector3& velocity, const godot::Vector3& scale) {
-        entity -> sync_last_position = position;
-        entity -> sync_last_rotation = rotation;
-        entity -> sync_last_velocity = velocity;
-        entity -> sync_last_scale = scale;
+    #if defined(VSDK_Client)
+    std::string Network::Internal::get_server_path() {
+        #if defined(VSDK_WINDOWS)
+        return Tool::get_directory("server", "Vital.server.exe");
+        #else
+        return Tool::get_directory("server", "Vital.server");
+        #endif
+    }
+
+    godot::Node3D* Network::Internal::set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation) {
+        auto body = entity -> get_sync_node();
+        if (!body || !body -> is_inside_tree()) return nullptr;
+        if (entity -> get_sync_parent_net_id() != 0) body -> set_position(position);
+        else body -> set_global_position(position);
+        body -> set_rotation_degrees(rotation);
+        return body;
     }
 
     #if defined(VSDK_Client)
