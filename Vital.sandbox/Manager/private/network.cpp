@@ -352,7 +352,7 @@ namespace Vital::Manager {
         args.push_back("--");
         args.push_back(Tool::to_godot_string(fmt::format("{}{}:{}", Tool::Singleplayer::ARGUMENT, port, http_port)));
         args.push_back(Tool::to_godot_string(fmt::format("{}{}", Tool::Singleplayer::PACKAGE_ARGUMENT, game)));
-        const int pid = godot::OS::get_singleton() -> create_process(Tool::to_godot_string(path), args, false);
+        const int pid = godot::OS::get_singleton() -> create_process(Tool::to_godot_string(Internal::get_server_path()), args, false);
         if (pid <= 0) {
             Internal::fail_singleplayer("could not start the local server");
             return false;
