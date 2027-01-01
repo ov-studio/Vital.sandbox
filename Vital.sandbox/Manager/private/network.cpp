@@ -1376,7 +1376,9 @@ namespace Vital::Manager {
         Internal::apply_window_icon(Internal::pending_logo);
         Engine::Model::on_connected();
         Engine::Core::get_singleton() -> get_environment();
-        if (Discord::has_singleton()) Discord::get_singleton() -> enter_server();
+        const bool local = Internal::is_local_server(Tool::Singleplayer::ADDRESS, reconnect_port);
+        if (local) Internal::local_joined = true;
+        if (!local && Discord::has_singleton()) Discord::get_singleton() -> enter_server();
         Tool::Event::emit("network:connect:success", {});
     }
 
