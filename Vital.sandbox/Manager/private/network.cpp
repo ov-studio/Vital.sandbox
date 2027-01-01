@@ -944,7 +944,16 @@ namespace Vital::Manager {
 
     void Network::disconnect_from_server() {
         Engine::Core::get_singleton() -> execute([]() { 
+            const bool cancelled = Internal::local_booting;
             Internal::disconnect_from_server(); 
+            Internal::stop_singleplayer();
+            if (cancelled) Tool::Event::emit("network:disconnect", {});
+        });
+    }
+
+    void Network::start_singleplayer(const std::string& game) {
+        Engine::Core::get_singleton() -> execute([game]() { 
+            Internal::start_singleplayer(game); 
         });
     }
 
