@@ -398,7 +398,7 @@ namespace Vital::Manager {
         status.object["message"] = Tool::Stack_Value(message);
         Internal::emit_connect_fail("singleplayer-failed", status);
     }
-
+    
     #else
     bool Network::Internal::host(Config::Server& config) {
         Tool::assert_main_thread("Network::Internal::host");
