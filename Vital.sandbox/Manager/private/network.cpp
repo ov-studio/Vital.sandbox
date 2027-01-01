@@ -350,12 +350,6 @@ namespace Vital::Manager {
 
     bool Network::Internal::launch_singleplayer(const std::string& game) {
         Tool::assert_main_thread("Network::Internal::launch_singleplayer");
-        #if defined(VSDK_WINDOWS)
-        const std::string path = Tool::get_directory("server", "Vital.server.exe");
-        #else
-        const std::string path = Tool::get_directory("server", "Vital.server");
-        #endif
-
         godot::Ref<godot::UDPServer> udp;
         godot::Ref<godot::TCPServer> tcp;
         udp.instantiate();
