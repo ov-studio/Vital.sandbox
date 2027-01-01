@@ -108,7 +108,6 @@ namespace Vital::Manager {
         return body;
     }
 
-    #if defined(VSDK_Client)
     void Network::Internal::emit_connect_fail(const std::string& reason, Tool::Stack status) {
         status.object["reason"] = Tool::Stack_Value(reason);
         Tool::Event::emit("network:connect:fail", status);
@@ -147,16 +146,7 @@ namespace Vital::Manager {
         if (image -> is_compressed()) image -> decompress();
         godot::DisplayServer::get_singleton() -> set_icon(image);
     }
-
-    godot::Node3D* Network::Internal::set_node_transform(Engine::ISyncable* entity, const godot::Vector3& position, const godot::Vector3& rotation) {
-        auto body = entity -> get_sync_node();
-        if (!body || !body -> is_inside_tree()) return nullptr;
-        if (entity -> get_sync_parent_net_id() != 0) body -> set_position(position);
-        else body -> set_global_position(position);
-        body -> set_rotation_degrees(rotation);
-        return body;
-    }
-
+    
     #else
     bool Network::Internal::parse_auth_payload(const godot::PackedByteArray& data, int& client_major, std::string& fingerprint) {
         const int size = data.size();
