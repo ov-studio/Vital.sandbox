@@ -237,7 +237,7 @@ namespace Vital::Manager {
         Internal::disconnect_from_server();
         Manager::Network::get_singleton() -> kicked = false;
         Manager::Network::get_singleton() -> kick_reason.clear();
-        if (Internal::is_local_server(ip, port)) Manager::Asset::get_singleton() -> set_server_singleplayer(Internal::local_game);
+        if (local) Manager::Asset::get_singleton() -> set_server_singleplayer(Internal::local_game);
         else Manager::Asset::get_singleton() -> set_server_id(ip, port);
         Manager::Network::get_singleton() -> create();
         Manager::Network::get_singleton() -> peer.instantiate();
@@ -261,7 +261,7 @@ namespace Vital::Manager {
 
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
-        Manager::Network::get_singleton() -> reconnect_ip = Internal::is_local_server(ip, port) ? std::string() : ip;
+        Manager::Network::get_singleton() -> reconnect_ip = local ? std::string() : ip;
         Manager::Network::get_singleton() -> reconnect_port = port;
         Manager::Network::get_singleton() -> reconnect_http_port = http_port;
         Manager::Network::get_singleton() -> log("sbox", fmt::format("connecting to `{}:{}`", ip, port));
@@ -298,10 +298,6 @@ namespace Vital::Manager {
         if (Manager::Discord::has_singleton()) Manager::Discord::get_singleton() -> leave_server();
         Tool::Event::emit("network:disconnect", {});
         return true;
-    }
-
-    bool Network::Internal::is_local_server(const std::string& ip, int port) {
-        return Internal::local_pid > 0 && port == Internal::local_port && ip == Tool::Singleplayer::ADDRESS;
     }
 
     bool Network::Internal::start_singleplayer(const std::string& game) {
@@ -341,6 +337,15 @@ namespace Vital::Manager {
             });
         });
         return true;
+    }
+
+    void Network::Internal::stop_singleplayer() {
+        ++Internal::local_generation;
+        if (Internal::local_pid > 0 && !Internal::local_joined && godot::OS::get_singleton() -> is_process_running(Internal::local_pid)) godot::OS::get_singleton() -> kill(Internal::local_pid);
+        Internal::local_pid = -1;
+        Internal::local_port = 0;
+        Internal::local_booting = false;
+        Internal::local_joined = false;
     }
 
     bool Network::Internal::launch_singleplayer(const std::string& game) {
