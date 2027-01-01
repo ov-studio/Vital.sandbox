@@ -573,14 +573,15 @@ namespace Vital::Engine {
 
     void Main_Menu::send_connection(const std::string& failure, const std::string& ip, int port, const std::string& event) {
         if (!webview || !webview_ready.load()) return;
-        const char* state = Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() ? "connecting" : "idle");
+        const char* state = Manager::Network::get_singleton() -> is_connected() ? "connected" : (Manager::Network::get_singleton() -> is_connecting() || Manager::Network::get_singleton() -> is_starting_singleplayer() ? "connecting" : "idle");
         rapidjson::Document doc;
         doc.SetObject();
         auto& a = doc.GetAllocator();
         doc.AddMember("action", "connection", a);
         doc.AddMember("state", rapidjson::Value(state, a), a);
-        doc.AddMember("ip", rapidjson::Value((ip.empty() ? Manager::Network::get_singleton() -> get_server_ip() : ip).c_str(), a), a);
-        doc.AddMember("port", port > 0 ? port : Manager::Network::get_singleton() -> get_server_port(), a);
+        const bool starting = Manager::Network::get_singleton() -> is_starting_singleplayer();
+        doc.AddMember("ip", rapidjson::Value((starting ? std::string() : ip.empty() ? Manager::Network::get_singleton() -> get_server_ip() : ip).c_str(), a), a);
+        doc.AddMember("port", starting ? 0 : port > 0 ? port : Manager::Network::get_singleton() -> get_server_port(), a);
         const std::string event_name = !event.empty() ? event : (failure.empty() ? std::string() : std::string("failed"));
         if (!event_name.empty()) doc.AddMember("event", rapidjson::Value(event_name.c_str(), a), a);
         if (!failure.empty()) doc.AddMember("reason", rapidjson::Value(failure.c_str(), a), a);
@@ -693,6 +694,7 @@ namespace Vital::Engine {
         else if (action == "escape") toggle();
         else if (action == "localservers") scan_local_servers();
         else if (action == "masterlist") fetch_masterlist();
+        else if (action == "singleplayer") Manager::Network::get_singleton() -> start_singleplayer(document.HasMember("game") && document["game"].IsString() ? document["game"].GetString() : "");
         else if (action == "disconnect") Manager::Network::get_singleton() -> disconnect_from_server();
         else if (action == "settings_update") {
             if (!document.HasMember("settings") || !document["settings"].IsObject()) return;
