@@ -82,17 +82,15 @@ namespace Vital::Manager {
         }
         active_downloads[path] = dl;
 
-        const std::string resources_root = get_resources_root();
-        const std::string local_rel = fmt::format("{}/{}", resources_root, path.substr(10));
-        const std::string local_path = fmt::format("{}/{}", Tool::get_directory(), local_rel);
+        const std::string root_path = fmt::format("{}/{}", Tool::get_directory(), get_resources_root());
+        const std::string local_path = fmt::format("{}/{}", root_path, path.substr(10));
         const std::string part_path = local_path + ".part";
 
-        download_queue.push_back([this, alive = std::weak_ptr<bool>(lifetime), dl, path, expected_hash, base_url, resources_root, local_rel, local_path, part_path]() {
+        download_queue.push_back([this, alive = std::weak_ptr<bool>(lifetime), dl, path, expected_hash, base_url, root_path, local_path, part_path]() {
             bool done = false;
             std::string failure;
             if (!dl -> cancelled.load()) {
                 try {
-                    const std::string root_path = fmt::format("{}/{}", Tool::get_directory(), resources_root);
                     if (!Internal::is_within_resources(root_path, local_path) || !Internal::is_within_resources(root_path, part_path)) throw std::runtime_error("path escapes resources directory");
                     done = Tool::HTTP::download(fmt::format("{}/asset?path={}", base_url, Tool::Crypto::encode(path)), part_path, Internal::MAX_ASSET_SIZE, {}, 60, &dl -> cancelled);
                     if (done && Internal::hash_file(part_path) != expected_hash) { done = false; failure = "hash mismatch"; }
