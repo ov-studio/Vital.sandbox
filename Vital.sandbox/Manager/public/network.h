@@ -54,6 +54,12 @@ namespace Vital::Manager {
                     #if defined(VSDK_Client)
                     static inline std::string pending_logo;
                     static inline bool custom_icon = false;
+                    static inline std::atomic<uint32_t> local_generation { 0 };
+                    static inline int local_pid = -1;
+                    static inline int local_port = 0;
+                    static inline std::string local_game;
+                    static inline bool local_booting = false;
+                    static inline bool local_joined = false;
                     #endif
 
 
@@ -81,6 +87,11 @@ namespace Vital::Manager {
                     static bool connect_to_server(const std::string& ip, int port, int http_port);
                     static bool reconnect();
                     static bool disconnect_from_server();
+                    static bool start_singleplayer(const std::string& game);
+                    static bool launch_singleplayer(const std::string& game);
+                    static void stop_singleplayer();
+                    static bool is_local_server(const std::string& ip, int port);
+                    static void fail_singleplayer(const std::string& message);
                     #else
                     static bool host(Config::Server& config);
                     static bool close();
@@ -169,6 +180,7 @@ namespace Vital::Manager {
             int fps_limit = 0;
             std::unordered_set<int> connected_peers;
             std::atomic<int> admitted_count{0};
+            bool local_joined = false;
             std::unordered_map<int, std::string> peer_serials;
             std::unordered_map<std::string, Auth_Rate> auth_rate;
             std::map<std::tuple<int, std::string, std::string>, Violation_Rate> violation_rate;
@@ -257,6 +269,7 @@ namespace Vital::Manager {
             void connect_to_server(const std::string& ip, int port, int http_port = -1);
             void disconnect_from_server();
             void reconnect();
+            void start_singleplayer(const std::string& game);
             #else
             void host(Config::Server& config);
             void close();
@@ -271,6 +284,7 @@ namespace Vital::Manager {
             #if !defined(VSDK_Client)
             bool is_peer_valid(int peer_id) const;
             #else
+            bool is_starting_singleplayer() const;
             bool has_pending_reparent(uint32_t child_net_id);
             #endif
 
