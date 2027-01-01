@@ -354,6 +354,7 @@ namespace Vital::Manager {
             Internal::fail_singleplayer("no free local port");
             return false;
         }
+
         const int port = udp -> get_local_port();
         const int http_port = tcp -> get_local_port();
         udp -> stop();
