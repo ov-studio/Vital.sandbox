@@ -162,6 +162,7 @@ namespace Vital::Manager {
     #if defined(VSDK_Client)
     bool Network::Internal::connect_to_server(const std::string& ip, int port, int http_port) {
         Tool::assert_main_thread("Network::Internal::connect_to_server");
+        if (!Internal::is_local_server(ip, port)) Internal::stop_singleplayer();
         Internal::pending_logo.clear();
         Manager::Network::get_singleton() -> server_name.clear();
         Manager::Network::get_singleton() -> server_logo_url.clear();
@@ -236,7 +237,7 @@ namespace Vital::Manager {
 
         tree -> get_multiplayer() -> set_multiplayer_peer(Manager::Network::get_singleton() -> peer);
         Manager::Network::get_singleton() -> wire_signals();
-        Manager::Network::get_singleton() -> reconnect_ip = ip;
+        Manager::Network::get_singleton() -> reconnect_ip = Internal::is_local_server(ip, port) ? std::string() : ip;
         Manager::Network::get_singleton() -> reconnect_port = port;
         Manager::Network::get_singleton() -> reconnect_http_port = http_port;
         Manager::Network::get_singleton() -> log("sbox", fmt::format("connecting to `{}:{}`", ip, port));
@@ -299,6 +300,7 @@ namespace Vital::Manager {
         auto abort_host = []() {
             Manager::Network::get_singleton() -> peer.unref();
             Manager::Network::get_singleton() -> server_config = nullptr;
+            if (Tool::Singleplayer::is_active()) Engine::Core::get_singleton() -> shutdown();
             return false;
         };
 
@@ -508,6 +510,7 @@ namespace Vital::Manager {
     void Network::teardown() {
         #if defined(VSDK_Client)
             Internal::disconnect_from_server();
+            Internal::stop_singleplayer();
         #else
             Internal::close();
         #endif
@@ -1009,6 +1012,10 @@ namespace Vital::Manager {
     }
 
     #else
+    bool Network::is_starting_singleplayer() const {
+        return Internal::local_booting;
+    }
+
     bool Network::has_pending_reparent(uint32_t child_net_id) {
         std::lock_guard<std::mutex> lock(state_mutex);
         return pending_reparent_syncs.find(child_net_id) != pending_reparent_syncs.end();
@@ -1378,6 +1385,7 @@ namespace Vital::Manager {
         Internal::pending_logo.clear();
         unwire_signals();
         if (peer.is_valid()) peer.unref();
+        Internal::stop_singleplayer();
         Internal::emit_connect_fail("timed-out");
     }
 
@@ -1386,6 +1394,7 @@ namespace Vital::Manager {
         Internal::reset_window_icon();
         unwire_signals();
         Internal::release_peer();
+        Internal::stop_singleplayer();
         Tool::Stack status;
         if (kicked) {
             status.object["kicked"] = Tool::Stack_Value(true);
@@ -1402,6 +1411,7 @@ namespace Vital::Manager {
     #else
     void Network::on_peer_connected(int id) {
         Internal::apply_peer_timeout(Internal::enet_peer_for(peer, id));
+        if (Tool::Singleplayer::is_active()) local_joined = true;
         log("sbox", fmt::format("peer {} connecting (authenticated)", id));
         if (node) node -> rpc_id(id, "on_sync_config", get_sync_config().rate, get_server_config().get_sync_buffer_delay_max(), get_server_config().get_sync_jitter_margin(), get_server_config().get_sync_snap_threshold());
         if (node) node -> rpc_id(id, "on_sync_fps_limit", fps_limit);
@@ -1607,6 +1617,7 @@ namespace Vital::Manager {
             Manager::Sandbox::get_singleton() -> signal("peer:leave", Tool::Stack_Value((int32_t)id));
             Masterlist::get_singleton() -> refresh();
         }
+        if (Tool::Singleplayer::is_active()) Engine::Core::get_singleton() -> shutdown();
     }
     #endif
 }
